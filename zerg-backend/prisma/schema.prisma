@@ -85,9 +85,14 @@ model User {
   rol           RolUsuario     @default(CLIENTE)
   avatarUrl     String?
   isActive      Boolean        @default(true)
+  // Anti-abuso: el correo se confirma con un código (las cuentas de Google ya llegan confirmadas)
+  emailVerificado    Boolean   @default(false)
+  // WhatsApp confirmado con un código (formato internacional sin "+"). Un número, una sola cuenta.
+  telefonoVerificado String?   @unique
   lastLoginAt   DateTime?
   creadoEn      DateTime       @default(now())
   actualizado   DateTime       @updatedAt
+  verificationCodes VerificationCode[]
   orders        Order[]
   reviews       Review[]
   notifications Notification[]
@@ -95,6 +100,29 @@ model User {
   favorites     Favorite[]
 
   @@map("users")
+}
+
+// ==================== CÓDIGOS DE VERIFICACIÓN ====================
+// Un código vigente por cuenta y tipo (correo o WhatsApp). Solo se guarda su hash.
+
+enum TipoVerificacion {
+  EMAIL
+  TELEFONO
+}
+
+model VerificationCode {
+  id        String           @id @default(uuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tipo      TipoVerificacion
+  destino   String
+  codeHash  String
+  intentos  Int              @default(0)
+  expiresAt DateTime
+  creadoEn  DateTime         @default(now())
+
+  @@unique([userId, tipo])
+  @@map("verification_codes")
 }
 
 // ==================== CATEGORÍAS ====================

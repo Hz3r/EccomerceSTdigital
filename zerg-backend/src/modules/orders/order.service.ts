@@ -7,6 +7,12 @@ import { notifyAdmins, notifyUser } from "../notifications/notification.service.
 import type { TokenPayload } from "../../utils/token.js";
 import type { MetodoPago } from "@prisma/client";
 import { assertAvailable, createPending } from "../payments/payment.service.js";
+import { DISPOSABLE_MESSAGE, isDisposableEmail } from "../../utils/disposableEmail.js";
+import { unpaidOrderHours } from "../../config/security.js";
+
+const MAX_ITEMS = 50;
+const MAX_QUANTITY = 100;
+const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
 // Último intento de pago de cada orden (estado, método y referencia; nunca el archivo del comprobante).
 const latestPayment = {
@@ -148,6 +154,12 @@ export const cancelUnpaid = async (userId: string, numeroOrden: string) => {
     throw new ConflictError("Este pedido ya tiene un pago en revisión o confirmado: escríbenos si necesitas cancelarlo");
   }
 
+  await deleteUnpaid(order);
+  return { numeroOrden, items: order.items };
+};
+
+/** Borra una orden sin pagar con sus ítems y el comprobante rechazado (si lo hay). */
+async function deleteUnpaid(order: { id: string; payments: { comprobante: string | null }[] }) {
   // Los ítems no se borran en cascada con la orden: primero ellos (los pagos sí caen solos)
   await getPrisma().$transaction([
     getPrisma().orderItem.deleteMany({ where: { orderId: order.id } }),
@@ -156,7 +168,32 @@ export const cancelUnpaid = async (userId: string, numeroOrden: string) => {
   // Un comprobante rechazado ya no sirve: se borra el archivo privado
   for (const p of order.payments) if (p.comprobante) await unlink(proofPath(p.comprobante)).catch(() => {});
   emit("orders", "deleted");
-  return { numeroOrden, items: order.items };
+}
+
+/**
+ * Caducidad: borra los pedidos que llevan más de ORDER_UNPAID_HOURS horas sin pagar y sin movimiento
+ * en su pago (ni comprobante en revisión ni pago confirmado). Evita que los pedidos falsos se acumulen.
+ */
+export const expireUnpaidOrders = async (now = Date.now()) => {
+  const hours = unpaidOrderHours();
+  if (hours <= 0) return 0;
+  const cutoff = new Date(now - hours * 60 * 60 * 1000);
+  const orders = await getPrisma().order.findMany({
+    where: {
+      status: "PENDIENTE",
+      creadoEn: { lt: cutoff },
+      payments: {
+        some: {},
+        none: { OR: [{ estado: { in: ["EN_REVISION", "PAGADO"] } }, { actualizado: { gte: cutoff } }] },
+      },
+    },
+    select: { id: true, numeroOrden: true, payments: { select: { comprobante: true } } },
+    take: 500,
+  });
+  for (const order of orders) {
+    await deleteUnpaid(order).catch((err: unknown) => console.error(`[orders] No se pudo caducar ${order.numeroOrden}:`, (err as Error).message));
+  }
+  return orders.length;
 };
 
 export const create = async (data: {
@@ -171,13 +208,22 @@ export const create = async (data: {
   metodoPago?: MetodoPago;
   items: { planId: string; cantidad: number }[];
 }) => {
-  if (!data.items || data.items.length === 0) {
+  if (!Array.isArray(data.items) || data.items.length === 0) {
     throw new BadRequestError("La orden debe tener al menos un item");
   }
+  if (data.items.length > MAX_ITEMS) throw new BadRequestError(`Un pedido admite hasta ${MAX_ITEMS} productos distintos`);
+  for (const item of data.items) {
+    if (!item || typeof item.planId !== "string" || !Number.isInteger(item.cantidad) || item.cantidad < 1 || item.cantidad > MAX_QUANTITY) {
+      throw new BadRequestError(`Cada producto necesita una cantidad entre 1 y ${MAX_QUANTITY}`);
+    }
+  }
+  const nombreCliente = text(data.nombreCliente, 120);
+  if (nombreCliente.length < 2) throw new BadRequestError("Escribe tu nombre completo");
   const telefono = normalizePhone(data.telefono);
   const email = (typeof data.email === "string" && data.email.trim()) || data.accountEmail?.trim() || "";
   if (!email) throw new BadRequestError("Falta el correo de la cuenta");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new BadRequestError("El correo no es válido");
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new BadRequestError("El correo no es válido");
+  if (isDisposableEmail(email)) throw new BadRequestError(DISPOSABLE_MESSAGE);
   const metodoPago = data.metodoPago ?? "DIRECTO";
   await assertAvailable(metodoPago);
 
@@ -232,11 +278,11 @@ export const create = async (data: {
   const order = await getPrisma().order.create({
     data: {
       numeroOrden,
-      nombreCliente: data.nombreCliente,
+      nombreCliente,
       email,
       telefono,
-      whatsappLink: data.whatsappLink,
-      notas: data.notas,
+      whatsappLink: text(data.whatsappLink, 300) || undefined,
+      notas: text(data.notas, 1000) || undefined,
       userId: data.userId,
       metodoPago,
       total,

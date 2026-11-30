@@ -23,7 +23,7 @@ export default function LoginPage() {
 
 function LoginForm() {
   const { login, loginWithGoogle } = useAuth();
-  const { redirect, isCheckout, done } = useAuthRedirect();
+  const { redirect, isCheckout } = useAuthRedirect();
   const [error, setError] = useState("");
   const [pending, setPending] = useState<"email" | "google" | null>(null);
   const [form, setForm] = useState({ email: "", password: "" });
@@ -32,8 +32,8 @@ function LoginForm() {
     setError("");
     setPending(kind);
     try {
+      // Con la sesión iniciada, useAuthRedirect lleva a /verificar o al destino
       await action();
-      done();
     } catch (err) {
       setError(apiErrorMessage(err, "No pudimos iniciar sesión. Inténtalo de nuevo."));
       setPending(null);

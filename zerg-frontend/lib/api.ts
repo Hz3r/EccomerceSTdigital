@@ -91,6 +91,7 @@ export async function createOrder(order: {
   notas?: string;
   userId?: string;
   metodoPago?: MetodoPago;
+  captchaToken?: string;
   items: { planId: string; cantidad: number }[];
 }): Promise<Order> {
   if (USE_MOCKS) {

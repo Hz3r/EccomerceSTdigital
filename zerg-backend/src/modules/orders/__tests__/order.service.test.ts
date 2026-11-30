@@ -133,6 +133,53 @@ describe("Order Service", () => {
     });
   });
 
+  describe("create: validaciones anti-abuso", () => {
+    const base = { nombreCliente: "Test User", email: "test@test.com", telefono: "987654321" };
+
+    it("rechaza cantidades negativas, decimales o enormes", async () => {
+      for (const cantidad of [-5, 0, 1.5, 101, "2" as unknown as number]) {
+        await expect(orderService.create({ ...base, items: [{ planId: "test-plan-id", cantidad }] })).rejects.toThrow(/cantidad entre 1 y 100/);
+      }
+      expect(mockPrisma.order.create).not.toHaveBeenCalled();
+    });
+
+    it("rechaza correos temporales en el pedido", async () => {
+      await expect(
+        orderService.create({ ...base, email: "bot@mailinator.com", items: [{ planId: "test-plan-id", cantidad: 1 }] })
+      ).rejects.toThrow(/correos temporales/);
+      expect(mockPrisma.order.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("expireUnpaidOrders", () => {
+    it("borra los pedidos sin pagar más viejos que el límite y respeta los que tienen pago en curso", async () => {
+      mockPrisma.order.findMany.mockResolvedValue([{ id: "o1", numeroOrden: "ORD-1", payments: [{ comprobante: null }] }]);
+      const now = Date.parse("2026-11-30T12:00:00Z");
+
+      await expect(orderService.expireUnpaidOrders(now)).resolves.toBe(1);
+
+      const cutoff = new Date("2026-11-29T12:00:00Z");
+      expect(mockPrisma.order.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            status: "PENDIENTE",
+            creadoEn: { lt: cutoff },
+            payments: { some: {}, none: { OR: [{ estado: { in: ["EN_REVISION", "PAGADO"] } }, { actualizado: { gte: cutoff } }] } },
+          },
+        })
+      );
+      expect(mockPrisma.orderItem.deleteMany).toHaveBeenCalledWith({ where: { orderId: "o1" } });
+      expect(mockPrisma.order.delete).toHaveBeenCalledWith({ where: { id: "o1" } });
+    });
+
+    it("ORDER_UNPAID_HOURS=0 la desactiva", async () => {
+      process.env.ORDER_UNPAID_HOURS = "0";
+      await expect(orderService.expireUnpaidOrders()).resolves.toBe(0);
+      delete process.env.ORDER_UNPAID_HOURS;
+      expect(mockPrisma.order.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe("updateStatus", () => {
     it("debería actualizar el estado de una orden", async () => {
       mockPrisma.order.findUnique.mockResolvedValue(mockOrder);
