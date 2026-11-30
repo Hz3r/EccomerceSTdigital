@@ -11,6 +11,8 @@ import { AuthShell } from "@/components/auth/auth-shell";
 import { GoogleButton } from "@/components/auth/google-button";
 import { announceGoogle, announceRegister } from "@/components/auth/auth-toasts";
 import { apiErrorMessage } from "@/lib/auth-redirect";
+import { useCaptcha } from "@/components/security/captcha";
+import { getSecurityConfig } from "@/lib/security";
 import { Loader2 } from "lucide-react";
 
 export default function RegisterPage() {
@@ -23,17 +25,18 @@ export default function RegisterPage() {
 
 function RegisterForm() {
   const { register, loginWithGoogle } = useAuth();
-  const { redirect, isCheckout, done } = useAuthRedirect();
+  const { redirect, isCheckout } = useAuthRedirect();
   const [error, setError] = useState("");
   const [pending, setPending] = useState<"email" | "google" | null>(null);
   const [form, setForm] = useState({ nombre: "", email: "", password: "" });
+  const captcha = useCaptcha();
 
   const run = async (kind: "email" | "google", action: () => Promise<void>) => {
     setError("");
     setPending(kind);
     try {
+      // Con la sesión iniciada, useAuthRedirect lleva a /verificar o al destino
       await action();
-      done();
     } catch (err) {
       setError(apiErrorMessage(err, "No pudimos crear tu cuenta. Inténtalo de nuevo."));
       setPending(null);
@@ -68,7 +71,17 @@ function RegisterForm() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          run("email", async () => announceRegister(await register(form.nombre, form.email, form.password)));
+          run("email", async () => {
+            try {
+              const user = await register(form.nombre, form.email, form.password, captcha.token);
+              // Si falta confirmar el correo, el aviso de bienvenida llega al verificarlo
+              const { emailVerification } = await getSecurityConfig();
+              if (!(emailVerification && user.emailVerificado === false)) announceRegister(user);
+            } catch (err) {
+              captcha.reset();
+              throw err;
+            }
+          });
         }}
         className="space-y-4"
       >
@@ -115,7 +128,8 @@ function RegisterForm() {
           />
           <p className="text-xs text-muted-foreground">Mínimo 6 caracteres.</p>
         </div>
-        <Button type="submit" className="h-11 w-full rounded-xl font-semibold" disabled={pending !== null}>
+        {captcha.element}
+        <Button type="submit" className="h-11 w-full rounded-xl font-semibold" disabled={pending !== null || !captcha.ready}>
           {pending === "email" ? (
             <>
               <Loader2 className="size-4 animate-spin" />

@@ -9,6 +9,8 @@ export const getAll = async () => {
       email: true,
       rol: true,
       isActive: true,
+      emailVerificado: true,
+      telefonoVerificado: true,
       lastLoginAt: true,
       creadoEn: true,
     },

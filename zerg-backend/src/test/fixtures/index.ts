@@ -77,6 +77,8 @@ export const mockUser = {
   rol: "CLIENTE",
   avatarUrl: null,
   isActive: true,
+  emailVerificado: false,
+  telefonoVerificado: null,
   lastLoginAt: null,
   creadoEn: "2026-09-07T01:55:17.357Z",
   actualizado: "2026-09-07T01:55:17.357Z",

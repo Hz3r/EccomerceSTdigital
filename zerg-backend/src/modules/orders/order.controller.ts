@@ -2,6 +2,8 @@ import type { Response } from "express";
 import type { AuthRequest } from "../../types/index.js";
 import * as orderService from "./order.service.js";
 import { parseMetodo } from "../payments/payment.service.js";
+import { verifyCaptcha } from "../../utils/captcha.js";
+import { assertTrustedAccount } from "../auth/verification.service.js";
 
 export const getAll = async (_req: AuthRequest, res: Response) => {
   const orders = await orderService.getAll();
@@ -41,9 +43,13 @@ export const getById = async (req: AuthRequest, res: Response) => {
 };
 
 export const create = async (req: AuthRequest, res: Response) => {
-  const { nombreCliente, email, telefono, whatsappLink, notas, items, metodoPago } =
-    req.body;
+  const { nombreCliente, email, telefono, whatsappLink, notas, items, metodoPago, captchaToken } =
+    (req.body ?? {}) as Record<string, any>;
   const userId = req.user?.userId;
+
+  // Anti-abuso: captcha y cuenta real (correo confirmado y, si está activo, el WhatsApp del pedido)
+  if (req.user!.rol !== "ADMIN") await verifyCaptcha(captchaToken, req.ip);
+  await assertTrustedAccount(req.user!, { telefono: typeof telefono === "string" ? telefono : "" });
 
   const order = await orderService.create({
     nombreCliente,

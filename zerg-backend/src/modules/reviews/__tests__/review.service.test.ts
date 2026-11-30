@@ -79,6 +79,7 @@ describe("Review Service", () => {
     it("debería crear una reseña correctamente", async () => {
       mockPrisma.product.findUnique.mockResolvedValue(mockProduct);
       mockPrisma.review.findUnique.mockResolvedValue(null);
+      mockPrisma.order.findFirst.mockResolvedValueOnce({ id: "order-1" });
       mockPrisma.review.create.mockResolvedValue(createdReview);
 
       const result = await reviewService.create({
@@ -92,6 +93,37 @@ describe("Review Service", () => {
       expect(mockPrisma.notification.create).toHaveBeenCalledWith({
         data: expect.objectContaining({ audiencia: "ADMIN", tipo: "RESENA", titulo: "Nueva reseña por aprobar" }),
       });
+    });
+
+    it("solo deja reseñar a quien compró el producto (pedido enviado o completado)", async () => {
+      mockPrisma.product.findUnique.mockResolvedValue(mockProduct);
+      mockPrisma.review.findUnique.mockResolvedValue(null);
+      mockPrisma.order.findFirst.mockResolvedValueOnce(null);
+
+      await expect(
+        reviewService.create({ puntuacion: 5, productId: "test-product-id", userId: "test-user-id" })
+      ).rejects.toMatchObject({ statusCode: 403 });
+      expect(mockPrisma.order.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userId: "test-user-id", status: { in: ["ENVIADO", "COMPLETADO"] }, items: { some: { plan: { productId: "test-product-id" } } } },
+        })
+      );
+      expect(mockPrisma.review.create).not.toHaveBeenCalled();
+    });
+
+    it("guarda un comentario con SQL como texto literal (sin interpretarlo)", async () => {
+      const payload = "'; DROP TABLE users; -- <script>alert(1)</script>";
+      mockPrisma.product.findUnique.mockResolvedValue(mockProduct);
+      mockPrisma.review.findUnique.mockResolvedValue(null);
+      mockPrisma.order.findFirst.mockResolvedValueOnce({ id: "order-1" });
+      mockPrisma.review.create.mockResolvedValue(createdReview);
+
+      await reviewService.create({ puntuacion: 1, comentario: payload, productId: "test-product-id", userId: "test-user-id" });
+
+      // Va como dato a Prisma (consulta parametrizada), nunca concatenado en SQL
+      expect(mockPrisma.review.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ comentario: payload }) })
+      );
     });
 
     it("debería rechazar puntuaciones fuera de 1 a 5", async () => {

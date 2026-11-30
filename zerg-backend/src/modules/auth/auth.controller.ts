@@ -7,9 +7,13 @@ import {
   validateRegister,
   validateLogin,
 } from "../../validations/auth.schema.js";
+import { verifyCaptcha } from "../../utils/captcha.js";
+import { publicSecurityConfig } from "../../config/security.js";
+import * as verification from "./verification.service.js";
 
 export const register = async (req: AuthRequest, res: Response) => {
   const dto = validateRegister(req.body);
+  await verifyCaptcha((req.body as { captchaToken?: unknown }).captchaToken, req.ip);
   const result = await authService.register(dto);
 
   res.status(201).json({
@@ -64,4 +68,31 @@ export const getProfile = async (req: AuthRequest, res: Response) => {
     success: true,
     data: user,
   });
+};
+
+// La tienda pregunta qué protecciones están activas (captcha y verificación de correo / WhatsApp).
+export const securityConfig = (_req: AuthRequest, res: Response) => {
+  res.status(200).json({ success: true, data: publicSecurityConfig() });
+};
+
+const bodyField = (req: AuthRequest, field: string) => (req.body as Record<string, unknown> | undefined)?.[field];
+
+export const sendEmailCode = async (req: AuthRequest, res: Response) => {
+  const data = await verification.sendEmailCode(req.user!.userId);
+  res.status(200).json({ success: true, message: data.alreadyVerified ? "Tu correo ya está verificado" : "Te enviamos un código a tu correo", data });
+};
+
+export const verifyEmail = async (req: AuthRequest, res: Response) => {
+  const data = await verification.verifyEmailCode(req.user!.userId, bodyField(req, "code"));
+  res.status(200).json({ success: true, message: "Correo verificado", data });
+};
+
+export const sendPhoneCode = async (req: AuthRequest, res: Response) => {
+  const data = await verification.sendPhoneCode(req.user!.userId, bodyField(req, "telefono"));
+  res.status(200).json({ success: true, message: data.alreadyVerified ? "Tu WhatsApp ya está verificado" : "Te enviamos un código por WhatsApp", data });
+};
+
+export const verifyPhone = async (req: AuthRequest, res: Response) => {
+  const data = await verification.verifyPhoneCode(req.user!.userId, bodyField(req, "code"));
+  res.status(200).json({ success: true, message: "WhatsApp verificado", data });
 };
