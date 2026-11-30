@@ -98,6 +98,24 @@ export const sendTemplate = (config: WhatsappConfig, to: string, name: string, p
     },
   });
 
+/**
+ * Código de verificación con una plantilla de categoría "Autenticación" (botón "Copiar código").
+ * Meta exige enviar el código dos veces: en el cuerpo y en el botón.
+ */
+export const sendOtpTemplate = (config: WhatsappConfig, to: string, name: string, code: string) =>
+  post(config, {
+    to,
+    type: "template",
+    template: {
+      name,
+      language: { code: config.language },
+      components: [
+        { type: "body", parameters: [{ type: "text", text: code }] },
+        { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: code }] },
+      ],
+    },
+  });
+
 /** Comprueba el token y el Phone Number ID consultando el número en Meta (no envía mensajes). */
 export async function checkConnection(config: Pick<WhatsappConfig, "token" | "phoneNumberId" | "version">) {
   const url = `https://graph.facebook.com/${config.version}/${config.phoneNumberId}?fields=display_phone_number,verified_name,quality_rating`;

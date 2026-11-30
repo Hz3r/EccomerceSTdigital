@@ -13,6 +13,8 @@ import { USE_MOCKS } from "@/lib/api";
 import { useLiveVersion } from "@/lib/live";
 import { apiErrorMessage, loginHref } from "@/lib/auth-redirect";
 import { cn } from "@/lib/utils";
+import { useCaptcha } from "@/components/security/captcha";
+import { apiErrorCode, verifyHref } from "@/lib/security";
 
 const MAX = 1000;
 const LABELS = ["", "Malo", "Regular", "Bueno", "Muy bueno", "Excelente"];
@@ -46,6 +48,10 @@ export function ReviewForm({ productId, slug }: { productId: string; slug: strin
   const [comentario, setComentario] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [needsEmail, setNeedsEmail] = useState(false);
+  // Solo opina quien compró el producto (pedido ya entregado). undefined = consultando
+  const [canReview, setCanReview] = useState<boolean | undefined>(undefined);
+  const captcha = useCaptcha();
   // Pasa de "Pendiente" a "Publicada" en vivo cuando el admin la aprueba
   const version = useLiveVersion("reviews");
 
@@ -56,6 +62,11 @@ export function ReviewForm({ productId, slug }: { productId: string; slug: strin
       .get<{ data: MyReview[] }>("/reviews/mine")
       .then((res) => !cancelled && setMine(res.data.data.find((r) => r.productId === productId) ?? null))
       .catch(() => !cancelled && setMine(null));
+    api
+      .get<{ data: { puede: boolean } }>(`/reviews/can-review/${productId}`)
+      .then((res) => !cancelled && setCanReview(res.data.data.puede))
+      // Sin respuesta se muestra el formulario: el backend decide al enviar
+      .catch(() => !cancelled && setCanReview(true));
     return () => {
       cancelled = true;
     };
@@ -78,7 +89,7 @@ export function ReviewForm({ productId, slug }: { productId: string; slug: strin
     );
   }
 
-  if (mine === undefined && !USE_MOCKS) {
+  if ((mine === undefined || (!mine && canReview === undefined)) && !USE_MOCKS) {
     return (
       <div className="flex h-24 items-center justify-center rounded-2xl border">
         <Loader2 className="size-5 animate-spin text-muted-foreground" />
@@ -107,6 +118,17 @@ export function ReviewForm({ productId, slug }: { productId: string; slug: strin
     );
   }
 
+  if (canReview === false) {
+    return (
+      <div className="rounded-2xl border border-dashed p-5">
+        <p className="font-semibold">Las reseñas son de clientes que compraron</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Para que las opiniones sean reales, solo puede reseñar quien compró este producto. Podrás dejar la tuya cuando recibas tu pedido.
+        </p>
+      </div>
+    );
+  }
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (puntuacion === 0) {
@@ -114,12 +136,20 @@ export function ReviewForm({ productId, slug }: { productId: string; slug: strin
       return;
     }
     setError("");
+    setNeedsEmail(false);
     setSending(true);
     try {
-      const res = await api.post<{ data: MyReview }>("/reviews", { productId, puntuacion, comentario: comentario.trim() || undefined });
+      const res = await api.post<{ data: MyReview }>("/reviews", {
+        productId,
+        puntuacion,
+        comentario: comentario.trim() || undefined,
+        captchaToken: captcha.token,
+      });
       setMine(res.data.data);
       toast.success("¡Gracias por tu reseña!", "La publicaremos en cuanto la revisemos.");
     } catch (err) {
+      captcha.reset();
+      setNeedsEmail(apiErrorCode(err) === "EMAIL_NOT_VERIFIED");
       setError(apiErrorMessage(err, "No pudimos enviar tu reseña. Intenta de nuevo."));
     } finally {
       setSending(false);
@@ -174,13 +204,24 @@ export function ReviewForm({ productId, slug }: { productId: string; slug: strin
         className="mt-1.5 w-full rounded-xl border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
       />
       <div className="mt-1 flex justify-between gap-3 text-xs text-muted-foreground">
-        <span role="alert" className="text-destructive">{error}</span>
+        <span role="alert" className="text-destructive">
+          {error}
+          {needsEmail && (
+            <>
+              {" "}
+              <Link href={verifyHref(`/product/${slug}#resenas`)} className="font-semibold underline">
+                Verificar mi correo
+              </Link>
+            </>
+          )}
+        </span>
         <span>
           {comentario.length}/{MAX}
         </span>
       </div>
 
-      <Button type="submit" className="mt-3 rounded-lg" disabled={sending}>
+      {captcha.element && <div className="mt-3">{captcha.element}</div>}
+      <Button type="submit" className="mt-3 rounded-lg" disabled={sending || !captcha.ready}>
         {sending && <Loader2 className="size-4 animate-spin" />}
         Publicar reseña
       </Button>

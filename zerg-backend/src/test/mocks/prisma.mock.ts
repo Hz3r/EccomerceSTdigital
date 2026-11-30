@@ -117,6 +117,12 @@ const mockPrisma = {
     update: vi.fn(),
     delete: vi.fn(),
   },
+  verificationCode: {
+    findUnique: vi.fn(),
+    upsert: vi.fn().mockResolvedValue({}),
+    update: vi.fn().mockResolvedValue({}),
+    delete: vi.fn().mockResolvedValue({}),
+  },
   user: {
     findMany: vi.fn(),
     findUnique: vi.fn(),

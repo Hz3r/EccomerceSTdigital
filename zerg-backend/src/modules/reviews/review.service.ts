@@ -4,6 +4,18 @@ import { notifyAdmins, notifyUser } from "../notifications/notification.service.
 
 const MAX_COMMENT = 1000;
 
+/** Solo reseña quien compró: un pedido propio ya entregado (enviado o completado) que incluya el producto. */
+export const hasPurchased = async (userId: string, productId: string) => {
+  const order = await getPrisma().order.findFirst({
+    where: { userId, status: { in: ["ENVIADO", "COMPLETADO"] }, items: { some: { plan: { productId } } } },
+    select: { id: true },
+  });
+  return Boolean(order);
+};
+
+/** Para la tienda: si este cliente puede reseñar el producto (lo compró). */
+export const canReview = async (userId: string, productId: string) => ({ puede: await hasPurchased(userId, productId) });
+
 export const getAll = async () => {
   return getPrisma().review.findMany({
     include: {
@@ -115,6 +127,10 @@ export const create = async (data: {
 
   if (existingReview) {
     throw new ConflictError("Ya has reseñado este producto");
+  }
+
+  if (!(await hasPurchased(data.userId, data.productId))) {
+    throw new ForbiddenError("Solo pueden opinar los clientes que compraron este producto. Podrás reseñarlo cuando recibas tu pedido.");
   }
 
   const review = await getPrisma().review.create({
