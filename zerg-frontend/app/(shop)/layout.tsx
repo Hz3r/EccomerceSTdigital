@@ -12,6 +12,8 @@ import { GoogleAnalytics } from "@/components/analytics/google-analytics";
 import { UnpaidOrderReturn } from "@/components/checkout/unpaid-order-return";
 import { ReferralCapture } from "@/components/loyalty/referral-capture";
 import { Suspense } from "react";
+import { DemoRewardsProvider } from "@/lib/demo/rewards-store";
+import { DemoProfileSwitcher } from "@/components/demo/profile-switcher";
 
 export default function ShopLayout({
   children,
@@ -28,6 +30,7 @@ export default function ShopLayout({
         <AuthProvider>
           <CartProvider>
           <FavoritesProvider>
+          <DemoRewardsProvider>
             <div className="flex min-h-screen flex-col">
               <Navbar />
               <main className="flex-1">{children}</main>
@@ -35,6 +38,8 @@ export default function ShopLayout({
             </div>
             <SupportWidget />
             <UnpaidOrderReturn />
+            <DemoProfileSwitcher />
+          </DemoRewardsProvider>
           </FavoritesProvider>
           </CartProvider>
         </AuthProvider>

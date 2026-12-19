@@ -31,7 +31,7 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { CategoryIcon } from "@/components/product/category-icon";
 import { SearchBox } from "@/components/layout/search-box";
 import { NotificationBell } from "@/components/notifications/notification-bell";
-import { PointsChip } from "@/components/loyalty/points-hint";
+import { RewardsNav } from "@/components/rewards/rewards-nav";
 import { DesktopMenu, MobileAccordion, MobileMenuItem, resolveMenu } from "@/components/layout/nav-menu";
 import { useSite } from "@/hooks/useSiteSettings";
 import { useAuth } from "@/hooks/useAuth";
@@ -128,7 +128,7 @@ export function Navbar() {
 
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <ThemeToggle />
-          {user && <PointsChip />}
+          <RewardsNav />
           {user && <NotificationBell />}
           {!isLoading &&
             (user ? (
@@ -155,9 +155,9 @@ export function Navbar() {
                     <KeyRound className="size-4" />
                     Mis accesos
                   </DropdownMenuItem>
-                  <DropdownMenuItem render={<Link href="/account?tab=puntos" />}>
+                  <DropdownMenuItem render={<Link href="/recompensas" />}>
                     <Coins className="size-4" />
-                    Mis puntos
+                    Recompensas
                   </DropdownMenuItem>
                   <DropdownMenuItem render={<Link href="/account?tab=favoritos" />}>
                     <Heart className="size-4" />

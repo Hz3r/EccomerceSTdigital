@@ -1,0 +1,38 @@
+"use client";
+
+import Link from "next/link";
+import { Flame } from "lucide-react";
+import { CoinIcon, formatCoins } from "@/components/rewards/coin";
+import { useDemoRewards } from "@/lib/demo/rewards-store";
+import { cn } from "@/lib/utils";
+
+/** Encabezado: saldo de Zcoins y acceso al check-in (late mientras no se reclame hoy). */
+export function RewardsNav() {
+  const { profile } = useDemoRewards();
+  if (!profile.nombre) return null;
+  const pending = !profile.checkInHoy;
+  return (
+    <div className="hidden items-center gap-1.5 sm:flex">
+      <Link
+        href="/recompensas#misiones-title"
+        aria-label={pending ? `Reclama tu check-in de hoy. Racha de ${profile.racha} días` : `Racha de ${profile.racha} días. Check-in de hoy reclamado`}
+        className={cn(
+          "relative flex h-9 items-center gap-1 rounded-full px-2.5 text-sm font-bold tabular-nums ring-1 transition-colors",
+          pending ? "bg-orange-500/15 text-orange-500 ring-orange-500/50 hover:bg-orange-500/25" : "text-muted-foreground ring-border hover:text-foreground"
+        )}
+      >
+        <Flame className="size-4" />
+        {profile.racha}
+        {pending && <span aria-hidden className="absolute -top-0.5 -right-0.5 size-2.5 animate-pulse rounded-full bg-brand-yellow ring-2 ring-background" />}
+      </Link>
+      <Link
+        href="/recompensas"
+        aria-label={`Tienes ${formatCoins(profile.zcoins)} Zcoins. Ir a recompensas`}
+        className="flex h-9 items-center gap-1.5 rounded-full bg-brand-yellow/15 px-3 text-sm font-bold tabular-nums ring-1 ring-brand-yellow/40 transition-colors hover:bg-brand-yellow/25"
+      >
+        <CoinIcon />
+        {formatCoins(profile.zcoins)}
+      </Link>
+    </div>
+  );
+}
