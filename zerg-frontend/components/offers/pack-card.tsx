@@ -48,12 +48,12 @@ export function PackCard({ pack }: { pack: Pack }) {
           </li>
         ))}
       </ul>
-      <div className="mt-4 flex items-end justify-between gap-3 border-t pt-4">
+      <div className="mt-4 flex flex-wrap items-end justify-between gap-3 border-t pt-4">
         <p>
           <span className="block text-xs text-muted-foreground">
             Por separado <span className="line-through">{formatPrice(full)}</span>
           </span>
-          <span className="text-2xl font-black tracking-tight">{formatPrice(pack.precio)}</span>
+          <span className="text-2xl font-black tracking-tight whitespace-nowrap">{formatPrice(pack.precio)}</span>
           <span className="ml-2 rounded-full bg-brand-yellow px-2 py-0.5 text-xs font-bold text-brand-ink">−{percentOff(pack.precio, full)}%</span>
         </p>
         <Button className="h-10 rounded-xl font-semibold" onClick={add}>

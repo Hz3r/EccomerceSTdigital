@@ -23,6 +23,7 @@ import { PhoneVerify } from "@/components/security/phone-verify";
 import { apiErrorCode, useSecurityConfig, verifyHref } from "@/lib/security";
 import { formatPoints, maxRedeem, useLoyalty, useLoyaltyRules } from "@/lib/loyalty";
 import { useCouponDiscount } from "@/lib/demo/rewards-store";
+import { OrderCelebration } from "@/components/checkout/order-celebration";
 
 
 // Comprar requiere cuenta: sin sesión se envía al login y, al ingresar, se vuelve aquí con el carrito intacto.
@@ -161,29 +162,7 @@ function Checkout({ user }: { user: User }) {
     }
   };
 
-  if (isSuccess) {
-    return (
-      <div className="mx-auto max-w-lg px-4 py-16 text-center md:px-6">
-        <div className="flex justify-center">
-          <CheckoutSteps current={3} className="max-w-xs" />
-        </div>
-        <span className="mx-auto mt-10 flex size-20 items-center justify-center rounded-full bg-brand/15">
-          <CheckCircle2 className="size-10 text-brand-strong" />
-        </span>
-        <h1 className="mt-6 text-3xl font-extrabold tracking-tight">¡Pedido recibido!</h1>
-        <p className="mt-2 text-muted-foreground">
-          Tu número de orden es{" "}
-          <span className="rounded-md bg-muted px-2 py-0.5 font-mono font-semibold text-foreground">{orderNumber}</span>
-        </p>
-        <p className="mt-3 text-sm text-muted-foreground">
-          Te enviaremos las instrucciones de pago y tus accesos a tu correo y WhatsApp.
-        </p>
-        <Button className="mt-8 h-11 rounded-xl px-6" render={<Link href="/products" />} nativeButton={false}>
-          Seguir comprando
-        </Button>
-      </div>
-    );
-  }
+  if (isSuccess) return <OrderCelebration orderNumber={orderNumber} />;
 
   if (items.length === 0) {
     return (

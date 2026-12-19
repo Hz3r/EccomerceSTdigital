@@ -20,6 +20,9 @@ import { hasNewArrivals, NewArrivals } from "@/components/home/new-arrivals";
 import { Rail } from "@/components/home/rail";
 import { SectionHeader } from "@/components/home/section-header";
 import { Testimonials } from "@/components/home/testimonials";
+import { ProgressStrip } from "@/components/home/progress-strip";
+import { HomeOffers } from "@/components/home/home-offers";
+import { WatchThisWeek } from "@/components/home/watch-this-week";
 import { Newsletter } from "@/components/layout/newsletter";
 import { BrandIcon } from "@/components/brand/logo";
 import { useSite } from "@/hooks/useSiteSettings";
@@ -201,6 +204,12 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Tu progreso (o la invitación a unirse) y las ofertas de hoy */}
+      <div className="mx-auto w-full max-w-7xl px-4 pt-10 md:px-6">
+        <ProgressStrip />
+      </div>
+      <HomeOffers />
+
       {isLoading ? (
         <div className="mx-auto grid w-full max-w-7xl gap-4 px-4 pt-16 sm:grid-cols-2 md:px-6 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
@@ -345,6 +354,8 @@ export default function Home() {
           )}
         </>
       )}
+
+      <WatchThisWeek />
 
       {/* Crece con ZERG */}
       {secciones.creceConZerg && (

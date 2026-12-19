@@ -21,6 +21,7 @@ import { PlanSelector } from "@/components/product/plan-selector";
 import { PointsHint } from "@/components/loyalty/points-hint";
 import { MemberPrice } from "@/components/offers/member-price";
 import { NotifyMe } from "@/components/offers/notify-me";
+import { PackUpsell } from "@/components/offers/pack-upsell";
 import { ProductGallery } from "@/components/product/product-gallery";
 import { ReviewForm, StoreReply } from "@/components/product/review-form";
 import { useFavorites } from "@/hooks/useFavorites";
@@ -355,6 +356,7 @@ export default function ProductDetailPage() {
               <DeliveryTile icon={Zap} title="Entrega inmediata" text="En minutos a tu correo" />
               <DeliveryTile icon={RefreshCw} title="Reemplazo gratis" text="Durante todo el plan" />
             </div>
+            {!soldOut && <PackUpsell productSlug={product.slug} />}
           </aside>
         </div>
       </div>
