@@ -1,6 +1,7 @@
 import { getPrisma } from "../../config/database.js";
 import { NotFoundError, ConflictError, ForbiddenError, BadRequestError } from "../../errors/appError.js";
 import { notifyAdmins, notifyUser } from "../notifications/notification.service.js";
+import { awardReview } from "../loyalty/loyalty.service.js";
 
 const MAX_COMMENT = 1000;
 
@@ -184,6 +185,8 @@ export const approve = async (id: string, isApproved = true) => {
   });
 
   if (isApproved && !review.isApproved) {
+    // Bono por reseña publicada (una vez por producto, aunque se oculte y se vuelva a aprobar)
+    await awardReview(review.userId, review.productId, updated.product.nombre);
     await notifyUser(review.userId, {
       tipo: "RESENA",
       titulo: "Tu reseña fue publicada",

@@ -179,6 +179,12 @@ export default function PayOrderPage() {
               </li>
             ))}
           </ul>
+          {Number(data.descuentoPuntos) > 0 && (
+            <div className="mt-3 flex justify-between text-sm text-brand-strong">
+              <span>Canje de puntos</span>
+              <span className="font-semibold">-{formatPrice(Number(data.descuentoPuntos))}</span>
+            </div>
+          )}
           <div className="mt-4 flex items-end justify-between border-t border-brand/15 pt-3">
             <span className="font-semibold">Total</span>
             <span className="text-2xl font-black tracking-tight">{formatPrice(Number(data.total))}</span>

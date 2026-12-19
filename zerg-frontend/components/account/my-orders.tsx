@@ -135,6 +135,9 @@ export function MyOrders() {
                   <p className="text-xs text-muted-foreground">{status.hint}</p>
                   <div className="flex items-center gap-3">
                     <p className="text-sm">
+                      {Number(order.descuentoPuntos) > 0 && (
+                        <span className="mr-2 text-xs text-brand-strong">Canje de puntos −{formatPrice(Number(order.descuentoPuntos))}</span>
+                      )}
                       Total <span className="text-lg font-black tracking-tight">{formatPrice(Number(order.total))}</span>
                     </p>
                     {order.status !== "CANCELADO" && order.payment && order.payment.estado !== "PAGADO" && (

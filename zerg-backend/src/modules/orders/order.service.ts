@@ -9,6 +9,7 @@ import type { MetodoPago } from "@prisma/client";
 import { assertAvailable, createPending } from "../payments/payment.service.js";
 import { DISPOSABLE_MESSAGE, isDisposableEmail } from "../../utils/disposableEmail.js";
 import { unpaidOrderHours } from "../../config/security.js";
+import { releaseRedeem, reserveRedeem, syncOrderPointsSafe } from "../loyalty/loyalty.service.js";
 
 const MAX_ITEMS = 50;
 const MAX_QUANTITY = 100;
@@ -159,7 +160,7 @@ export const cancelUnpaid = async (userId: string, numeroOrden: string) => {
 };
 
 /** Borra una orden sin pagar con sus ítems y el comprobante rechazado (si lo hay). */
-async function deleteUnpaid(order: { id: string; payments: { comprobante: string | null }[] }) {
+async function deleteUnpaid(order: { id: string; numeroOrden: string; userId: string | null; status: string; total: unknown; payments: { comprobante: string | null }[] }) {
   // Los ítems no se borran en cascada con la orden: primero ellos (los pagos sí caen solos)
   await getPrisma().$transaction([
     getPrisma().orderItem.deleteMany({ where: { orderId: order.id } }),
@@ -167,6 +168,8 @@ async function deleteUnpaid(order: { id: string; payments: { comprobante: string
   ]);
   // Un comprobante rechazado ya no sirve: se borra el archivo privado
   for (const p of order.payments) if (p.comprobante) await unlink(proofPath(p.comprobante)).catch(() => {});
+  // Los puntos canjeados en un pedido que ya no existe vuelven al cliente
+  await syncOrderPointsSafe(order, { removed: true });
   emit("orders", "deleted");
 }
 
@@ -187,7 +190,7 @@ export const expireUnpaidOrders = async (now = Date.now()) => {
         none: { OR: [{ estado: { in: ["EN_REVISION", "PAGADO"] } }, { actualizado: { gte: cutoff } }] },
       },
     },
-    select: { id: true, numeroOrden: true, payments: { select: { comprobante: true } } },
+    select: { id: true, numeroOrden: true, userId: true, status: true, total: true, payments: { select: { comprobante: true } } },
     take: 500,
   });
   for (const order of orders) {
@@ -206,6 +209,8 @@ export const create = async (data: {
   notas?: string;
   userId?: string;
   metodoPago?: MetodoPago;
+  /** Puntos que el cliente quiere canjear como descuento */
+  puntos?: number;
   items: { planId: string; cantidad: number }[];
 }) => {
   if (!Array.isArray(data.items) || data.items.length === 0) {
@@ -275,9 +280,15 @@ export const create = async (data: {
 
   const numeroOrden = `ORD-${Date.now()}`;
 
+  // Canje de puntos: se reservan antes de crear la orden y se liberan si la orden no llega a crearse
+  const canje = data.userId ? await reserveRedeem(data.userId, numeroOrden, total, data.puntos) : { puntos: 0, descuento: 0 };
+  total = Math.round((total - canje.descuento) * 100) / 100;
+
   const order = await getPrisma().order.create({
     data: {
       numeroOrden,
+      puntosUsados: canje.puntos,
+      descuentoPuntos: canje.descuento,
       nombreCliente,
       email,
       telefono,
@@ -297,6 +308,9 @@ export const create = async (data: {
         },
       },
     },
+  }).catch(async (err: unknown) => {
+    if (canje.puntos > 0) await releaseRedeem(numeroOrden).catch(() => {});
+    throw err;
   });
 
   await createPending(order.id, metodoPago, order.total);
@@ -325,6 +339,8 @@ export const updateStatus = async (
   });
 
   if (order.status !== status) {
+    // Puntos: se ganan al entregar el pedido y se devuelven/revierten si se cancela
+    await syncOrderPointsSafe(updated);
     const copy = STATUS_COPY[status];
     if (order.userId && copy) {
       await notifyUser(order.userId, {
@@ -358,6 +374,7 @@ export const remove = async (id: string) => {
 
   await getPrisma().orderItem.deleteMany({ where: { orderId: id } });
   await getPrisma().order.delete({ where: { id } });
+  await syncOrderPointsSafe(order, { removed: true });
 
   return { message: "Orden eliminada exitosamente" };
 };

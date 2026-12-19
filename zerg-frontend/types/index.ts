@@ -115,6 +115,9 @@ export interface Order {
   status: StatusOrden;
   notas?: string;
   total: number;
+  /** Puntos canjeados y el descuento que dieron (ya restado de `total`) */
+  puntosUsados?: number;
+  descuentoPuntos?: number;
   userId?: string;
   user?: User;
   items?: OrderItem[];

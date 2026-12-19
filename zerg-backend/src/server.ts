@@ -6,6 +6,17 @@ import { warnPendingMigrations } from "./config/migrations.js";
 import { loadWhatsappSettings } from "./modules/whatsapp/whatsapp.settings.js";
 import { expireUnpaidOrders } from "./modules/orders/order.service.js";
 import { unpaidOrderHours } from "./config/security.js";
+import { expirePoints } from "./modules/loyalty/loyalty.service.js";
+
+// Vencimiento de puntos: al arrancar y luego una vez al día.
+function schedulePointsExpiry() {
+  const run = () =>
+    expirePoints()
+      .then((count) => count > 0 && console.log(`[loyalty] Vencieron los puntos de ${count} cuenta(s)`))
+      .catch((err: unknown) => console.error("[loyalty] Falló el vencimiento de puntos:", (err as Error).message));
+  void run();
+  setInterval(run, 24 * 60 * 60 * 1000).unref();
+}
 
 // Limpieza de pedidos sin pagar vencidos: al arrancar y luego cada 30 minutos.
 function scheduleOrderExpiry() {
@@ -25,5 +36,6 @@ app.listen(PORT,()=>{
     void warnPendingMigrations();
     void loadWhatsappSettings();
     scheduleOrderExpiry();
+    schedulePointsExpiry();
 })
 

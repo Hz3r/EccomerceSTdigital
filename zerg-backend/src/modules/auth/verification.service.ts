@@ -6,6 +6,7 @@ import { emailVerificationEnabled, otpTemplate, phoneVerificationEnabled } from 
 import { escapeHtml, sendEmail } from "../../utils/email.js";
 import { DISPOSABLE_MESSAGE, isDisposableEmail } from "../../utils/disposableEmail.js";
 import type { TokenPayload } from "../../utils/token.js";
+import { awardPhoneVerified } from "../loyalty/loyalty.service.js";
 import { normalizePhone, sendOtpTemplate, whatsappConfig } from "../whatsapp/whatsapp.client.js";
 
 // Códigos de 6 dígitos para confirmar el correo y el WhatsApp de una cuenta.
@@ -139,6 +140,7 @@ export async function verifyPhoneCode(userId: string, input: unknown) {
   const owner = await prisma.user.findUnique({ where: { telefonoVerificado: phone }, select: { id: true } });
   if (owner && owner.id !== userId) throw phoneTaken();
   await prisma.user.update({ where: { id: userId }, data: { telefonoVerificado: phone } });
+  await awardPhoneVerified(userId);
   return { telefonoVerificado: phone };
 }
 

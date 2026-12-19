@@ -93,6 +93,7 @@ const mockPrisma = {
     delete: vi.fn(),
   },
   order: {
+    aggregate: vi.fn().mockResolvedValue({ _sum: { total: 0 } }),
     findMany: vi.fn(),
     findUnique: vi.fn(),
     findFirst: vi.fn().mockResolvedValue(null),
@@ -116,6 +117,15 @@ const mockPrisma = {
     create: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
+  },
+  pointMovement: {
+    aggregate: vi.fn().mockResolvedValue({ _sum: { puntos: 0 } }),
+    findMany: vi.fn().mockResolvedValue([]),
+    findFirst: vi.fn().mockResolvedValue(null),
+    groupBy: vi.fn().mockResolvedValue([]),
+    create: vi.fn().mockResolvedValue({ id: "mov-1" }),
+    delete: vi.fn().mockResolvedValue({}),
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   },
   verificationCode: {
     findUnique: vi.fn(),

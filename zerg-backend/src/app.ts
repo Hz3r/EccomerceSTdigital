@@ -23,6 +23,7 @@ import favoriteRoutes from "./modules/favorites/favorite.routes.js";
 import pageRoutes from "./modules/pages/page.routes.js";
 import credentialRoutes from "./modules/credentials/credential.routes.js";
 import newsletterRoutes from "./modules/newsletter/newsletter.routes.js";
+import loyaltyRoutes from "./modules/loyalty/loyalty.routes.js";
 import whatsappRoutes from "./modules/whatsapp/whatsapp.routes.js";
 import { AppError } from "./errors/appError.js";
 import { UPLOADS_DIR } from "./config/paths.js";
@@ -114,6 +115,7 @@ app.use("/api/favorites", favoriteRoutes);
 app.use("/api/pages", pageRoutes);
 app.use("/api/credentials", credentialRoutes);
 app.use("/api/newsletter", newsletterRoutes);
+app.use("/api/loyalty", loyaltyRoutes);
 
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof AppError) {

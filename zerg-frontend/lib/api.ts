@@ -92,6 +92,8 @@ export async function createOrder(order: {
   userId?: string;
   metodoPago?: MetodoPago;
   captchaToken?: string;
+  /** Puntos a canjear como descuento */
+  puntos?: number;
   items: { planId: string; cantidad: number }[];
 }): Promise<Order> {
   if (USE_MOCKS) {

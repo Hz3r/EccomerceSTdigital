@@ -14,6 +14,7 @@ import {
   Tag,
   User,
   Zap,
+  Coins,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -30,6 +31,7 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { CategoryIcon } from "@/components/product/category-icon";
 import { SearchBox } from "@/components/layout/search-box";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { PointsChip } from "@/components/loyalty/points-hint";
 import { DesktopMenu, MobileAccordion, MobileMenuItem, resolveMenu } from "@/components/layout/nav-menu";
 import { useSite } from "@/hooks/useSiteSettings";
 import { useAuth } from "@/hooks/useAuth";
@@ -126,6 +128,7 @@ export function Navbar() {
 
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <ThemeToggle />
+          {user && <PointsChip />}
           {user && <NotificationBell />}
           {!isLoading &&
             (user ? (
@@ -151,6 +154,10 @@ export function Navbar() {
                   <DropdownMenuItem render={<Link href="/account?tab=accesos" />}>
                     <KeyRound className="size-4" />
                     Mis accesos
+                  </DropdownMenuItem>
+                  <DropdownMenuItem render={<Link href="/account?tab=puntos" />}>
+                    <Coins className="size-4" />
+                    Mis puntos
                   </DropdownMenuItem>
                   <DropdownMenuItem render={<Link href="/account?tab=favoritos" />}>
                     <Heart className="size-4" />

@@ -75,3 +75,11 @@ Cada protección se enciende cuando su servicio está configurado en el `.env` (
 | Verificación de WhatsApp | WhatsApp Business conectado + `WHATSAPP_TEMPLATE_OTP` | Código por WhatsApp para el número del pedido; un número solo puede pertenecer a una cuenta. La plantilla debe ser de categoría **Autenticación** con botón "Copiar código". |
 
 La migración `20261130120000_account_verification` marca como verificadas las cuentas de administradores, las de Google y las que ya tienen un pedido entregado.
+
+## Puntos y niveles (fidelización)
+
+- Los clientes ganan puntos cuando su pedido pasa a `ENVIADO` o `COMPLETADO` (según su nivel) y los canjean como descuento en el checkout.
+- El saldo es la suma de `point_movements`; nunca se edita un número. Cancelar o borrar un pedido devuelve los puntos canjeados y retira los ganados.
+- Las reglas (valor del punto, mínimo y tope de canje, vencimiento, bonos y niveles) se editan en el panel → **Puntos y niveles** y se guardan en `site_settings` (clave `loyalty`). Ahí también se ajusta a mano el saldo de un cliente.
+- Endpoints: `GET /api/loyalty/rules` (público), `GET /api/loyalty/me`, y para el admin `PUT /api/loyalty/rules`, `GET /api/loyalty/admin/users[/:id]`, `POST /api/loyalty/admin/users/:id/adjust`.
+- Migración: `20261219120000_loyalty_points`.

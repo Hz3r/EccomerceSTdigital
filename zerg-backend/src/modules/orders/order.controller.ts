@@ -43,7 +43,7 @@ export const getById = async (req: AuthRequest, res: Response) => {
 };
 
 export const create = async (req: AuthRequest, res: Response) => {
-  const { nombreCliente, email, telefono, whatsappLink, notas, items, metodoPago, captchaToken } =
+  const { nombreCliente, email, telefono, whatsappLink, notas, items, metodoPago, captchaToken, puntos } =
     (req.body ?? {}) as Record<string, any>;
   const userId = req.user?.userId;
 
@@ -60,6 +60,7 @@ export const create = async (req: AuthRequest, res: Response) => {
     notas,
     userId,
     items,
+    puntos: typeof puntos === "number" ? puntos : undefined,
     metodoPago: parseMetodo(metodoPago),
   });
 

@@ -93,6 +93,7 @@ model User {
   creadoEn      DateTime       @default(now())
   actualizado   DateTime       @updatedAt
   verificationCodes VerificationCode[]
+  pointMovements    PointMovement[]
   orders        Order[]
   reviews       Review[]
   notifications Notification[]
@@ -123,6 +124,38 @@ model VerificationCode {
 
   @@unique([userId, tipo])
   @@map("verification_codes")
+}
+
+// ==================== PUNTOS ====================
+// Historial de puntos: el saldo de un cliente es la suma de sus movimientos (nunca un número editable).
+
+enum TipoMovimientoPuntos {
+  COMPRA
+  BONO
+  CANJE
+  DEVOLUCION
+  REVERSA
+  VENCIMIENTO
+  AJUSTE
+}
+
+model PointMovement {
+  id          String               @id @default(uuid())
+  userId      String
+  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tipo        TipoMovimientoPuntos
+  // Positivo suma, negativo resta
+  puntos      Int
+  descripcion String
+  // N.º de orden al que pertenece el movimiento (la orden puede borrarse; el historial queda)
+  referencia  String?
+  // Evita pagar dos veces un bono único (ej. "resena:<usuario>:<producto>")
+  clave       String?              @unique
+  creadoEn    DateTime             @default(now())
+
+  @@index([userId, creadoEn])
+  @@index([referencia])
+  @@map("point_movements")
 }
 
 // ==================== CATEGORÍAS ====================
@@ -218,6 +251,9 @@ model Order {
   creadoEn      DateTime       @default(now())
   actualizado   DateTime       @updatedAt
   metodoPago    MetodoPago?
+  // Puntos canjeados en este pedido y el descuento que dieron (ya restado de `total`)
+  puntosUsados     Int       @default(0)
+  descuentoPuntos  Decimal   @default(0) @db.Decimal(10, 2)
   items         OrderItem[]
   notifications Notification[]
   payments      Payment[]
