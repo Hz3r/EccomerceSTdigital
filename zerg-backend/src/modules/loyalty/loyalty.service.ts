@@ -1,3 +1,4 @@
+import { randomBytes } from "crypto";
 import type { TipoMovimientoPuntos } from "@prisma/client";
 import { getPrisma } from "../../config/database.js";
 import { BadRequestError, NotFoundError } from "../../errors/appError.js";
@@ -130,6 +131,7 @@ interface OrderForPoints {
   userId: string | null;
   status: string;
   total: unknown;
+  telefono?: string | null;
 }
 
 /**
@@ -170,7 +172,8 @@ export async function syncOrderPoints(order: OrderForPoints, options: { removed?
     await addMovement({ userId, tipo: "COMPRA", puntos, descripcion: `Compra ${order.numeroOrden} · nivel ${nivel.nombre}`, referencia: order.numeroOrden });
   }
   const first = await addBonusOnce(userId, `primera-compra:${userId}`, rules.bonos.primeraCompra, "Bono por tu primera compra");
-  const total = puntos + (first ? rules.bonos.primeraCompra : 0);
+  const invited = await rewardReferral(rules, userId, order.telefono);
+  const total = puntos + (first ? rules.bonos.primeraCompra : 0) + invited;
   if (total > 0) {
     await notifyUser(userId, {
       tipo: "PEDIDO",
@@ -188,6 +191,118 @@ export async function syncOrderPointsSafe(order: OrderForPoints, options: { remo
   } catch (err) {
     console.error(`[loyalty] No se pudieron actualizar los puntos del pedido ${order.numeroOrden}:`, (err as Error).message);
   }
+}
+
+// ==================== Referidos ====================
+
+const digits = (phone: string | null | undefined) => (phone ?? "").replace(/\D/g, "").slice(-9);
+
+/**
+ * Primera compra entregada de una cuenta invitada: premia al invitado y a quien lo invitó, una sola vez.
+ * No paga si el invitado usa el mismo WhatsApp que quien lo invitó (autorreferido con otra cuenta),
+ * y a quien invita solo hasta `referidosMaxMes` premios por mes. Devuelve los puntos que ganó el invitado.
+ */
+async function rewardReferral(rules: LoyaltyRules, userId: string, telefono: string | null | undefined) {
+  if (rules.bonos.referidor <= 0 && rules.bonos.referido <= 0) return 0;
+  const prisma = getPrisma();
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { nombre: true, referidoPorId: true, telefonoVerificado: true } });
+  const referrerId = user?.referidoPorId;
+  if (!user || !referrerId || referrerId === userId) return 0;
+  // Ya se resolvió antes (pagado o descartado): la clave del invitado lo marca
+  const done = await prisma.pointMovement.findFirst({ where: { clave: { in: [`referido:${userId}`, `referidor:${userId}`] } }, select: { id: true } });
+  if (done) return 0;
+
+  const referrer = await prisma.user.findUnique({ where: { id: referrerId }, select: { isActive: true, telefonoVerificado: true } });
+  if (!referrer?.isActive) return 0;
+  const mine = new Set([digits(telefono), digits(user.telefonoVerificado)].filter((d) => d.length >= 9));
+  if (mine.size > 0) {
+    const samePhone =
+      mine.has(digits(referrer.telefonoVerificado)) ||
+      (await prisma.order.findMany({ where: { userId: referrerId, telefono: { not: null } }, select: { telefono: true }, take: 200 })).some((o) => mine.has(digits(o.telefono)));
+    if (samePhone) {
+      console.warn(`[loyalty] Referido sin premio: ${userId} comparte WhatsApp con quien lo invitó (${referrerId})`);
+      return 0;
+    }
+  }
+
+  const gotInvitee = await addBonusOnce(userId, `referido:${userId}`, rules.bonos.referido, "Bono de bienvenida por invitación");
+
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+  const thisMonth = rules.referidosMaxMes
+    ? await prisma.pointMovement.count({ where: { userId: referrerId, clave: { startsWith: "referidor:" }, creadoEn: { gte: monthStart } } })
+    : 0;
+  if (!rules.referidosMaxMes || thisMonth < rules.referidosMaxMes) {
+    const nombre = user.nombre.split(" ")[0] || "Tu invitado";
+    const paid = await addReferrerBonus(referrerId, `referidor:${userId}`, rules.bonos.referidor, `Invitaste a ${nombre}`);
+    if (paid) {
+      await notifyUser(referrerId, {
+        tipo: "PEDIDO",
+        titulo: `Ganaste ${rules.bonos.referidor} ${rules.nombreMoneda}`,
+        mensaje: `${nombre} recibió su primera compra con tu invitación.`,
+        href: "/account?tab=puntos",
+      });
+    }
+  }
+  return gotInvitee ? rules.bonos.referido : 0;
+}
+
+const addReferrerBonus = (referrerId: string, clave: string, puntos: number, descripcion: string) => addBonusOnce(referrerId, clave, puntos, descripcion);
+
+const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sin 0/O ni 1/I/L para dictarlo sin errores
+const newReferralCode = () => Array.from(randomBytes(8), (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
+
+export const normalizeReferralCode = (value: unknown) => (typeof value === "string" ? value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16) : "");
+
+/** Código de invitación del cliente (se crea la primera vez que lo pide). */
+export async function getReferralCode(userId: string) {
+  const prisma = getPrisma();
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { codigoReferido: true } });
+  if (!user) throw new NotFoundError("Usuario no encontrado");
+  if (user.codigoReferido) return user.codigoReferido;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const code = newReferralCode();
+    try {
+      await prisma.user.update({ where: { id: userId }, data: { codigoReferido: code } });
+      return code;
+    } catch (err) {
+      if (!isDuplicate(err)) throw err;
+    }
+  }
+  throw new Error("No se pudo generar el código de invitación");
+}
+
+/** Quién invitó a una cuenta nueva: el id del dueño del código, o null si el código no existe. */
+export async function resolveReferrer(code: unknown) {
+  const normalized = normalizeReferralCode(code);
+  if (normalized.length < 6) return null;
+  const referrer = await getPrisma().user.findUnique({ where: { codigoReferido: normalized }, select: { id: true, isActive: true, rol: true } });
+  return referrer && referrer.isActive && referrer.rol === "CLIENTE" ? referrer.id : null;
+}
+
+/** "Invita y gana" del cliente: su código y cómo van sus invitados. */
+export async function referralSummary(userId: string) {
+  const rules = await getRules();
+  const prisma = getPrisma();
+  const [codigo, invitados, premios] = await Promise.all([
+    getReferralCode(userId),
+    prisma.user.findMany({ where: { referidoPorId: userId }, select: { id: true, nombre: true, creadoEn: true }, orderBy: { creadoEn: "desc" }, take: 50 }),
+    prisma.pointMovement.findMany({ where: { userId, clave: { startsWith: "referidor:" } }, select: { clave: true, puntos: true } }),
+  ]);
+  const paid = new Map(premios.map((p) => [p.clave?.slice("referidor:".length), p.puntos]));
+  return {
+    activo: rules.activo && (rules.bonos.referidor > 0 || rules.bonos.referido > 0),
+    codigo,
+    premioReferidor: rules.bonos.referidor,
+    premioReferido: rules.bonos.referido,
+    maxMes: rules.referidosMaxMes,
+    invitados: invitados.length,
+    completados: premios.length,
+    puntosGanados: premios.reduce((sum, p) => sum + p.puntos, 0),
+    // Solo el primer nombre: quien invita no necesita más datos de su invitado
+    lista: invitados.map((u) => ({ nombre: u.nombre.split(" ")[0] || "Invitado", desde: u.creadoEn, puntos: paid.get(u.id) ?? 0 })),
+  };
 }
 
 // ==================== Bonos ====================

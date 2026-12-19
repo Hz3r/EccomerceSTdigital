@@ -39,7 +39,7 @@ export const google = async (req: AuthRequest, res: Response) => {
   if (typeof credential !== "string" || !credential) {
     throw new BadRequestError("Falta el token de Google");
   }
-  const result = await authService.google(credential);
+  const result = await authService.google(credential, (req.body as { referido?: unknown }).referido);
 
   res.status(200).json({
     success: true,

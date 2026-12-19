@@ -92,6 +92,12 @@ model User {
   lastLoginAt   DateTime?
   creadoEn      DateTime       @default(now())
   actualizado   DateTime       @updatedAt
+  // Referidos: código propio para invitar (se genera al pedirlo) y quién invitó a esta cuenta
+  codigoReferido String?   @unique
+  referidoPorId  String?
+  referidoPor    User?     @relation("Referidos", fields: [referidoPorId], references: [id], onDelete: SetNull)
+  referidos      User[]    @relation("Referidos")
+
   verificationCodes VerificationCode[]
   pointMovements    PointMovement[]
   orders        Order[]
@@ -100,6 +106,7 @@ model User {
   conversations Conversation[]
   favorites     Favorite[]
 
+  @@index([referidoPorId])
   @@map("users")
 }
 

@@ -25,7 +25,8 @@ interface Rules {
   canjeMinimo: number;
   canjeMaxPorcentaje: number;
   mesesVencimiento: number;
-  bonos: { primeraCompra: number; resena: number; whatsapp: number };
+  bonos: { primeraCompra: number; resena: number; whatsapp: number; referidor: number; referido: number };
+  referidosMaxMes: number;
   niveles: Level[];
 }
 
@@ -207,6 +208,29 @@ export default function LoyaltyPage() {
             value={draft.bonos.whatsapp}
             onChange={(whatsapp) => set({ bonos: { ...draft.bonos, whatsapp } })}
           />
+          <div className="grid gap-4 border-t pt-4 sm:grid-cols-3">
+            <NumberField
+              id="bonus-referrer"
+              label="Referidos: quien invita"
+              hint="Cuando su invitado recibe su primera compra."
+              value={draft.bonos.referidor}
+              onChange={(referidor) => set({ bonos: { ...draft.bonos, referidor } })}
+            />
+            <NumberField
+              id="bonus-invitee"
+              label="Referidos: el invitado"
+              hint="Al recibir su primera compra."
+              value={draft.bonos.referido}
+              onChange={(referido) => set({ bonos: { ...draft.bonos, referido } })}
+            />
+            <NumberField
+              id="referral-cap"
+              label="Tope de referidos al mes"
+              hint="Por cliente. 0 = sin límite."
+              value={draft.referidosMaxMes}
+              onChange={(referidosMaxMes) => set({ referidosMaxMes })}
+            />
+          </div>
         </Section>
       </div>
 

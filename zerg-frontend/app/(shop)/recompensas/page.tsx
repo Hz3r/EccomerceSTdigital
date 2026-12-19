@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Coins, Gift, Loader2, MessageCircle, ShoppingBag, Star, Trophy } from "lucide-react";
+import { Coins, Gift, Loader2, MessageCircle, ShoppingBag, Star, Trophy, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { formatPrice } from "@/lib/catalog";
@@ -39,6 +39,7 @@ export default function RewardsPage() {
     { icon: ShoppingBag, title: "Compra", text: `${base?.puntosPorSol ?? 0} ${coin} por cada sol, y más al subir de nivel.`, points: null },
     { icon: Gift, title: "Tu primera compra", text: "Un bono de bienvenida al recibir tu primer pedido.", points: rules.bonos.primeraCompra },
     { icon: Star, title: "Deja tu reseña", text: "Por cada producto comprado que reseñes, cuando se publique.", points: rules.bonos.resena },
+    { icon: UserPlus, title: "Invita a un amigo", text: "Cuando tu amigo reciba su primera compra. Tu enlace está en Mi cuenta → Puntos.", points: rules.bonos.referidor },
     { icon: MessageCircle, title: "Verifica tu WhatsApp", text: "Una sola vez, al confirmar tu número.", points: rules.bonos.whatsapp },
   ].filter((w) => w.points === null || w.points > 0);
 
@@ -71,7 +72,7 @@ export default function RewardsPage() {
 
       <section className="mt-12">
         <h2 className="text-2xl font-extrabold tracking-tight">Cómo ganas {coin}</h2>
-        <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {ways.map(({ icon: Icon, title, text, points }) => (
             <li key={title} className="rounded-2xl border bg-card p-5">
               <span className="flex size-10 items-center justify-center rounded-xl bg-brand/15">

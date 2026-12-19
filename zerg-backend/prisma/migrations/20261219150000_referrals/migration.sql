@@ -1,0 +1,12 @@
+-- AlterTable
+ALTER TABLE "users" ADD COLUMN     "codigoReferido" TEXT,
+ADD COLUMN     "referidoPorId" TEXT;
+
+-- CreateIndex
+CREATE UNIQUE INDEX "users_codigoReferido_key" ON "users"("codigoReferido");
+
+-- CreateIndex
+CREATE INDEX "users_referidoPorId_idx" ON "users"("referidoPorId");
+
+-- AddForeignKey
+ALTER TABLE "users" ADD CONSTRAINT "users_referidoPorId_fkey" FOREIGN KEY ("referidoPorId") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;

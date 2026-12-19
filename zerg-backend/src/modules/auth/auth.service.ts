@@ -10,6 +10,7 @@ import {
 import type { RegisterDTO, LoginDTO } from "../../validations/auth.schema.js";
 import { emailVerificationEnabled } from "../../config/security.js";
 import { sendEmailCode } from "./verification.service.js";
+import { resolveReferrer } from "../loyalty/loyalty.service.js";
 
 export const register = async (dto: RegisterDTO) => {
   const existingUser = await getPrisma().user.findUnique({
@@ -26,11 +27,15 @@ export const register = async (dto: RegisterDTO) => {
 
   const passwordHash = await hashPassword(dto.password);
 
+  // Código de invitación: si no existe se ignora (no bloquea el registro)
+  const referidoPorId = await resolveReferrer(dto.referido);
+
   const user = await getPrisma().user.create({
     data: {
       nombre: dto.nombre,
       email: dto.email,
       passwordHash,
+      ...(referidoPorId ? { referidoPorId } : {}),
     },
   });
 
@@ -114,7 +119,7 @@ export const login = async (dto: LoginDTO) => {
 
 // Ingreso o registro con Google. Si ya existe una cuenta con ese correo se vincula a Google
 // (Google confirma que el correo es del usuario), si no se crea una cuenta nueva.
-export const google = async (credential: string) => {
+export const google = async (credential: string, referido?: unknown) => {
   const profile = await verifyGoogleIdToken(credential);
   const prisma = getPrisma();
 
@@ -142,8 +147,10 @@ export const google = async (credential: string) => {
       },
     });
   } else {
+    const referidoPorId = await resolveReferrer(referido);
     user = await prisma.user.create({
       data: {
+        ...(referidoPorId ? { referidoPorId } : {}),
         nombre: profile.nombre,
         email: profile.email,
         googleId: profile.googleId,

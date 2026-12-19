@@ -83,3 +83,4 @@ La migración `20261130120000_account_verification` marca como verificadas las c
 - Las reglas (valor del punto, mínimo y tope de canje, vencimiento, bonos y niveles) se editan en el panel → **Puntos y niveles** y se guardan en `site_settings` (clave `loyalty`). Ahí también se ajusta a mano el saldo de un cliente.
 - Endpoints: `GET /api/loyalty/rules` (público), `GET /api/loyalty/me`, y para el admin `PUT /api/loyalty/rules`, `GET /api/loyalty/admin/users[/:id]`, `POST /api/loyalty/admin/users/:id/adjust`.
 - Migración: `20261219120000_loyalty_points`.
+- **Referidos:** cada cliente tiene un enlace `/register?ref=CODIGO` (Mi cuenta → Puntos). Cuando su invitado recibe su primera compra ganan puntos los dos (`bonos.referidor`, `bonos.referido`), con un tope mensual por cliente (`referidosMaxMes`). No se paga si el invitado usa el mismo WhatsApp que quien lo invitó. Migración: `20261219150000_referrals`.

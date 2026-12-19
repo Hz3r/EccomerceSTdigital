@@ -260,7 +260,7 @@ export async function send(orderId: string, canalesInput: unknown) {
   if (results.some((r) => r.ok) && order.status === "PENDIENTE") {
     await prisma.order.update({ where: { id: order.id }, data: { status: "ENVIADO" } });
     // Pedido entregado: el cliente gana sus puntos
-    const current = await prisma.order.findUnique({ where: { id: order.id }, select: { numeroOrden: true, userId: true, status: true, total: true } });
+    const current = await prisma.order.findUnique({ where: { id: order.id }, select: { numeroOrden: true, userId: true, status: true, total: true, telefono: true } });
     if (current) await syncOrderPointsSafe(current);
   }
   emit("orders");

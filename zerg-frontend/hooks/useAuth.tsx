@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, createContext, useContext } from "rea
 import api from "@/lib/axios";
 import type { User } from "@/types";
 import { track } from "@/lib/analytics";
+import { clearReferral, readReferral } from "@/lib/referral";
 
 interface AuthContextType {
   user: User | null;
@@ -83,7 +84,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const register = useCallback(
     async (nombre: string, email: string, password: string, captchaToken?: string) => {
-      const response = await api.post("/auth/register", { nombre, email, password, captchaToken });
+      // Si llegó con el enlace de un amigo, la cuenta queda como su invitada
+      const response = await api.post("/auth/register", { nombre, email, password, captchaToken, referido: readReferral() || undefined });
+      clearReferral();
       startSession(response.data.data.user, response.data.data.token);
       track("sign_up", { method: "email" });
       return response.data.data.user as User;
@@ -100,7 +103,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Ingreso o registro con Google: el backend verifica el token y crea o vincula la cuenta.
   const loginWithGoogle = useCallback(
     async (credential: string) => {
-      const response = await api.post("/auth/google", { credential });
+      const response = await api.post("/auth/google", { credential, referido: readReferral() || undefined });
+      if (response.data.data.status === "created") clearReferral();
       const { user: userData, token: newToken, status } = response.data.data;
       startSession(userData, newToken);
       track(status === "created" ? "sign_up" : "login", { method: "google" });

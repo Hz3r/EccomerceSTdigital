@@ -18,6 +18,10 @@ router.get("/me", async (req: AuthRequest, res: Response) => {
   res.status(200).json({ success: true, data: await loyalty.summary(req.user!.userId) });
 });
 
+router.get("/referrals", async (req: AuthRequest, res: Response) => {
+  res.status(200).json({ success: true, data: await loyalty.referralSummary(req.user!.userId) });
+});
+
 // ==================== Admin ====================
 router.use(roleMiddleware("ADMIN"));
 

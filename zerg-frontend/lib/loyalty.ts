@@ -23,7 +23,8 @@ export interface LoyaltyRules {
   canjeMinimo: number;
   canjeMaxPorcentaje: number;
   mesesVencimiento: number;
-  bonos: { primeraCompra: number; resena: number; whatsapp: number };
+  bonos: { primeraCompra: number; resena: number; whatsapp: number; referidor: number; referido: number };
+  referidosMaxMes: number;
   niveles: LoyaltyLevel[];
 }
 

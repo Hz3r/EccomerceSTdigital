@@ -5,6 +5,7 @@ import { Coins, Loader2, Trophy } from "lucide-react";
 import { formatPrice } from "@/lib/catalog";
 import { formatPoints, useLoyalty, useLoyaltyRules, type PointMovementType } from "@/lib/loyalty";
 import { cn } from "@/lib/utils";
+import { InviteFriends } from "@/components/loyalty/invite-friends";
 
 const TYPE_LABEL: Record<PointMovementType, string> = {
   COMPRA: "Compra",
@@ -87,6 +88,8 @@ export function MyPoints() {
           </p>
         </div>
       </div>
+
+      <InviteFriends coin={rules.nombreMoneda} />
 
       <div className="rounded-3xl border bg-card">
         <div className="flex items-center justify-between gap-3 px-5 pt-5">

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
 import { useAuthRedirect } from "@/hooks/useAuthRedirect";
@@ -13,7 +13,10 @@ import { announceGoogle, announceRegister } from "@/components/auth/auth-toasts"
 import { apiErrorMessage } from "@/lib/auth-redirect";
 import { useCaptcha } from "@/components/security/captcha";
 import { getSecurityConfig } from "@/lib/security";
-import { Loader2 } from "lucide-react";
+import { Gift, Loader2 } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { readReferral, saveReferral } from "@/lib/referral";
+import { formatPoints, useLoyaltyRules } from "@/lib/loyalty";
 
 export default function RegisterPage() {
   return (
@@ -30,6 +33,15 @@ function RegisterForm() {
   const [pending, setPending] = useState<"email" | "google" | null>(null);
   const [form, setForm] = useState({ nombre: "", email: "", password: "" });
   const captcha = useCaptcha();
+  // Invitación de un amigo (?ref= en el enlace, o guardada de una visita anterior)
+  const refParam = useSearchParams().get("ref");
+  const rules = useLoyaltyRules();
+  const [invited, setInvited] = useState(false);
+  useEffect(() => {
+    if (refParam) saveReferral(refParam);
+    const timer = setTimeout(() => setInvited(Boolean(readReferral())), 0);
+    return () => clearTimeout(timer);
+  }, [refParam]);
 
   const run = async (kind: "email" | "google", action: () => Promise<void>) => {
     setError("");
@@ -62,6 +74,14 @@ function RegisterForm() {
         </>
       }
     >
+      {invited && rules && rules.bonos.referido > 0 && (
+        <p className="mb-5 flex items-start gap-2 rounded-xl bg-brand/10 p-3 text-sm">
+          <Gift className="mt-0.5 size-4 shrink-0 text-brand-strong" />
+          <span>
+            Te invitó un amigo: ganarás <b>{formatPoints(rules.bonos.referido)} {rules.nombreMoneda}</b> extra cuando recibas tu primera compra.
+          </span>
+        </p>
+      )}
       <GoogleButton
         className="mb-6"
         text="signup_with"

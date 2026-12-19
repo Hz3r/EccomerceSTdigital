@@ -201,3 +201,84 @@ describe("vencimiento y ajustes", () => {
     await expect(loyalty.awardReview(USER, "prod-1", "Netflix")).resolves.toBeUndefined();
   });
 });
+
+describe("referidos", () => {
+  const order = { numeroOrden: "ORD-9", userId: USER, status: "ENVIADO", total: 100, telefono: "987654321" };
+  const users = (invitee: Record<string, unknown> | null, referrer: Record<string, unknown> | null) =>
+    mockPrisma.user.findUnique.mockImplementation(async ({ where }: { where: { id?: string } }) => (where.id === USER ? invitee : where.id === "amigo" ? referrer : null));
+
+  beforeEach(() => {
+    mockPrisma.pointMovement.findFirst.mockResolvedValue(null);
+    mockPrisma.pointMovement.count.mockResolvedValue(0);
+    mockPrisma.order.findMany.mockResolvedValue([]);
+  });
+
+  it("al recibir su primera compra premia al invitado y a quien lo invitó", async () => {
+    users({ nombre: "Carla Ríos", referidoPorId: "amigo", telefonoVerificado: null }, { isActive: true, telefonoVerificado: "51911222333" });
+
+    await loyalty.syncOrderPoints(order);
+
+    expect(created()).toEqual([
+      expect.objectContaining({ userId: USER, tipo: "COMPRA", puntos: 300 }),
+      expect.objectContaining({ userId: USER, clave: `primera-compra:${USER}`, puntos: 200 }),
+      expect.objectContaining({ userId: USER, clave: `referido:${USER}`, puntos: 300 }),
+      expect.objectContaining({ userId: "amigo", clave: `referidor:${USER}`, puntos: 500, descripcion: "Invitaste a Carla" }),
+    ]);
+    const titles = mockPrisma.notification.create.mock.calls.map((c) => (c[0] as { data: { userId: string; titulo: string } }).data);
+    expect(titles).toEqual([
+      expect.objectContaining({ userId: "amigo", titulo: "Ganaste 500 Zcoins" }),
+      expect.objectContaining({ userId: USER, titulo: "Ganaste 800 Zcoins" }),
+    ]);
+  });
+
+  it("no paga si el invitado usa el mismo WhatsApp que quien lo invitó", async () => {
+    users({ nombre: "Carla", referidoPorId: "amigo", telefonoVerificado: null }, { isActive: true, telefonoVerificado: "51987654321" });
+    await loyalty.syncOrderPoints(order);
+    expect(created().map((m) => m.clave ?? m.tipo)).toEqual(["COMPRA", `primera-compra:${USER}`]);
+
+    // Tampoco si coincide con el teléfono de algún pedido de quien invitó
+    mockPrisma.pointMovement.create.mockClear();
+    users({ nombre: "Carla", referidoPorId: "amigo", telefonoVerificado: null }, { isActive: true, telefonoVerificado: null });
+    mockPrisma.order.findMany.mockResolvedValue([{ telefono: "+51 987 654 321" }]);
+    await loyalty.syncOrderPoints({ ...order, numeroOrden: "ORD-10" });
+    expect(created().some((m) => String(m.clave).startsWith("referid"))).toBe(false);
+  });
+
+  it("respeta el tope mensual de quien invita, pero el invitado sí recibe su bono", async () => {
+    users({ nombre: "Carla", referidoPorId: "amigo", telefonoVerificado: null }, { isActive: true, telefonoVerificado: null });
+    mockPrisma.pointMovement.count.mockResolvedValue(10);
+    await loyalty.syncOrderPoints(order);
+    const claves = created().map((m) => m.clave);
+    expect(claves).toContain(`referido:${USER}`);
+    expect(claves).not.toContain(`referidor:${USER}`);
+  });
+
+  it("no paga dos veces ni a cuentas sin invitación", async () => {
+    users({ nombre: "Carla", referidoPorId: "amigo", telefonoVerificado: null }, { isActive: true, telefonoVerificado: null });
+    mockPrisma.pointMovement.findFirst.mockResolvedValue({ id: "ya-pagado" });
+    await loyalty.syncOrderPoints(order);
+    users({ nombre: "Carla", referidoPorId: null, telefonoVerificado: null }, null);
+    mockPrisma.pointMovement.findFirst.mockResolvedValue(null);
+    await loyalty.syncOrderPoints({ ...order, numeroOrden: "ORD-11" });
+    expect(created().some((m) => String(m.clave).startsWith("referid"))).toBe(false);
+  });
+
+  it("el código de invitación se crea una vez y solo vale el de un cliente activo", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({ codigoReferido: null });
+    mockPrisma.user.update.mockResolvedValue({});
+    const code = await loyalty.getReferralCode(USER);
+    expect(code).toMatch(/^[A-Z2-9]{8}$/);
+    expect(mockPrisma.user.update).toHaveBeenCalledWith({ where: { id: USER }, data: { codigoReferido: code } });
+
+    mockPrisma.user.findUnique.mockResolvedValue({ codigoReferido: "ABCD2345" });
+    await expect(loyalty.getReferralCode(USER)).resolves.toBe("ABCD2345");
+
+    mockPrisma.user.findUnique.mockResolvedValue({ id: "amigo", isActive: true, rol: "CLIENTE" });
+    await expect(loyalty.resolveReferrer(" abcd-2345 ")).resolves.toBe("amigo");
+    expect(mockPrisma.user.findUnique).toHaveBeenLastCalledWith(expect.objectContaining({ where: { codigoReferido: "ABCD2345" } }));
+    mockPrisma.user.findUnique.mockResolvedValue({ id: "amigo", isActive: false, rol: "CLIENTE" });
+    await expect(loyalty.resolveReferrer("ABCD2345")).resolves.toBeNull();
+    await expect(loyalty.resolveReferrer("x")).resolves.toBeNull();
+    await expect(loyalty.resolveReferrer({ $ne: "" })).resolves.toBeNull();
+  });
+});

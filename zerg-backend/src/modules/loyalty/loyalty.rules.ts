@@ -25,7 +25,17 @@ export interface LoyaltyRules {
   canjeMaxPorcentaje: number;
   /** Meses sin comprar tras los que vence el saldo (0 = no vencen) */
   mesesVencimiento: number;
-  bonos: { primeraCompra: number; resena: number; whatsapp: number };
+  bonos: {
+    primeraCompra: number;
+    resena: number;
+    whatsapp: number;
+    /** Para quien invita, cuando su invitado recibe su primera compra */
+    referidor: number;
+    /** Para el invitado, al recibir su primera compra */
+    referido: number;
+  };
+  /** Máximo de referidos premiados por cliente al mes (0 = sin límite) */
+  referidosMaxMes: number;
   niveles: LoyaltyLevel[];
 }
 
@@ -36,7 +46,8 @@ export const DEFAULT_RULES: LoyaltyRules = {
   canjeMinimo: 500,
   canjeMaxPorcentaje: 30,
   mesesVencimiento: 6,
-  bonos: { primeraCompra: 200, resena: 100, whatsapp: 100 },
+  bonos: { primeraCompra: 200, resena: 100, whatsapp: 100, referidor: 500, referido: 300 },
+  referidosMaxMes: 10,
   niveles: [
     { clave: "bronce", nombre: "Bronce", gastoMinimo: 0, puntosPorSol: 3, beneficios: ["Puntos en cada compra", "Bonos por reseñas verificadas"] },
     { clave: "plata", nombre: "Plata", gastoMinimo: 150, puntosPorSol: 4, beneficios: ["Más puntos por cada sol", "Acceso anticipado a ofertas"] },
@@ -97,7 +108,10 @@ export function normalizeRules(raw: unknown): LoyaltyRules {
       primeraCompra: int(bonos.primeraCompra, d.bonos.primeraCompra, 0, 1_000_000),
       resena: int(bonos.resena, d.bonos.resena, 0, 1_000_000),
       whatsapp: int(bonos.whatsapp, d.bonos.whatsapp, 0, 1_000_000),
+      referidor: int(bonos.referidor, d.bonos.referidor, 0, 1_000_000),
+      referido: int(bonos.referido, d.bonos.referido, 0, 1_000_000),
     },
+    referidosMaxMes: int(input.referidosMaxMes, d.referidosMaxMes, 0, 10_000),
     niveles,
   };
 }

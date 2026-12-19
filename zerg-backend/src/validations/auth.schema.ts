@@ -5,6 +5,8 @@ export interface RegisterDTO {
   nombre: string;
   email: string;
   password: string;
+  /** Código de invitación de otro cliente (opcional) */
+  referido?: string;
 }
 
 export interface LoginDTO {
@@ -19,7 +21,7 @@ export const validateRegister = (data: unknown): RegisterDTO => {
     throw new AppError("Request body is required", 400);
   }
 
-  const { nombre, email, password } = data as Record<string, unknown>;
+  const { nombre, email, password, referido } = data as Record<string, unknown>;
 
   if (!nombre || typeof nombre !== "string" || nombre.trim().length < 2 || nombre.trim().length > 80) {
     throw new AppError("Nombre es requerido (de 2 a 80 caracteres)", 400);
@@ -42,6 +44,7 @@ export const validateRegister = (data: unknown): RegisterDTO => {
     nombre: nombre.trim(),
     email: email.toLowerCase().trim(),
     password,
+    ...(typeof referido === "string" && referido.trim() ? { referido: referido.trim().slice(0, 32) } : {}),
   };
 };
 
