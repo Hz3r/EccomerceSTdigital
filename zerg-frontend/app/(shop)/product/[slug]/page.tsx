@@ -19,6 +19,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { PlanSelector } from "@/components/product/plan-selector";
 import { PointsHint } from "@/components/loyalty/points-hint";
+import { MemberPrice } from "@/components/offers/member-price";
+import { NotifyMe } from "@/components/offers/notify-me";
 import { ProductGallery } from "@/components/product/product-gallery";
 import { ReviewForm, StoreReply } from "@/components/product/review-form";
 import { useFavorites } from "@/hooks/useFavorites";
@@ -255,8 +257,9 @@ export default function ProductDetailPage() {
                 <div className="min-w-0">
                   <p className="font-bold text-destructive">{soldOutLabel(product)}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    Por ahora no tenemos stock de este producto. Escríbenos por el chat y te avisamos cuando vuelva.
+                    Por ahora no tenemos stock de este producto. Déjanos el aviso y te escribimos apenas vuelva.
                   </p>
+                  <NotifyMe product={product.nombre} />
                 </div>
               </div>
             )}
@@ -276,6 +279,7 @@ export default function ProductDetailPage() {
                     <p className="pb-1 text-sm text-muted-foreground">por {planLabel(plan)}</p>
                   )}
                 </div>
+                <MemberPrice price={plan.precio * quantity} />
                 <PointsHint amount={plan.precio * quantity} className="mt-2" />
 
                 <p className="mt-5 mb-2.5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">

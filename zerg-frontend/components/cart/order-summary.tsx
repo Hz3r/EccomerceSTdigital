@@ -1,7 +1,12 @@
+"use client";
+
 import { ShieldCheck } from "lucide-react";
 import { formatPrice, planLabel } from "@/lib/catalog";
 import type { CartItem } from "@/types";
 import { PointsHint } from "@/components/loyalty/points-hint";
+import { CouponField } from "@/components/offers/coupon-field";
+import { useCouponDiscount, useDemoRewards } from "@/lib/demo/rewards-store";
+import { Suspense } from "react";
 
 export function OrderSummary({
   items,
@@ -17,6 +22,8 @@ export function OrderSummary({
   /** Descuento en soles por los puntos que el cliente decidió canjear */
   pointsDiscount?: number;
 }) {
+  const { appliedCoupon } = useDemoRewards();
+  const couponOff = useCouponDiscount(totalPrice);
   const savings = items.reduce(
     (sum, i) =>
       sum + (i.plan.precioOriginal && i.plan.precioOriginal > i.plan.precio ? (i.plan.precioOriginal - i.plan.precio) * i.cantidad : 0),
@@ -51,6 +58,14 @@ export function OrderSummary({
             <dd className="font-semibold">-{formatPrice(savings)}</dd>
           </div>
         )}
+        {couponOff > 0 && appliedCoupon && (
+          <div className="flex justify-between text-brand-strong">
+            <dt>
+              Cupón <span className="font-mono text-xs">{appliedCoupon.codigo}</span>
+            </dt>
+            <dd className="font-semibold">-{formatPrice(couponOff)}</dd>
+          </div>
+        )}
         {pointsDiscount > 0 && (
           <div className="flex justify-between text-brand-strong">
             <dt>Canje de puntos</dt>
@@ -63,10 +78,15 @@ export function OrderSummary({
         </div>
         <div className="flex items-end justify-between border-t border-brand/15 pt-3">
           <dt className="font-semibold">Total</dt>
-          <dd className="text-2xl font-black tracking-tight">{formatPrice(totalPrice - pointsDiscount)}</dd>
+          <dd className="text-2xl font-black tracking-tight">{formatPrice(Math.max(0, totalPrice - pointsDiscount - couponOff))}</dd>
         </div>
       </dl>
-      <PointsHint amount={totalPrice - pointsDiscount} className="mt-3" />
+      <div className="mt-4">
+        <Suspense>
+          <CouponField subtotal={totalPrice} />
+        </Suspense>
+      </div>
+      <PointsHint amount={Math.max(0, totalPrice - pointsDiscount - couponOff)} className="mt-3" />
 
       {children && <div className="mt-6">{children}</div>}
 

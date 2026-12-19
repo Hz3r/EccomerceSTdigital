@@ -58,7 +58,7 @@ function product(
   };
 }
 
-export const mockProducts: Product[] = [
+const baseProducts: Product[] = [
   product("netflix-premium", "Netflix Premium", "cat-streaming", "Perfil privado en calidad 4K Ultra HD con audio espacial. Series, películas y documentales en cualquier dispositivo.", [["1 mes", 24.9, 29.9], ["3 meses", 67.9], ["6 meses", 128.9, 147.9]]),
   product("disney-plus", "Disney+ Premium", "cat-streaming", "Disney, Pixar, Marvel, Star Wars y National Geographic en un solo lugar, con calidad 4K.", [["1 mes", 16.9], ["3 meses", 47.9, 50.9]]),
   product("max-hbo", "Max", "cat-streaming", "Series originales de HBO, películas de Warner Bros. y lo mejor de DC.", [["1 mes", 18.9, 21.9], ["6 meses", 98.9]]),
@@ -163,6 +163,9 @@ export const mockProducts: Product[] = [
   product("kaspersky-premium", "Kaspersky Premium", "cat-seguridad", "Antivirus, protección de pagos y gestor de contraseñas.", [["12 meses", 99.9, 149.9]]),
   product("bitdefender-total", "Bitdefender Total Security", "cat-seguridad", "Protección completa para Windows, Mac, Android e iOS.", [["12 meses", 89.9]]),
 ];
+
+// Un producto agotado de ejemplo, para ver el aviso de "sin stock" y el botón "Avísame"
+export const mockProducts: Product[] = baseProducts.map((p) => (p.slug === "tidal-hifi" ? { ...p, disponible: false, mensajeAgotado: "Agotado por ahora" } : p));
 
 const reviewers = ["Carla M.", "Diego R.", "Lucía P.", "Andrés T.", "Valeria S."];
 const comments = [

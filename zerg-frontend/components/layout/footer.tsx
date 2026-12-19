@@ -11,7 +11,7 @@ const columns = (categories: Category[]) => [
     title: "Tienda",
     links: [
       { label: "Todos los productos", href: "/products" },
-      { label: "Ofertas", href: "/products?ofertas=1" },
+      { label: "Ofertas", href: "/ofertas" },
       ...categories.slice(0, 3).map((c) => ({ label: c.nombre, href: `/products?categoria=${c.slug}` })),
     ],
   },
@@ -32,6 +32,7 @@ const columns = (categories: Category[]) => [
       { label: "Crear cuenta", href: "/register" },
       { label: "Mis pedidos", href: "/account" },
       { label: "Mis suscripciones", href: "/suscripciones" },
+      { label: "Mis cupones", href: "/cupones" },
       { label: "Recompensas", href: "/recompensas" },
       { label: "Carrito", href: "/cart" },
     ],

@@ -1,18 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { Flame, KeyRound } from "lucide-react";
+import { Flame, KeyRound, TicketPercent } from "lucide-react";
 import { CoinIcon, formatCoins } from "@/components/rewards/coin";
 import { useDemoRewards } from "@/lib/demo/rewards-store";
 import { needsAttention } from "@/lib/demo/subscriptions-data";
+import { couponUsable } from "@/lib/demo/offers-data";
 import { cn } from "@/lib/utils";
 
 /** Encabezado: saldo de Zcoins y acceso al check-in (late mientras no se reclame hoy). */
 export function RewardsNav() {
-  const { profile, subscriptions } = useDemoRewards();
+  const { profile, subscriptions, coupons } = useDemoRewards();
   if (!profile.nombre) return null;
   const pending = !profile.checkInHoy;
   const expiring = subscriptions.filter(needsAttention).length;
+  const usable = coupons.filter(couponUsable).length;
   return (
     <div className="hidden items-center gap-1.5 sm:flex">
       <Link
@@ -24,6 +26,18 @@ export function RewardsNav() {
         {expiring > 0 && (
           <span aria-hidden className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-orange-500 text-[10px] font-bold text-white ring-2 ring-background">
             {expiring}
+          </span>
+        )}
+      </Link>
+      <Link
+        href="/cupones"
+        aria-label={usable > 0 ? `Mis cupones: ${usable} disponibles` : "Mis cupones"}
+        className="relative hidden size-9 items-center justify-center rounded-full text-muted-foreground ring-1 ring-border transition-colors hover:text-foreground lg:flex"
+      >
+        <TicketPercent className="size-4" />
+        {usable > 0 && (
+          <span aria-hidden className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-brand text-[10px] font-bold text-brand-ink ring-2 ring-background">
+            {usable}
           </span>
         )}
       </Link>

@@ -22,6 +22,7 @@ import { useCaptcha } from "@/components/security/captcha";
 import { PhoneVerify } from "@/components/security/phone-verify";
 import { apiErrorCode, useSecurityConfig, verifyHref } from "@/lib/security";
 import { formatPoints, maxRedeem, useLoyalty, useLoyaltyRules } from "@/lib/loyalty";
+import { useCouponDiscount } from "@/lib/demo/rewards-store";
 
 
 // Comprar requiere cuenta: sin sesión se envía al login y, al ingresar, se vuelve aquí con el carrito intacto.
@@ -65,6 +66,8 @@ function Checkout({ user }: { user: User }) {
   const [usePoints, setUsePoints] = useState(false);
   const redeem = rules && loyalty ? maxRedeem(rules, loyalty.saldo, totalPrice) : { puntos: 0, descuento: 0 };
   const applied = usePoints && redeem.puntos > 0 ? redeem : { puntos: 0, descuento: 0 };
+  // Cupón puesto en el carrito (etapa visual: aún no se envía al backend)
+  const couponOff = useCouponDiscount(totalPrice);
   // El backend pidió confirmar el WhatsApp del pedido con un código
   const [verifyPhone, setVerifyPhone] = useState(false);
   const [phoneConfirmed, setPhoneConfirmed] = useState(false);
@@ -381,7 +384,7 @@ function Checkout({ user }: { user: User }) {
             ) : (
               <>
                 <Lock className="size-4" />
-                Confirmar pedido · {formatPrice(totalPrice - applied.descuento)}
+                Confirmar pedido · {formatPrice(Math.max(0, totalPrice - applied.descuento - couponOff))}
               </>
             )}
           </Button>

@@ -110,7 +110,7 @@ export function Navbar() {
               )}
               {header.mostrarOfertas && (
                 <Link
-                  href="/products?ofertas=1"
+                  href="/ofertas"
                   onClick={closeMobile}
                   className="mt-2 flex items-center gap-3 rounded-lg bg-surface-ink px-3 py-2.5 text-sm font-semibold text-white"
                 >
@@ -232,7 +232,7 @@ export function Navbar() {
           </Link>
           {header.mostrarOfertas && (
             <Link
-              href="/products?ofertas=1"
+              href="/ofertas"
               className="order-last ml-2 flex shrink-0 items-center gap-1.5 rounded-lg bg-surface-ink px-3.5 py-1.5 text-[13px] font-semibold whitespace-nowrap text-white transition-colors hover:bg-surface-ink-hover"
             >
               <Tag className="size-3.5 text-brand-yellow" />
