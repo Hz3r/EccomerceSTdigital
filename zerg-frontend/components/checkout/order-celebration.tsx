@@ -131,6 +131,9 @@ export function OrderCelebration({ orderNumber = SAMPLE_ORDER.numero }: { orderN
                 {copied ? "Copiado" : "Copiar"}
               </Button>
             </div>
+            <Link href="/referidos" className="mt-2 inline-block text-xs font-semibold text-brand-strong hover:underline">
+              Ver cómo van mis invitados
+            </Link>
           </section>
         </div>
 

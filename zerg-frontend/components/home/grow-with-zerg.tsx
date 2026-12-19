@@ -9,10 +9,11 @@ export function GrowWithZerg() {
         <GrowCard
           icon={Users}
           eyebrow="Programa de referidos"
-          title="Gana 10% por cada amigo que compre"
-          text="Comparte tu enlace, tus amigos ahorran y tú recibes saldo en cada compra que hagan."
+          title="Gana 500 Zcoins por cada amigo que compre"
+          text="Comparte tu enlace: tu amigo recibe 300 Zcoins de bienvenida y tú 500 cuando hace su primera compra."
           cta="Quiero mi enlace"
           tone="dark"
+          href="/referidos"
         />
         <GrowCard
           icon={Store}
@@ -73,6 +74,7 @@ function GrowCard({
   text,
   cta,
   tone,
+  href = "#",
 }: {
   icon: React.ComponentType<{ className?: string }>;
   eyebrow: string;
@@ -80,11 +82,12 @@ function GrowCard({
   text: string;
   cta: string;
   tone: "dark" | "brand";
+  href?: string;
 }) {
   const dark = tone === "dark";
   return (
     <Link
-      href="#"
+      href={href}
       className={
         "group relative isolate flex min-h-60 flex-col justify-between overflow-hidden rounded-3xl p-6 transition-transform duration-300 hover:-translate-y-1 md:p-8 " +
         (dark

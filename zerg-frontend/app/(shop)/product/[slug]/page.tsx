@@ -22,6 +22,7 @@ import { PointsHint } from "@/components/loyalty/points-hint";
 import { MemberPrice } from "@/components/offers/member-price";
 import { NotifyMe } from "@/components/offers/notify-me";
 import { PackUpsell } from "@/components/offers/pack-upsell";
+import { GiftButton } from "@/components/community/gift-dialog";
 import { ProductGallery } from "@/components/product/product-gallery";
 import { ReviewForm, StoreReply } from "@/components/product/review-form";
 import { useFavorites } from "@/hooks/useFavorites";
@@ -347,6 +348,7 @@ export default function ProductDetailPage() {
                   <Zap className="size-4 fill-current" />
                   Comprar ahora
                 </Button>
+                <GiftButton product={product} plan={plan} quantity={quantity} disabled={soldOut} />
               </>
             ) : (
               <p className="text-sm text-muted-foreground">Este producto no tiene planes disponibles por ahora.</p>

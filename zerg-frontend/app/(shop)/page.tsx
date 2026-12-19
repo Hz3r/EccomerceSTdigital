@@ -23,6 +23,8 @@ import { Testimonials } from "@/components/home/testimonials";
 import { ProgressStrip } from "@/components/home/progress-strip";
 import { HomeOffers } from "@/components/home/home-offers";
 import { WatchThisWeek } from "@/components/home/watch-this-week";
+import { ArticleCard } from "@/components/community/article-card";
+import { ARTICLES } from "@/lib/demo/community-data";
 import { Newsletter } from "@/components/layout/newsletter";
 import { BrandIcon } from "@/components/brand/logo";
 import { useSite } from "@/hooks/useSiteSettings";
@@ -356,6 +358,18 @@ export default function Home() {
       )}
 
       <WatchThisWeek />
+
+      {/* Últimas novedades */}
+      <section aria-label="Últimas novedades" className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6 md:pt-20">
+        <SectionHeader title="Últimas novedades" subtitle="Estrenos, guías y lo nuevo de la tienda." href="/novedades" linkLabel="Ver todas" className="mb-6" />
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {ARTICLES.slice(0, 3).map((article) => (
+            <li key={article.slug}>
+              <ArticleCard article={article} />
+            </li>
+          ))}
+        </ul>
+      </section>
 
       {/* Crece con ZERG */}
       {secciones.creceConZerg && (

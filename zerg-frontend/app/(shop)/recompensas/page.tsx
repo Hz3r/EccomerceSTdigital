@@ -5,6 +5,7 @@ import { SeasonHero } from "@/components/rewards/season-hero";
 import { RewardShop } from "@/components/rewards/reward-shop";
 import { MissionsPanel } from "@/components/rewards/missions-panel";
 import { RewardsHistory } from "@/components/rewards/rewards-history";
+import { BadgesGrid, SeasonRanking, TenureGifts } from "@/components/community/community-sections";
 import { COIN, currentSeason } from "@/lib/demo/rewards-data";
 import { useDemoRewards } from "@/lib/demo/rewards-store";
 
@@ -46,6 +47,14 @@ export default function RewardsPage() {
       <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_340px]">
         <RewardShop />
         <MissionsPanel />
+      </div>
+
+      <div className="mt-12 grid gap-4 lg:grid-cols-[1fr_1.4fr]">
+        <SeasonRanking />
+        <BadgesGrid />
+      </div>
+      <div className="mt-4">
+        <TenureGifts />
       </div>
 
       <div className="mt-12">
