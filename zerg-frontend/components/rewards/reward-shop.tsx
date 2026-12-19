@@ -217,6 +217,7 @@ export function RewardShop() {
                 )
               ) : stage === "result" && outcome ? (
                 <PrizeResult
+                  silent={selected.tipo === "ruleta"}
                   prize={outcome.prize}
                   consolation={SCRATCH_CONSOLATION}
                   onClose={close}

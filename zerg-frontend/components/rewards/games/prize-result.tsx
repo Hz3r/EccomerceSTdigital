@@ -1,21 +1,32 @@
 "use client";
 
+import { useEffect } from "react";
 import { PartyPopper } from "lucide-react";
+import { playBigWin, playMiss, playWin, unlockSound } from "@/lib/sfx";
 import { Button } from "@/components/ui/button";
 import { Coins } from "@/components/rewards/coin";
 import type { Prize } from "@/lib/demo/games-data";
 import { cn } from "@/lib/utils";
 
 /** Resultado de un juego: el premio con su celebración y qué pasa con él. */
-export function PrizeResult({ prize, consolation, onClose, onAgain, againLabel }: {
+export function PrizeResult({ prize, consolation, onClose, onAgain, againLabel, silent }: {
   prize: Prize | null;
   /** Zcoins de consuelo cuando no hubo premio */
   consolation?: number;
   onClose: () => void;
   onAgain?: () => void;
   againLabel?: string;
+  /** El juego ya hizo sonar el premio (la ruleta) */
+  silent?: boolean;
 }) {
   const big = Boolean(prize?.mayor);
+  // Suena una vez al aparecer el resultado
+  useEffect(() => {
+    if (silent) return;
+    unlockSound();
+    (prize ? (prize.mayor ? playBigWin : playWin) : playMiss)();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al montar
+  }, []);
   return (
     <div role="status" aria-live="polite" className="flex flex-col items-center text-center">
       <div className="relative flex size-32 items-center justify-center">

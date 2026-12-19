@@ -312,3 +312,38 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-box-shake, .animate-prize-pop, .animate-prize-rays { animation: none; }
 }
+
+/* Ruleta (v2): luces del aro y destello del premio */
+@keyframes roulette-bulb {
+  0%, 45% { opacity: 1; filter: drop-shadow(0 0 4px #fff7c2); }
+  55%, 100% { opacity: 0.28; filter: none; }
+}
+@keyframes roulette-flash {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 0.42; }
+}
+.roulette-bulb { animation: roulette-bulb 0.9s steps(1, end) infinite; }
+.roulette-bulb-win { animation: roulette-bulb 0.24s steps(1, end) infinite; }
+.roulette-flash { animation: roulette-flash 0.36s ease-in-out 3; opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .roulette-bulb, .roulette-bulb-win, .roulette-flash { animation: none; }
+}
+
+/* Insignias de rango (v2) */
+@keyframes rank-shine {
+  0%, 55% { transform: skewX(-20deg) translateX(0); }
+  100% { transform: skewX(-20deg) translateX(210px); }
+}
+@keyframes rank-rays {
+  to { transform: rotate(360deg); }
+}
+@keyframes rank-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.rank-shine { animation: rank-shine 3.2s ease-in-out infinite; }
+.rank-rays { animation: rank-rays 28s linear infinite; }
+.rank-float { animation: rank-float 4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .rank-shine, .rank-rays, .rank-float { animation: none; }
+}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Prize } from "@/lib/demo/games-data";
+import { unlockSound } from "@/lib/sfx";
 
 const W = 320;
 const H = 132;
@@ -75,6 +76,7 @@ export function ScratchCard({ cells, onReveal }: { cells: Prize[]; onReveal: () 
           className="absolute inset-0 size-full cursor-grab touch-none transition-opacity duration-500 active:cursor-grabbing"
           style={{ opacity: revealed ? 0 : 1, pointerEvents: revealed ? "none" : "auto" }}
           onPointerDown={(e) => {
+            unlockSound();
             drawing.current = true;
             e.currentTarget.setPointerCapture(e.pointerId);
             scratch(e);

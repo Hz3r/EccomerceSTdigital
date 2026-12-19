@@ -17,14 +17,16 @@ export interface Rank {
   /** Color de acento (se usa igual en claro y oscuro) */
   color: string;
   beneficio: string;
+  /** Todo lo que desbloquea el rango (se muestra en su panel de beneficios) */
+  ventajas: string[];
 }
 
 export const RANKS: Rank[] = [
-  { id: "bronce", nombre: "Bronce", desde: 1, bono: 200, color: "#c98a4b", beneficio: "Entras a la temporada" },
-  { id: "plata", nombre: "Plata", desde: 60, bono: 300, color: "#a9b6c4", beneficio: "1 giro de ruleta gratis" },
-  { id: "oro", nombre: "Oro", desde: 150, bono: 500, color: "#f2b90c", beneficio: "Ofertas 24 h antes" },
-  { id: "platino", nombre: "Platino", desde: 300, bono: 700, color: "#2fc7e0", beneficio: "Soporte prioritario" },
-  { id: "diamante", nombre: "Diamante", desde: 600, bono: 900, color: "#9b7bff", beneficio: "Regalo sorpresa del mes" },
+  { id: "bronce", nombre: "Bronce", desde: 1, bono: 200, color: "#c98a4b", beneficio: "Entras a la temporada", ventajas: ["Acceso a la tienda de canjes y a los sorteos", "Check-in diario con racha", "3 Zcoins por cada sol que compras"] },
+  { id: "plata", nombre: "Plata", desde: 60, bono: 300, color: "#a9b6c4", beneficio: "1 giro de ruleta gratis", ventajas: ["Todo lo de Bronce", "1 giro gratis en la Ruleta épica", "Precio de miembro: 2% menos en todos los planes", "4 Zcoins por cada sol"] },
+  { id: "oro", nombre: "Oro", desde: 150, bono: 500, color: "#f2b90c", beneficio: "Ofertas 24 h antes", ventajas: ["Todo lo de Plata", "Ofertas relámpago 24 horas antes que el resto", "Precio de miembro: 5% menos", "5 Zcoins por cada sol"] },
+  { id: "platino", nombre: "Platino", desde: 300, bono: 700, color: "#2fc7e0", beneficio: "Soporte prioritario", ventajas: ["Todo lo de Oro", "Soporte prioritario por WhatsApp", "Precio de miembro: 7% menos", "1 caja mágica gratis al mes", "6 Zcoins por cada sol"] },
+  { id: "diamante", nombre: "Diamante", desde: 600, bono: 900, color: "#9b7bff", beneficio: "Regalo sorpresa del mes", ventajas: ["Todo lo de Platino", "Regalo sorpresa cada temporada", "Precio de miembro: 10% menos", "Insignia exclusiva en tu perfil", "7 Zcoins por cada sol"] },
 ];
 
 /** Rango actual (null si aún no compra este mes), el siguiente y cuánto falta. */

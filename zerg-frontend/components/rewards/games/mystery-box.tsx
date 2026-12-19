@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { unlockSound } from "@/lib/sfx";
 import { cn } from "@/lib/utils";
 
 /** Caja sorpresa: se agita y se abre. El premio ya está decidido; aquí solo se revela. */
@@ -11,6 +12,7 @@ export function MysteryBox({ from, to, onReveal }: { from: string; to: string; o
 
   const open = () => {
     if (opening) return;
+    unlockSound();
     setOpening(true);
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setTimeout(onReveal, reduced ? 200 : 950);

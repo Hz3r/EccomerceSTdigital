@@ -5,6 +5,7 @@ import { ArrowRight, CalendarCheck, Check, Flame, Gift, Rocket } from "lucide-re
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { Coins, formatCoins } from "@/components/rewards/coin";
+import { RankBadge } from "@/components/rewards/rank-badge";
 import { formatPrice } from "@/lib/catalog";
 import { ONBOARDING, ONBOARDING_PRIZE } from "@/lib/demo/content-data";
 import { COIN, RANKS, checkInReward, rankProgress } from "@/lib/demo/rewards-data";
@@ -107,7 +108,11 @@ export function ProgressStrip() {
 
   return (
     <section aria-labelledby="progreso-title" className="grid gap-4 rounded-3xl bg-surface-ink p-5 text-white md:grid-cols-[1.3fr_1fr_1fr] md:p-6">
-      <div className="min-w-0">
+      <div className="flex min-w-0 items-center gap-4">
+        <Link href="/recompensas" aria-label="Ver mi rango" className="shrink-0 rounded-2xl focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none">
+          <RankBadge rank={Math.max(0, progress.index)} locked={progress.index < 0} size={72} />
+        </Link>
+        <div className="min-w-0 flex-1">
         <h2 id="progreso-title" className="text-[11px] font-semibold tracking-widest text-white/60 uppercase">
           Tu progreso · Hola, {profile.nombre}
         </h2>
@@ -133,6 +138,7 @@ export function ProgressStrip() {
             "Estás en el rango más alto de la temporada."
           )}
         </p>
+        </div>
       </div>
 
       <div className="flex items-center gap-3 rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">

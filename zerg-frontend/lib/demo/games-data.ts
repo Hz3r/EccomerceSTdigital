@@ -14,17 +14,19 @@ export interface Prize {
   color: string;
   /** Premio mayor: se celebra distinto */
   mayor?: boolean;
+  /** Segunda línea en la ruleta (ej. "Zcoins", "cupón") */
+  sub?: string;
 }
 
 export const ROULETTE_PRIZES: Prize[] = [
-  { id: "z300", etiqueta: "300", nombre: "300 Zcoins", zcoins: 300, peso: 26, color: "#0a9e78" },
-  { id: "c5", etiqueta: "S/ 5", nombre: "Cupón de S/ 5", zcoins: 0, peso: 18, color: "#0b5fa8" },
-  { id: "z800", etiqueta: "800", nombre: "800 Zcoins", zcoins: 800, peso: 16, color: "#7a4a12" },
-  { id: "c15", etiqueta: "S/ 15", nombre: "Cupón de S/ 15", zcoins: 0, peso: 10, color: "#8a1c7c" },
-  { id: "z2000", etiqueta: "2 000", nombre: "2 000 Zcoins", zcoins: 2000, peso: 9, color: "#0a7a9e" },
-  { id: "netflix", etiqueta: "Netflix", nombre: "Netflix 1 mes", zcoins: 0, peso: 4, color: "#b3122b", mayor: true },
-  { id: "z500", etiqueta: "500", nombre: "500 Zcoins", zcoins: 500, peso: 15, color: "#4b2fb8" },
-  { id: "spotify", etiqueta: "Spotify 1 año", nombre: "Spotify 1 año", zcoins: 0, peso: 2, color: "#14532d", mayor: true },
+  { id: "z300", etiqueta: "300", sub: "Zcoins", nombre: "300 Zcoins", zcoins: 300, peso: 26, color: "#0a9e78" },
+  { id: "c5", etiqueta: "S/ 5", sub: "cupón", nombre: "Cupón de S/ 5", zcoins: 0, peso: 18, color: "#0b5fa8" },
+  { id: "z800", etiqueta: "800", sub: "Zcoins", nombre: "800 Zcoins", zcoins: 800, peso: 16, color: "#b45309" },
+  { id: "c15", etiqueta: "S/ 15", sub: "cupón", nombre: "Cupón de S/ 15", zcoins: 0, peso: 10, color: "#8a1c7c" },
+  { id: "z2000", etiqueta: "2 000", sub: "Zcoins", nombre: "2 000 Zcoins", zcoins: 2000, peso: 9, color: "#0a7a9e" },
+  { id: "netflix", etiqueta: "Netflix", sub: "1 mes", nombre: "Netflix 1 mes", zcoins: 0, peso: 4, color: "#b3122b", mayor: true },
+  { id: "z500", etiqueta: "500", sub: "Zcoins", nombre: "500 Zcoins", zcoins: 500, peso: 15, color: "#4b2fb8" },
+  { id: "spotify", etiqueta: "Spotify", sub: "1 año", nombre: "Spotify 1 año", zcoins: 0, peso: 2, color: "#15803d", mayor: true },
 ];
 
 export const BOX_PRIZES: Record<string, Prize[]> = {

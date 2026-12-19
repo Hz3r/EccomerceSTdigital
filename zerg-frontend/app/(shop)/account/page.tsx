@@ -12,6 +12,7 @@ import { MyFavorites } from "@/components/account/my-favorites";
 import { MyOrders } from "@/components/account/my-orders";
 import { AccountCoupons, AccountOverview, AccountSettings, AccountSubscriptions, DemoOrders } from "@/components/account/account-sections";
 import { Coins } from "@/components/rewards/coin";
+import { RankBadge } from "@/components/rewards/rank-badge";
 import { DEMO_ACCOUNTS } from "@/lib/demo/account-data";
 import { rankProgress } from "@/lib/demo/rewards-data";
 import { useDemoRewards } from "@/lib/demo/rewards-store";
@@ -148,7 +149,8 @@ export default function AccountPage() {
   const nombre = user?.nombre ?? profile.nombre ?? "";
   const email = user?.email ?? account?.email ?? "";
   const since = user?.creadoEn ?? account?.miembroDesde;
-  const rank = rankProgress(profile.gastoMes).actual;
+  const rankInfo = rankProgress(profile.gastoMes);
+  const rank = rankInfo.actual;
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-6 md:py-12">
@@ -165,9 +167,10 @@ export default function AccountPage() {
         </div>
         <div className="flex items-center gap-2">
           {rank && (
-            <span className="rounded-full px-3 py-1 text-xs font-black tracking-wide uppercase" style={{ backgroundColor: `${rank.color}33`, color: rank.color, boxShadow: `inset 0 0 0 1px ${rank.color}` }}>
+            <Link href="/recompensas" className="flex items-center gap-1.5 rounded-full py-0.5 pr-3 pl-1 text-xs font-black tracking-wide uppercase focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none" style={{ backgroundColor: `${rank.color}26`, color: rank.color, boxShadow: `inset 0 0 0 1px ${rank.color}` }}>
+              <RankBadge rank={rankInfo.index} size={30} />
               {rank.nombre}
-            </span>
+            </Link>
           )}
           <Link href="/recompensas" className="rounded-full bg-white/10 px-3 py-1 ring-1 ring-white/15 hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none">
             <Coins amount={profile.zcoins} className="text-sm" />

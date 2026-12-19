@@ -180,7 +180,7 @@ export function OrderCelebration({ orderNumber = SAMPLE_ORDER.numero }: { orderN
             )}
             {spin === "done" && (
               <div className="mt-2">
-                <PrizeResult prize={prize} onClose={() => setSpin("idle")} />
+                <PrizeResult silent prize={prize} onClose={() => setSpin("idle")} />
               </div>
             )}
           </section>
