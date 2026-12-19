@@ -64,6 +64,29 @@ export function MissionsPanel() {
         )}
       </div>
 
+      {/* Semana de check-in: 7 casillas, la séptima paga más */}
+      <ol aria-label="Tu semana de check-in" className="mt-3 grid grid-cols-7 gap-1">
+        {Array.from({ length: 7 }, (_, i) => {
+          const claimed = profile.checkInHoy && profile.racha > 0 && profile.racha % 7 === 0 ? 7 : profile.racha % 7;
+          const state = i < claimed ? "done" : i === claimed && !profile.checkInHoy && !guest ? "today" : "next";
+          return (
+            <li
+              key={i}
+              aria-label={`Día ${i + 1}: ${checkInReward(i + 1)} ${COIN}${state === "done" ? ", reclamado" : state === "today" ? ", disponible hoy" : ""}`}
+              className={cn(
+                "flex flex-col items-center rounded-lg border py-1.5 text-[11px] font-bold tabular-nums",
+                state === "done" && "border-brand/40 bg-brand/15 text-brand-strong",
+                state === "today" && "border-brand-yellow bg-brand-yellow/20 ring-2 ring-brand-yellow/40",
+                state === "next" && "text-muted-foreground"
+              )}
+            >
+              <span className="text-[9px] font-semibold tracking-wide uppercase opacity-70">D{i + 1}</span>
+              {state === "done" ? <Check className="my-0.5 size-3.5" /> : <span className="my-0.5">+{checkInReward(i + 1)}</span>}
+            </li>
+          );
+        })}
+      </ol>
+
       {/* Metas de racha */}
       <ul className="mt-3 space-y-2.5">
         {STREAK_GOALS.map((goal) => {

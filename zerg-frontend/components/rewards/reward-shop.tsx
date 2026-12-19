@@ -9,6 +9,12 @@ import { toast } from "@/components/ui/toast";
 import { CoinIcon, Coins, formatCoins } from "@/components/rewards/coin";
 import { COIN, RANKS, REWARDS, rankProgress, type Reward } from "@/lib/demo/rewards-data";
 import { useDemoRewards } from "@/lib/demo/rewards-store";
+import { BOX_PRIZES, RAFFLES, ROULETTE_PRIZES, SCRATCH_CONSOLATION, pickPrize, pickScratch, type Prize } from "@/lib/demo/games-data";
+import { Roulette } from "@/components/rewards/games/roulette";
+import { MysteryBox } from "@/components/rewards/games/mystery-box";
+import { ScratchCard } from "@/components/rewards/games/scratch-card";
+import { RafflePanel } from "@/components/rewards/games/raffle";
+import { PrizeResult } from "@/components/rewards/games/prize-result";
 import { cn } from "@/lib/utils";
 
 const ART: Record<string, { icon: LucideIcon; from: string; to: string }> = {
@@ -42,9 +48,25 @@ function RewardArt({ reward, className }: { reward: Reward; className?: string }
 }
 
 // Tienda de canjes: juegos, sorteos, cupones y productos que se pagan con Zcoins.
+// Un juego pasa por tres pasos dentro del mismo diálogo: detalle → jugar → resultado.
+type Stage = "detail" | "play" | "result";
+interface Outcome {
+  prize: Prize | null;
+  /** Casillas del raspa y gana */
+  cells?: Prize[];
+}
+
+const isGame = (reward: Reward) => reward.tipo === "caja" || reward.tipo === "ruleta" || reward.tipo === "raspa";
+const newTicket = () => String(Math.floor(10000 + Math.random() * 90000));
+
 export function RewardShop() {
-  const { profile, redeem } = useDemoRewards();
+  const { profile, redeem, grant } = useDemoRewards();
   const [selected, setSelected] = useState<Reward | null>(null);
+  const [stage, setStage] = useState<Stage>("detail");
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // Vuelve a montar el juego en cada partida (otra ruleta, otra tarjeta para raspar)
+  const [round, setRound] = useState(0);
+  const [tickets, setTickets] = useState<Record<string, string[]>>({});
   const rankIndex = rankProgress(profile.gastoMes).index;
   const guest = !profile.nombre;
 
@@ -54,15 +76,52 @@ export function RewardShop() {
     return needed > rankIndex ? RANKS[needed] : null;
   };
 
+  const open = (reward: Reward) => {
+    setSelected(reward);
+    setStage("detail");
+    setOutcome(null);
+  };
+  const close = () => setSelected(null);
+
   const confirm = (reward: Reward) => {
-    if (!redeem(reward)) return;
-    setSelected(null);
-    toast.success(`Canjeaste: ${reward.nombre}`, `Usaste ${formatCoins(reward.costo)} ${COIN}. Lo ves en tu historial.`);
+    if (!isGame(reward)) {
+      if (!redeem(reward)) return;
+      close();
+      toast.success(`Canjeaste: ${reward.nombre}`, `Usaste ${formatCoins(reward.costo)} ${COIN}. Lo ves en tu historial.`);
+      return;
+    }
+    // El resultado se decide al pagar; la animación solo lo revela
+    let next: Outcome;
+    if (reward.tipo === "raspa") {
+      const scratch = pickScratch();
+      next = { prize: scratch.premio, cells: scratch.casillas };
+    } else {
+      next = { prize: pickPrize(reward.tipo === "ruleta" ? ROULETTE_PRIZES : (BOX_PRIZES[reward.id] ?? BOX_PRIZES["caja-magica"])) };
+    }
+    const text = next.prize ? `Ganaste: ${next.prize.nombre}` : `Sin coincidencia · ${SCRATCH_CONSOLATION} ${COIN} de consuelo`;
+    if (!redeem(reward, text)) return;
+    setOutcome(next);
+    setRound((n) => n + 1);
+    setStage("play");
+  };
+
+  const reveal = () => {
+    if (!selected || !outcome) return;
+    if (outcome.prize && outcome.prize.zcoins > 0) grant(outcome.prize.zcoins, `Premio · ${selected.nombre}`, outcome.prize.nombre);
+    if (!outcome.prize) grant(SCRATCH_CONSOLATION, `Consuelo · ${selected.nombre}`, "Las casillas no coincidieron");
+    setStage("result");
+  };
+
+  const buyTickets = (reward: Reward, cantidad: number) => {
+    if (!redeem({ ...reward, costo: reward.costo * cantidad }, `${cantidad} ${cantidad === 1 ? "ticket" : "tickets"} · sorteo pendiente`)) return;
+    setTickets((all) => ({ ...all, [reward.id]: [...(all[reward.id] ?? []), ...Array.from({ length: cantidad }, newTicket)] }));
   };
 
   const soldOut = selected?.stock === 0;
   const locked = selected ? lockedBy(selected) : null;
   const missing = selected ? Math.max(0, selected.costo - profile.zcoins) : 0;
+  const art = selected ? (ART[selected.id] ?? ART["caja-magica"]) : ART["caja-magica"];
+  const raffle = selected && selected.tipo === "sorteo" && !guest ? RAFFLES[selected.id] : null;
 
   return (
     <section aria-labelledby="canjes-title">
@@ -88,7 +147,7 @@ export function RewardShop() {
             <li key={reward.id}>
               <button
                 type="button"
-                onClick={() => setSelected(reward)}
+                onClick={() => open(reward)}
                 className={cn(
                   "group relative flex h-full w-full flex-col rounded-2xl border bg-card p-3 text-left transition-all hover:-translate-y-0.5 hover:border-brand hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                   reward.destacado && "border-brand-yellow/70",
@@ -128,58 +187,101 @@ export function RewardShop() {
         })}
       </ul>
 
-      <Dialog open={selected !== null} onOpenChange={(open) => !open && setSelected(null)}>
+      <Dialog open={selected !== null} onOpenChange={(isOpen) => !isOpen && close()}>
         <DialogContent className="sm:max-w-md">
           {selected && (
             <>
               <div className="flex gap-4">
-                <RewardArt reward={selected} className="size-24 shrink-0" />
+                <RewardArt reward={selected} className={cn("shrink-0", stage === "detail" ? "size-24" : "size-14")} />
                 <DialogHeader className="min-w-0 text-left">
                   <p className="text-[10px] font-bold tracking-widest text-muted-foreground uppercase">{TYPE_LABEL[selected.tipo]}</p>
                   <DialogTitle className="text-lg font-extrabold">{selected.nombre}</DialogTitle>
-                  <DialogDescription>{selected.descripcion}</DialogDescription>
+                  <DialogDescription className={stage === "detail" ? undefined : "sr-only"}>{selected.descripcion}</DialogDescription>
                 </DialogHeader>
               </div>
 
-              <dl className="grid grid-cols-2 gap-2 text-sm">
-                <div className="rounded-xl bg-muted/60 p-3">
-                  <dt className="text-xs text-muted-foreground">Cuesta</dt>
-                  <dd>
-                    <Coins amount={selected.costo} className="text-base" />
-                  </dd>
-                </div>
-                <div className="rounded-xl bg-muted/60 p-3">
-                  <dt className="text-xs text-muted-foreground">Tu saldo</dt>
-                  <dd>
-                    <Coins amount={profile.zcoins} className="text-base" />
-                  </dd>
-                </div>
-              </dl>
-              {selected.stock !== undefined && selected.stock > 0 && (
-                <p className="text-xs text-muted-foreground">Quedan {selected.stock} unidades esta temporada.</p>
-              )}
-
-              {guest ? (
-                <Button className="h-11 rounded-xl font-semibold" render={<Link href="/register?redirect=%2Frecompensas" />} nativeButton={false}>
-                  Crea tu cuenta para canjear
-                </Button>
-              ) : soldOut ? (
-                <Button className="h-11 rounded-xl" disabled>
-                  Agotado esta temporada
-                </Button>
-              ) : locked ? (
-                <Button className="h-11 rounded-xl" disabled>
-                  <Lock className="size-4" />
-                  Disponible desde el rango {locked.nombre}
-                </Button>
-              ) : missing > 0 ? (
-                <Button className="h-11 rounded-xl" disabled>
-                  Te faltan {formatCoins(missing)} {COIN}
-                </Button>
+              {stage === "play" && outcome ? (
+                selected.tipo === "ruleta" && outcome.prize ? (
+                  <Roulette key={round} prize={outcome.prize} onReveal={reveal} />
+                ) : selected.tipo === "raspa" && outcome.cells ? (
+                  <ScratchCard key={round} cells={outcome.cells} onReveal={reveal} />
+                ) : (
+                  <MysteryBox key={round} from={art.from} to={art.to} onReveal={reveal} />
+                )
+              ) : stage === "result" && outcome ? (
+                <PrizeResult
+                  prize={outcome.prize}
+                  consolation={SCRATCH_CONSOLATION}
+                  onClose={close}
+                  onAgain={profile.zcoins >= selected.costo ? () => confirm(selected) : undefined}
+                  againLabel={`Otra vez · ${formatCoins(selected.costo)}`}
+                />
+              ) : raffle ? (
+                <RafflePanel
+                  key={selected.id}
+                  raffle={raffle}
+                  costo={selected.costo}
+                  saldo={profile.zcoins}
+                  tickets={tickets[selected.id] ?? []}
+                  onBuy={(cantidad) => buyTickets(selected, cantidad)}
+                  onClose={close}
+                />
               ) : (
-                <Button className="h-11 rounded-xl font-semibold" onClick={() => confirm(selected)}>
-                  Canjear por {formatCoins(selected.costo)} {COIN}
-                </Button>
+                <>
+                  <dl className="grid grid-cols-2 gap-2 text-sm">
+                    <div className="rounded-xl bg-muted/60 p-3">
+                      <dt className="text-xs text-muted-foreground">Cuesta</dt>
+                      <dd>
+                        <Coins amount={selected.costo} className="text-base" />
+                      </dd>
+                    </div>
+                    <div className="rounded-xl bg-muted/60 p-3">
+                      <dt className="text-xs text-muted-foreground">Tu saldo</dt>
+                      <dd>
+                        <Coins amount={profile.zcoins} className="text-base" />
+                      </dd>
+                    </div>
+                  </dl>
+                  {isGame(selected) && (
+                    <div>
+                      <p className="text-xs font-semibold text-muted-foreground">Premios posibles</p>
+                      <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                        {(selected.tipo === "ruleta" ? ROULETTE_PRIZES : selected.tipo === "raspa" ? [] : (BOX_PRIZES[selected.id] ?? [])).map((p) => (
+                          <li key={p.id} className="rounded-full px-2 py-0.5 text-xs font-bold text-white" style={{ backgroundColor: p.color }}>
+                            {p.nombre}
+                          </li>
+                        ))}
+                        {selected.tipo === "raspa" && <li className="text-xs text-muted-foreground">Cupones de S/ 10, S/ 20 o S/ 50. Si no coinciden, te llevas {SCRATCH_CONSOLATION} {COIN}.</li>}
+                      </ul>
+                    </div>
+                  )}
+                  {selected.stock !== undefined && selected.stock > 0 && (
+                    <p className="text-xs text-muted-foreground">Quedan {selected.stock} unidades esta temporada.</p>
+                  )}
+
+                  {guest ? (
+                    <Button className="h-11 rounded-xl font-semibold" render={<Link href="/register?redirect=%2Frecompensas" />} nativeButton={false}>
+                      Crea tu cuenta para canjear
+                    </Button>
+                  ) : soldOut ? (
+                    <Button className="h-11 rounded-xl" disabled>
+                      Agotado esta temporada
+                    </Button>
+                  ) : locked ? (
+                    <Button className="h-11 rounded-xl" disabled>
+                      <Lock className="size-4" />
+                      Disponible desde el rango {locked.nombre}
+                    </Button>
+                  ) : missing > 0 ? (
+                    <Button className="h-11 rounded-xl" disabled>
+                      Te faltan {formatCoins(missing)} {COIN}
+                    </Button>
+                  ) : (
+                    <Button className="h-11 rounded-xl font-semibold" onClick={() => confirm(selected)}>
+                      {isGame(selected) ? "Jugar" : "Canjear"} por {formatCoins(selected.costo)} {COIN}
+                    </Button>
+                  )}
+                </>
               )}
             </>
           )}
