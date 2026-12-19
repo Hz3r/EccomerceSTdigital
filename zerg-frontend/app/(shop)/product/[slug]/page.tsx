@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PlanSelector } from "@/components/product/plan-selector";
+import { PointsHint } from "@/components/loyalty/points-hint";
 import { ProductGallery } from "@/components/product/product-gallery";
 import { ReviewForm, StoreReply } from "@/components/product/review-form";
 import { useFavorites } from "@/hooks/useFavorites";
@@ -275,6 +276,7 @@ export default function ProductDetailPage() {
                     <p className="pb-1 text-sm text-muted-foreground">por {planLabel(plan)}</p>
                   )}
                 </div>
+                <PointsHint amount={plan.precio * quantity} className="mt-2" />
 
                 <p className="mt-5 mb-2.5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
                   Elige tu plan

@@ -96,6 +96,7 @@ describe("Review Integration Tests", () => {
     it("debería crear una reseña correctamente", async () => {
       mockPrisma.product.findUnique.mockResolvedValue(mockProduct);
       mockPrisma.review.findUnique.mockResolvedValue(null);
+      mockPrisma.order.findFirst.mockResolvedValueOnce({ id: "order-1" });
       mockPrisma.review.create.mockResolvedValue(createdReview);
 
       const response = await request(app)

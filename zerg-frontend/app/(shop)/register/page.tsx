@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
 import { useAuthRedirect } from "@/hooks/useAuthRedirect";
@@ -11,7 +11,12 @@ import { AuthShell } from "@/components/auth/auth-shell";
 import { GoogleButton } from "@/components/auth/google-button";
 import { announceGoogle, announceRegister } from "@/components/auth/auth-toasts";
 import { apiErrorMessage } from "@/lib/auth-redirect";
-import { Loader2 } from "lucide-react";
+import { useCaptcha } from "@/components/security/captcha";
+import { getSecurityConfig } from "@/lib/security";
+import { Gift, Loader2 } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { readReferral, saveReferral } from "@/lib/referral";
+import { formatPoints, useLoyaltyRules } from "@/lib/loyalty";
 
 export default function RegisterPage() {
   return (
@@ -23,17 +28,27 @@ export default function RegisterPage() {
 
 function RegisterForm() {
   const { register, loginWithGoogle } = useAuth();
-  const { redirect, isCheckout, done } = useAuthRedirect();
+  const { redirect, isCheckout } = useAuthRedirect();
   const [error, setError] = useState("");
   const [pending, setPending] = useState<"email" | "google" | null>(null);
   const [form, setForm] = useState({ nombre: "", email: "", password: "" });
+  const captcha = useCaptcha();
+  // Invitación de un amigo (?ref= en el enlace, o guardada de una visita anterior)
+  const refParam = useSearchParams().get("ref");
+  const rules = useLoyaltyRules();
+  const [invited, setInvited] = useState(false);
+  useEffect(() => {
+    if (refParam) saveReferral(refParam);
+    const timer = setTimeout(() => setInvited(Boolean(readReferral())), 0);
+    return () => clearTimeout(timer);
+  }, [refParam]);
 
   const run = async (kind: "email" | "google", action: () => Promise<void>) => {
     setError("");
     setPending(kind);
     try {
+      // Con la sesión iniciada, useAuthRedirect lleva a /verificar o al destino
       await action();
-      done();
     } catch (err) {
       setError(apiErrorMessage(err, "No pudimos crear tu cuenta. Inténtalo de nuevo."));
       setPending(null);
@@ -59,6 +74,14 @@ function RegisterForm() {
         </>
       }
     >
+      {invited && rules && rules.bonos.referido > 0 && (
+        <p className="mb-5 flex items-start gap-2 rounded-xl bg-brand/10 p-3 text-sm">
+          <Gift className="mt-0.5 size-4 shrink-0 text-brand-strong" />
+          <span>
+            Te invitó un amigo: ganarás <b>{formatPoints(rules.bonos.referido)} {rules.nombreMoneda}</b> extra cuando recibas tu primera compra.
+          </span>
+        </p>
+      )}
       <GoogleButton
         className="mb-6"
         text="signup_with"
@@ -68,7 +91,17 @@ function RegisterForm() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          run("email", async () => announceRegister(await register(form.nombre, form.email, form.password)));
+          run("email", async () => {
+            try {
+              const user = await register(form.nombre, form.email, form.password, captcha.token);
+              // Si falta confirmar el correo, el aviso de bienvenida llega al verificarlo
+              const { emailVerification } = await getSecurityConfig();
+              if (!(emailVerification && user.emailVerificado === false)) announceRegister(user);
+            } catch (err) {
+              captcha.reset();
+              throw err;
+            }
+          });
         }}
         className="space-y-4"
       >
@@ -115,7 +148,8 @@ function RegisterForm() {
           />
           <p className="text-xs text-muted-foreground">Mínimo 6 caracteres.</p>
         </div>
-        <Button type="submit" className="h-11 w-full rounded-xl font-semibold" disabled={pending !== null}>
+        {captcha.element}
+        <Button type="submit" className="h-11 w-full rounded-xl font-semibold" disabled={pending !== null || !captcha.ready}>
           {pending === "email" ? (
             <>
               <Loader2 className="size-4 animate-spin" />

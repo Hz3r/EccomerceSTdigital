@@ -9,13 +9,15 @@ import { Suspense, useEffect } from "react";
 import { MyAccesses } from "@/components/account/my-accesses";
 import { MyFavorites } from "@/components/account/my-favorites";
 import { MyOrders } from "@/components/account/my-orders";
+import { MyPoints } from "@/components/loyalty/my-points";
 import { Button } from "@/components/ui/button";
-import { Heart, KeyRound, Loader2, Package, User } from "lucide-react";
+import { Coins, Heart, KeyRound, Loader2, Package, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TABS = [
   { id: "pedidos", label: "Pedidos", icon: Package },
   { id: "accesos", label: "Mis accesos", icon: KeyRound },
+  { id: "puntos", label: "Puntos", icon: Coins },
   { id: "favoritos", label: "Favoritos", icon: Heart },
 ] as const;
 
@@ -27,7 +29,7 @@ function AccountTabs() {
 
   return (
     <div className="mt-8">
-      <nav aria-label="Secciones de tu cuenta" className="grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1">
+      <nav aria-label="Secciones de tu cuenta" className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1 sm:grid-cols-4">
         {TABS.map(({ id, label, icon: Icon }) => (
           <Link
             key={id}
@@ -50,6 +52,15 @@ function AccountTabs() {
           <h2 className="text-xl font-extrabold tracking-tight">Mis accesos</h2>
           <p className="text-sm text-muted-foreground">Usuarios, contraseñas y perfiles de tus servicios. No los compartas con nadie.</p>
           <MyAccesses />
+        </section>
+      )}
+      {tab === "puntos" && (
+        <section className="mt-8 space-y-4">
+          <div>
+            <h2 className="text-xl font-extrabold tracking-tight">Mis puntos</h2>
+            <p className="text-sm text-muted-foreground">Ganas puntos con cada pedido y los usas como descuento.</p>
+          </div>
+          <MyPoints />
         </section>
       )}
       {tab === "favoritos" && (

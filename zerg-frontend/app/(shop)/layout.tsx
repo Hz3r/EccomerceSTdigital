@@ -10,6 +10,8 @@ import { SupportWidget } from "@/components/support/support-widget";
 import { FavoritesProvider } from "@/hooks/useFavorites";
 import { GoogleAnalytics } from "@/components/analytics/google-analytics";
 import { UnpaidOrderReturn } from "@/components/checkout/unpaid-order-return";
+import { ReferralCapture } from "@/components/loyalty/referral-capture";
+import { Suspense } from "react";
 
 export default function ShopLayout({
   children,
@@ -20,6 +22,9 @@ export default function ShopLayout({
     <Toaster>
       <SiteSettingsProvider>
         <GoogleAnalytics />
+        <Suspense>
+          <ReferralCapture />
+        </Suspense>
         <AuthProvider>
           <CartProvider>
           <FavoritesProvider>

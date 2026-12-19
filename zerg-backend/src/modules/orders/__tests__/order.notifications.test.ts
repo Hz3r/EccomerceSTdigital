@@ -53,6 +53,8 @@ describe("Órdenes: notificaciones", () => {
     await orderService.updateStatus("test-order-id", "COMPLETADO");
 
     expect(notificationsCreated()).toEqual([
+      // Al entregarse el pedido el cliente gana sus puntos (y se le avisa)
+      expect.objectContaining({ audiencia: "CLIENTE", userId: "cliente-1", titulo: expect.stringMatching(/^Ganaste \d+ Zcoins$/) }),
       expect.objectContaining({ audiencia: "CLIENTE", userId: "cliente-1", tipo: "PEDIDO", titulo: "Pedido completado" }),
       expect.objectContaining({ audiencia: "ADMIN", tipo: "VENTA", titulo: "Venta completada" }),
     ]);

@@ -1,8 +1,21 @@
 import { getPrisma } from "../../config/database.js";
 import { NotFoundError, ConflictError, ForbiddenError, BadRequestError } from "../../errors/appError.js";
 import { notifyAdmins, notifyUser } from "../notifications/notification.service.js";
+import { awardReview } from "../loyalty/loyalty.service.js";
 
 const MAX_COMMENT = 1000;
+
+/** Solo reseña quien compró: un pedido propio ya entregado (enviado o completado) que incluya el producto. */
+export const hasPurchased = async (userId: string, productId: string) => {
+  const order = await getPrisma().order.findFirst({
+    where: { userId, status: { in: ["ENVIADO", "COMPLETADO"] }, items: { some: { plan: { productId } } } },
+    select: { id: true },
+  });
+  return Boolean(order);
+};
+
+/** Para la tienda: si este cliente puede reseñar el producto (lo compró). */
+export const canReview = async (userId: string, productId: string) => ({ puede: await hasPurchased(userId, productId) });
 
 export const getAll = async () => {
   return getPrisma().review.findMany({
@@ -117,6 +130,10 @@ export const create = async (data: {
     throw new ConflictError("Ya has reseñado este producto");
   }
 
+  if (!(await hasPurchased(data.userId, data.productId))) {
+    throw new ForbiddenError("Solo pueden opinar los clientes que compraron este producto. Podrás reseñarlo cuando recibas tu pedido.");
+  }
+
   const review = await getPrisma().review.create({
     data: { puntuacion, comentario, productId: data.productId, userId: data.userId },
     include: {
@@ -168,6 +185,8 @@ export const approve = async (id: string, isApproved = true) => {
   });
 
   if (isApproved && !review.isApproved) {
+    // Bono por reseña publicada (una vez por producto, aunque se oculte y se vuelva a aprobar)
+    await awardReview(review.userId, review.productId, updated.product.nombre);
     await notifyUser(review.userId, {
       tipo: "RESENA",
       titulo: "Tu reseña fue publicada",

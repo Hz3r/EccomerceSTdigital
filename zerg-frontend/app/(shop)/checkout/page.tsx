@@ -15,9 +15,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { OrderSummary } from "@/components/cart/order-summary";
-import { AlertTriangle, ArrowLeft, CheckCircle2, Loader2, Lock, MessageCircle } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, Coins, Loader2, Lock, MessageCircle } from "lucide-react";
 import { CheckoutSteps } from "@/components/checkout/checkout-steps";
 import type { MetodoPago, PaymentMethodOption, User } from "@/types";
+import { useCaptcha } from "@/components/security/captcha";
+import { PhoneVerify } from "@/components/security/phone-verify";
+import { apiErrorCode, useSecurityConfig, verifyHref } from "@/lib/security";
+import { formatPoints, maxRedeem, useLoyalty, useLoyaltyRules } from "@/lib/loyalty";
 
 
 // Comprar requiere cuenta: sin sesión se envía al login y, al ingresar, se vuelve aquí con el carrito intacto.
@@ -53,6 +57,17 @@ function Checkout({ user }: { user: User }) {
   const router = useRouter();
   const [methods, setMethods] = useState<PaymentMethodOption[] | null>(null);
   const [payment, setPayment] = useState<MetodoPago | null>(null);
+  const captcha = useCaptcha();
+  const security = useSecurityConfig();
+  // Canje de puntos: todo lo que el saldo y el tope del pedido permitan, si el cliente lo activa
+  const rules = useLoyaltyRules();
+  const { summary: loyalty, refresh: refreshLoyalty } = useLoyalty();
+  const [usePoints, setUsePoints] = useState(false);
+  const redeem = rules && loyalty ? maxRedeem(rules, loyalty.saldo, totalPrice) : { puntos: 0, descuento: 0 };
+  const applied = usePoints && redeem.puntos > 0 ? redeem : { puntos: 0, descuento: 0 };
+  // El backend pidió confirmar el WhatsApp del pedido con un código
+  const [verifyPhone, setVerifyPhone] = useState(false);
+  const [phoneConfirmed, setPhoneConfirmed] = useState(false);
 
   // Analytics: inicio del pago, una vez por visita al checkout y solo con productos en el carrito
   const checkoutTracked = useRef(false);
@@ -93,6 +108,8 @@ function Checkout({ user }: { user: User }) {
     try {
       const order = await createOrder({
         ...form,
+        captchaToken: captcha.token,
+        puntos: applied.puntos || undefined,
         metodoPago: payment,
         items: items.map((i) => ({
           planId: i.planId,
@@ -118,8 +135,19 @@ function Checkout({ user }: { user: User }) {
         router.push(`/pago/${order.numeroOrden}`);
       }
     } catch (err) {
+      // El token del captcha ya se usó: se pide otro para el siguiente intento
+      captcha.reset();
+      // Y el saldo de puntos pudo cambiar (otro pedido, un vencimiento)
+      refreshLoyalty();
+      const code = apiErrorCode(err);
       const existing = pendingOrderFromError(err);
-      if (existing) {
+      if (code === "EMAIL_NOT_VERIFIED") {
+        router.push(verifyHref("/checkout"));
+      } else if (code === "PHONE_NOT_VERIFIED") {
+        setPhoneConfirmed(false);
+        setVerifyPhone(true);
+        requestAnimationFrame(() => document.getElementById("phone-verify")?.scrollIntoView({ behavior: "smooth", block: "center" }));
+      } else if (existing) {
         setPending(existing);
         // El aviso está en el formulario: se lleva a la vista (el botón de confirmar queda a la derecha)
         requestAnimationFrame(() => document.getElementById("pending-order")?.scrollIntoView({ behavior: "smooth", block: "center" }));
@@ -197,7 +225,12 @@ function Checkout({ user }: { user: User }) {
                   className="h-11 rounded-xl"
                   placeholder="987 654 321"
                   value={form.telefono}
-                  onChange={(e) => setForm({ ...form, telefono: e.target.value })}
+                  onChange={(e) => {
+                    setForm({ ...form, telefono: e.target.value });
+                    // Otro número: la confirmación anterior ya no aplica
+                    setVerifyPhone(false);
+                    setPhoneConfirmed(false);
+                  }}
                   required
                   pattern="\+?[0-9 \-]{9,20}"
                   title="Escribe tu número de WhatsApp, ej. 987 654 321"
@@ -205,6 +238,9 @@ function Checkout({ user }: { user: User }) {
                 <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                   <MessageCircle className="size-3.5 text-[#25D366]" /> Te llegan tus accesos al instante por WhatsApp.
                 </p>
+                {security?.phoneVerification && !phoneConfirmed && !verifyPhone && (
+                  <p className="text-xs text-muted-foreground">La primera vez te pediremos confirmarlo con un código.</p>
+                )}
               </Field>
               <Field id="email" label="Correo (opcional)">
                 <Input
@@ -243,7 +279,54 @@ function Checkout({ user }: { user: User }) {
             )}
           </section>
 
-          {error && <p className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+          {rules && loyalty && loyalty.saldo > 0 && (
+            <section className="rounded-3xl border bg-card p-6">
+              <h2 className="flex items-center gap-2 font-bold">
+                <Coins className="size-4 text-brand-yellow" />
+                Tus {rules.nombreMoneda}
+              </h2>
+              {redeem.puntos > 0 ? (
+                <label className="mt-3 flex cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    className="mt-1 size-4 accent-brand"
+                    checked={usePoints}
+                    onChange={(e) => setUsePoints(e.target.checked)}
+                  />
+                  <span className="text-sm">
+                    <span className="font-semibold">
+                      Usar {formatPoints(redeem.puntos)} {rules.nombreMoneda} y ahorrar {formatPrice(redeem.descuento)}
+                    </span>
+                    <span className="block text-muted-foreground">
+                      Tienes {formatPoints(loyalty.saldo)}. Puedes pagar con puntos hasta el {rules.canjeMaxPorcentaje}% del pedido.
+                    </span>
+                  </span>
+                </label>
+              ) : (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Tienes {formatPoints(loyalty.saldo)} {rules.nombreMoneda}. Podrás canjearlos desde {formatPoints(rules.canjeMinimo)}.
+                </p>
+              )}
+            </section>
+          )}
+
+          {verifyPhone && (
+            <PhoneVerify
+              telefono={form.telefono}
+              onVerified={() => {
+                setVerifyPhone(false);
+                setPhoneConfirmed(true);
+              }}
+            />
+          )}
+          {phoneConfirmed && (
+            <p role="status" className="flex items-center gap-2 rounded-xl bg-brand/10 p-3 text-sm font-medium">
+              <CheckCircle2 className="size-4 shrink-0 text-brand-strong" />
+              WhatsApp confirmado. Ya puedes confirmar tu pedido.
+            </p>
+          )}
+          {captcha.element}
+          {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
           {pending && (
             <div id="pending-order" role="alert" className="scroll-mt-32 rounded-2xl border border-brand-yellow/50 bg-brand-yellow/10 p-4">
               <p className="flex items-center gap-2 font-bold">
@@ -283,12 +366,12 @@ function Checkout({ user }: { user: User }) {
           )}
         </form>
 
-        <OrderSummary items={items} totalPrice={totalPrice} showItems>
+        <OrderSummary items={items} totalPrice={totalPrice} showItems pointsDiscount={applied.descuento}>
           <Button
             type="submit"
             form="checkout-form"
             className="h-12 w-full rounded-xl text-base font-semibold"
-            disabled={isSubmitting}
+            disabled={isSubmitting || !captcha.ready || verifyPhone}
           >
             {isSubmitting ? (
               <>
@@ -298,7 +381,7 @@ function Checkout({ user }: { user: User }) {
             ) : (
               <>
                 <Lock className="size-4" />
-                Confirmar pedido · {formatPrice(totalPrice)}
+                Confirmar pedido · {formatPrice(totalPrice - applied.descuento)}
               </>
             )}
           </Button>
