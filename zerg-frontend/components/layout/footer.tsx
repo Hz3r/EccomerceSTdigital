@@ -31,6 +31,7 @@ const columns = (categories: Category[]) => [
       { label: "Ingresar", href: "/login" },
       { label: "Crear cuenta", href: "/register" },
       { label: "Mis pedidos", href: "/account" },
+      { label: "Mis suscripciones", href: "/suscripciones" },
       { label: "Recompensas", href: "/recompensas" },
       { label: "Carrito", href: "/cart" },
     ],

@@ -14,6 +14,7 @@ import { ReferralCapture } from "@/components/loyalty/referral-capture";
 import { Suspense } from "react";
 import { DemoRewardsProvider } from "@/lib/demo/rewards-store";
 import { DemoProfileSwitcher } from "@/components/demo/profile-switcher";
+import { ExpiryBanner } from "@/components/renewal/expiry-banner";
 
 export default function ShopLayout({
   children,
@@ -33,6 +34,7 @@ export default function ShopLayout({
           <DemoRewardsProvider>
             <div className="flex min-h-screen flex-col">
               <Navbar />
+              <ExpiryBanner />
               <main className="flex-1">{children}</main>
               <Footer />
             </div>

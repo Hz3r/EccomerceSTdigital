@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { DEMO_PROFILES, checkInReward, type DemoProfile, type HistoryEntry, type Reward } from "./rewards-data";
+import { DEMO_SUBSCRIPTIONS, type DemoSubscription } from "./subscriptions-data";
 
 // Estado de demostración de recompensas: el perfil elegido y lo que el visitante "hace" (check-in, canjes).
 // Vive solo en este navegador; al cambiar de perfil o recargar vuelve a los datos de ejemplo.
@@ -18,6 +19,10 @@ interface DemoRewards {
   redeem: (reward: Reward, resultado?: string) => boolean;
   /** Suma Zcoins por un premio (ruleta, caja…). */
   grant: (puntos: number, titulo: string, detalle: string) => void;
+  /** Suscripciones del perfil elegido. */
+  subscriptions: DemoSubscription[];
+  /** Renueva una suscripción: nuevo plan, nuevos días restantes y los Zcoins que da. */
+  renewSubscription: (id: string, change: { planIndex: number; diasRestantes: number; zcoins: number; titulo: string }) => void;
 }
 
 const Context = createContext<DemoRewards | null>(null);
@@ -41,7 +46,9 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
     return () => clearTimeout(timer);
   }, []);
 
+  const [subs, setSubs] = useState<Record<string, DemoSubscription[]>>(DEMO_SUBSCRIPTIONS);
   const profile = state[profileId] ?? DEMO_PROFILES[0];
+  const subscriptions = useMemo(() => subs[profileId] ?? [], [subs, profileId]);
 
   const update = useCallback(
     (change: (current: DemoProfile) => DemoProfile) => setState((all) => ({ ...all, [profileId]: change(all[profileId] ?? DEMO_PROFILES[0]) })),
@@ -52,6 +59,7 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
     setProfileId(id);
     // Cambiar de perfil lo devuelve a su estado de ejemplo
     setState((all) => ({ ...all, [id]: DEMO_PROFILES.find((p) => p.id === id) ?? all[id] }));
+    setSubs((all) => ({ ...all, [id]: DEMO_SUBSCRIPTIONS[id] ?? [] }));
     try {
       localStorage.setItem(KEY, id);
     } catch {
@@ -92,7 +100,23 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
     [update]
   );
 
-  const value = useMemo(() => ({ profile, profiles: DEMO_PROFILES, setProfile, checkIn, redeem, grant }), [profile, setProfile, checkIn, redeem, grant]);
+  const renewSubscription = useCallback<DemoRewards["renewSubscription"]>(
+    (id, change) => {
+      setSubs((all) => ({
+        ...all,
+        [profileId]: (all[profileId] ?? []).map((sub) =>
+          sub.id === id ? { ...sub, planIndex: change.planIndex, diasRestantes: change.diasRestantes, racha: sub.diasRestantes >= 0 ? sub.racha + 1 : 1 } : sub
+        ),
+      }));
+      if (change.zcoins > 0) grant(change.zcoins, change.titulo, "Renovación");
+    },
+    [profileId, grant]
+  );
+
+  const value = useMemo(
+    () => ({ profile, profiles: DEMO_PROFILES, setProfile, checkIn, redeem, grant, subscriptions, renewSubscription }),
+    [profile, setProfile, checkIn, redeem, grant, subscriptions, renewSubscription]
+  );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

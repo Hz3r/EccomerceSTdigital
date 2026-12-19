@@ -1,18 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { Flame } from "lucide-react";
+import { Flame, KeyRound } from "lucide-react";
 import { CoinIcon, formatCoins } from "@/components/rewards/coin";
 import { useDemoRewards } from "@/lib/demo/rewards-store";
+import { needsAttention } from "@/lib/demo/subscriptions-data";
 import { cn } from "@/lib/utils";
 
 /** Encabezado: saldo de Zcoins y acceso al check-in (late mientras no se reclame hoy). */
 export function RewardsNav() {
-  const { profile } = useDemoRewards();
+  const { profile, subscriptions } = useDemoRewards();
   if (!profile.nombre) return null;
   const pending = !profile.checkInHoy;
+  const expiring = subscriptions.filter(needsAttention).length;
   return (
     <div className="hidden items-center gap-1.5 sm:flex">
+      <Link
+        href="/suscripciones"
+        aria-label={expiring > 0 ? `Mis suscripciones: ${expiring} por renovar` : "Mis suscripciones"}
+        className="relative flex size-9 items-center justify-center rounded-full text-muted-foreground ring-1 ring-border transition-colors hover:text-foreground"
+      >
+        <KeyRound className="size-4" />
+        {expiring > 0 && (
+          <span aria-hidden className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-orange-500 text-[10px] font-bold text-white ring-2 ring-background">
+            {expiring}
+          </span>
+        )}
+      </Link>
       <Link
         href="/recompensas#misiones-title"
         aria-label={pending ? `Reclama tu check-in de hoy. Racha de ${profile.racha} días` : `Racha de ${profile.racha} días. Check-in de hoy reclamado`}
