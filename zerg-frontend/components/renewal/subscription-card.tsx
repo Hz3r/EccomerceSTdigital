@@ -75,7 +75,7 @@ export function SubscriptionCard({ sub, onRenew }: { sub: DemoSubscription; onRe
           {expired ? "Reactivar" : status === "activo" ? "Extender" : "Renovar"}
         </Button>
         {!expired && (
-          <Button variant="outline" className="h-10 flex-1 rounded-xl sm:flex-none" render={<Link href="/account?tab=accesos" />} nativeButton={false}>
+          <Button variant="outline" className="h-10 flex-1 rounded-xl sm:flex-none" render={<Link href="/account?tab=suscripciones" />} nativeButton={false}>
             <KeyRound className="size-4" />
             Ver accesos
           </Button>

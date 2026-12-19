@@ -33,6 +33,8 @@ interface DemoRewards {
   removeCoupon: () => void;
   /** Canjea un código secreto y lo guarda en "Mis cupones". Devuelve el motivo si no se puede. */
   claimCode: (codigo: string) => string | null;
+  /** Guarda en "Mis cupones" un cupón ganado en un juego o canjeado con Zcoins. */
+  addCoupon: (valor: number, origen: string, minimo?: number) => void;
 }
 
 const Context = createContext<DemoRewards | null>(null);
@@ -158,9 +160,18 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
     [coupons, profile.nombre, profileId]
   );
 
+  const addCoupon = useCallback<DemoRewards["addCoupon"]>(
+    (valor, origen, minimo = Math.max(15, valor * 3)) => {
+      const sufijo = Math.random().toString(36).slice(2, 5).toUpperCase();
+      const coupon: Coupon = { id: `ganado-${Date.now()}-${sufijo}`, codigo: `PREMIO-${valor}${sufijo}`, titulo: `S/ ${valor} de descuento`, tipo: "monto", valor, minimo, dias: 30, origen, estado: "disponible" };
+      setCoupons((all) => ({ ...all, [profileId]: [coupon, ...(all[profileId] ?? [])] }));
+    },
+    [profileId]
+  );
+
   const value = useMemo(
-    () => ({ profile, profiles: DEMO_PROFILES, setProfile, checkIn, redeem, grant, subscriptions, renewSubscription, coupons, appliedCoupon, applyCoupon, removeCoupon, claimCode }),
-    [profile, setProfile, checkIn, redeem, grant, subscriptions, renewSubscription, coupons, appliedCoupon, applyCoupon, removeCoupon, claimCode]
+    () => ({ profile, profiles: DEMO_PROFILES, setProfile, checkIn, redeem, grant, subscriptions, renewSubscription, coupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon }),
+    [profile, setProfile, checkIn, redeem, grant, subscriptions, renewSubscription, coupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon]
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

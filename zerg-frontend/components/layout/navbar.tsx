@@ -36,12 +36,15 @@ import { DesktopMenu, MobileAccordion, MobileMenuItem, resolveMenu } from "@/com
 import { useSite } from "@/hooks/useSiteSettings";
 import { useAuth } from "@/hooks/useAuth";
 import { useCart } from "@/hooks/useCart";
+import { useDemoRewards } from "@/lib/demo/rewards-store";
 import { assetUrl } from "@/lib/site-settings";
 import { cn } from "@/lib/utils";
 
 export function Navbar() {
   const { user, isLoading, logout } = useAuth();
   const { totalItems } = useCart();
+  // Etapa visual: el perfil de demostración hace de sesión cuando no hay una real
+  const demoName = useDemoRewards().profile.nombre;
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [allCategoriesOpen, setAllCategoriesOpen] = useState(false);
@@ -151,7 +154,7 @@ export function Navbar() {
                     <Package className="size-4" />
                     Mis pedidos
                   </DropdownMenuItem>
-                  <DropdownMenuItem render={<Link href="/account?tab=accesos" />}>
+                  <DropdownMenuItem render={<Link href="/account?tab=suscripciones" />}>
                     <KeyRound className="size-4" />
                     Mis accesos
                   </DropdownMenuItem>
@@ -170,6 +173,14 @@ export function Navbar() {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
+            ) : demoName ? (
+              <Link
+                href="/account"
+                aria-label={`Mi cuenta (${demoName})`}
+                className="flex size-9 items-center justify-center rounded-full bg-brand text-sm font-semibold text-brand-ink ring-2 ring-transparent transition hover:ring-brand/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                {demoName.charAt(0).toUpperCase()}
+              </Link>
             ) : (
               <>
                 <Button

@@ -1,90 +1,139 @@
 "use client";
 
+import { Suspense, useEffect } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Coins as CoinsIcon, Heart, KeyRound, LayoutDashboard, Loader2, Package, Settings, TicketPercent, User, UserPlus } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { loginHref } from "@/lib/auth-redirect";
 import { assetUrl } from "@/lib/site-settings";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect } from "react";
 import { MyAccesses } from "@/components/account/my-accesses";
 import { MyFavorites } from "@/components/account/my-favorites";
 import { MyOrders } from "@/components/account/my-orders";
-import { MyPoints } from "@/components/loyalty/my-points";
-import { Button } from "@/components/ui/button";
-import { Coins, Heart, KeyRound, Loader2, Package, User } from "lucide-react";
+import { AccountCoupons, AccountOverview, AccountSettings, AccountSubscriptions, DemoOrders } from "@/components/account/account-sections";
+import { Coins } from "@/components/rewards/coin";
+import { DEMO_ACCOUNTS } from "@/lib/demo/account-data";
+import { rankProgress } from "@/lib/demo/rewards-data";
+import { useDemoRewards } from "@/lib/demo/rewards-store";
+import { couponUsable } from "@/lib/demo/offers-data";
+import { needsAttention } from "@/lib/demo/subscriptions-data";
 import { cn } from "@/lib/utils";
 
-const TABS = [
+const SECTIONS = [
+  { id: "resumen", label: "Resumen", icon: LayoutDashboard },
+  { id: "suscripciones", label: "Suscripciones", icon: KeyRound },
   { id: "pedidos", label: "Pedidos", icon: Package },
-  { id: "accesos", label: "Mis accesos", icon: KeyRound },
-  { id: "puntos", label: "Puntos", icon: Coins },
+  { id: "cupones", label: "Cupones", icon: TicketPercent },
   { id: "favoritos", label: "Favoritos", icon: Heart },
+  { id: "datos", label: "Mis datos", icon: Settings },
 ] as const;
+type SectionId = (typeof SECTIONS)[number]["id"];
 
-// Secciones de la cuenta. La pestaña va en la URL (?tab=accesos) para poder enlazarla desde avisos y correos.
-function AccountTabs() {
+// Enlaces antiguos (?tab=accesos, ?tab=puntos) siguen llegando a su sección nueva
+const ALIASES: Record<string, SectionId> = { accesos: "suscripciones" };
+const EXTERNAL = [
+  { href: "/recompensas", label: "Recompensas", icon: CoinsIcon },
+  { href: "/referidos", label: "Invita y gana", icon: UserPlus },
+];
+
+const TITLES: Record<SectionId, [string, string]> = {
+  resumen: ["Resumen", "Lo importante de tu cuenta, de un vistazo."],
+  suscripciones: ["Mis suscripciones", "Cuánto le queda a cada plan, tus accesos y cómo renovar."],
+  pedidos: ["Mis pedidos", "Tu historial de compras y su estado."],
+  cupones: ["Mis cupones", "Se aplican en el carrito. Los disponibles van primero."],
+  favoritos: ["Favoritos", "Los productos que guardaste con el corazón."],
+  datos: ["Mis datos", "Tu perfil y los avisos que quieres recibir."],
+};
+
+function AccountBody({ real, onLogout }: { real: boolean; onLogout?: () => void }) {
   const params = useSearchParams();
-  const requested = params.get("tab");
-  const tab = TABS.find((t) => t.id === requested)?.id ?? "pedidos";
+  const router = useRouter();
+  const requested = params.get("tab") ?? "";
+  const { subscriptions, coupons } = useDemoRewards();
+  const section: SectionId = SECTIONS.find((s) => s.id === requested)?.id ?? ALIASES[requested] ?? "resumen";
+  const badge: Partial<Record<SectionId, number>> = { suscripciones: subscriptions.filter(needsAttention).length, cupones: coupons.filter(couponUsable).length };
+
+  // "Mis puntos" ahora vive en el centro de recompensas
+  useEffect(() => {
+    if (requested === "puntos") router.replace("/recompensas");
+  }, [requested, router]);
+
+  const [title, subtitle] = TITLES[section];
 
   return (
-    <div className="mt-8">
-      <nav aria-label="Secciones de tu cuenta" className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1 sm:grid-cols-4">
-        {TABS.map(({ id, label, icon: Icon }) => (
-          <Link
-            key={id}
-            href={id === "pedidos" ? "/account" : `/account?tab=${id}`}
-            scroll={false}
-            aria-current={tab === id ? "page" : undefined}
-            className={cn(
-              "flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-sm font-semibold transition-colors",
-              tab === id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Icon className="size-4 shrink-0" />
-            <span className="truncate">{label}</span>
-          </Link>
-        ))}
+    <div className="mt-6 grid gap-6 lg:grid-cols-[220px_1fr]">
+      <nav aria-label="Secciones de tu cuenta" className="min-w-0 lg:sticky lg:top-36 lg:self-start">
+        <ul className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
+          {SECTIONS.map(({ id, label, icon: Icon }) => (
+            <li key={id} className="shrink-0">
+              <Link
+                href={id === "resumen" ? "/account" : `/account?tab=${id}`}
+                scroll={false}
+                aria-current={section === id ? "page" : undefined}
+                className={cn(
+                  "flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  section === id ? "bg-brand/15 text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                )}
+              >
+                <Icon className="size-4 shrink-0" />
+                <span className="whitespace-nowrap">{label}</span>
+                {badge[id] ? (
+                  <span className={cn("ml-auto rounded-full px-1.5 text-[11px] font-bold", id === "suscripciones" ? "bg-orange-500 text-white" : "bg-brand text-brand-ink")}>{badge[id]}</span>
+                ) : null}
+              </Link>
+            </li>
+          ))}
+          <li aria-hidden className="mx-1 w-px shrink-0 bg-border lg:mx-0 lg:my-2 lg:h-px lg:w-auto" />
+          {EXTERNAL.map(({ href, label, icon: Icon }) => (
+            <li key={href} className="shrink-0">
+              <Link
+                href={href}
+                className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <Icon className="size-4 shrink-0" />
+                <span className="whitespace-nowrap">{label}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </nav>
-      {tab === "pedidos" && <MyOrders />}
-      {tab === "accesos" && (
-        <section className="mt-8">
-          <h2 className="text-xl font-extrabold tracking-tight">Mis accesos</h2>
-          <p className="text-sm text-muted-foreground">Usuarios, contraseñas y perfiles de tus servicios. No los compartas con nadie.</p>
-          <MyAccesses />
-        </section>
-      )}
-      {tab === "puntos" && (
-        <section className="mt-8 space-y-4">
-          <div>
-            <h2 className="text-xl font-extrabold tracking-tight">Mis puntos</h2>
-            <p className="text-sm text-muted-foreground">Ganas puntos con cada pedido y los usas como descuento.</p>
+
+      <div className="min-w-0">
+        <h2 className="text-xl font-extrabold tracking-tight">{title}</h2>
+        <p className="mb-4 text-sm text-muted-foreground">{subtitle}</p>
+        {section === "resumen" && <AccountOverview />}
+        {section === "suscripciones" && (
+          <div className="space-y-6">
+            <AccountSubscriptions />
+            {real && (
+              <div>
+                <h3 className="font-bold">Mis accesos</h3>
+                <p className="text-sm text-muted-foreground">Usuarios, contraseñas y perfiles de tus servicios. No los compartas con nadie.</p>
+                <MyAccesses />
+              </div>
+            )}
           </div>
-          <MyPoints />
-        </section>
-      )}
-      {tab === "favoritos" && (
-        <section className="mt-8 space-y-4">
-          <div>
-            <h2 className="text-xl font-extrabold tracking-tight">Favoritos</h2>
-            <p className="text-sm text-muted-foreground">Los productos que guardaste con el corazón.</p>
-          </div>
-          <MyFavorites />
-        </section>
-      )}
+        )}
+        {section === "pedidos" && (real ? <MyOrders /> : <DemoOrders />)}
+        {section === "cupones" && <AccountCoupons />}
+        {section === "favoritos" && <MyFavorites />}
+        {section === "datos" && <AccountSettings onLogout={onLogout} />}
+      </div>
     </div>
   );
 }
 
 export default function AccountPage() {
   const { user, isLoading, logout } = useAuth();
+  const { profile } = useDemoRewards();
   const router = useRouter();
+  // Etapa visual: sin sesión real, el perfil de demostración hace de cuenta
+  const demo = !user && Boolean(profile.nombre);
+  const needsLogin = !isLoading && !user && !demo;
 
   useEffect(() => {
-    if (!isLoading && !user) {
-      router.replace(loginHref("/account"));
-    }
-  }, [user, isLoading, router]);
+    if (needsLogin) router.replace(loginHref("/account"));
+  }, [needsLogin, router]);
 
   if (isLoading) {
     return (
@@ -93,53 +142,41 @@ export default function AccountPage() {
       </div>
     );
   }
+  if (!user && !demo) return null;
 
-  if (!user) return null;
+  const account = DEMO_ACCOUNTS[profile.id];
+  const nombre = user?.nombre ?? profile.nombre ?? "";
+  const email = user?.email ?? account?.email ?? "";
+  const since = user?.creadoEn ?? account?.miembroDesde;
+  const rank = rankProgress(profile.gastoMes).actual;
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 md:px-6 md:py-12">
-      <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">Mi cuenta</h1>
-
-      <div className="mt-8 overflow-hidden rounded-3xl border bg-card">
-        <div className="h-24 bg-brand-gradient">
-          <div className="size-full bg-checker opacity-60" />
+    <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-6 md:py-12">
+      <header className="flex flex-col gap-4 rounded-3xl bg-surface-ink p-5 text-white sm:flex-row sm:items-center md:p-6">
+        <span className="flex size-16 shrink-0 items-center justify-center rounded-full bg-brand text-2xl font-black text-brand-ink">
+          {user?.avatarUrl ? <img src={assetUrl(user.avatarUrl)} alt="" className="size-full rounded-full object-cover" /> : nombre ? nombre.charAt(0).toUpperCase() : <User className="size-7" />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-2xl font-extrabold tracking-tight">{nombre}</h1>
+          <p className="truncate text-sm text-white/70">
+            {email}
+            {since && <> · Cliente desde {new Date(since).toLocaleDateString("es-PE", { month: "long", year: "numeric" })}</>}
+          </p>
         </div>
-        <div className="-mt-10 flex items-end gap-4 px-6">
-          <div className="flex size-20 items-center justify-center rounded-full bg-surface-ink ring-4 ring-card">
-            {user.avatarUrl ? (
-              <img src={assetUrl(user.avatarUrl)} alt={user.nombre} className="size-full rounded-full object-cover" />
-            ) : (
-              <User className="size-8 text-brand" />
-            )}
-          </div>
-          <div className="pb-1">
-            <h2 className="text-lg font-bold">{user.nombre}</h2>
-            <p className="text-sm text-muted-foreground">{user.email}</p>
-          </div>
-        </div>
-
-        <div className="mt-6 space-y-3 px-6">
-          <div className="flex justify-between rounded-lg bg-brand-mint px-4 py-3">
-            <span className="text-sm text-muted-foreground">Rol</span>
-            <span className="text-sm font-medium">{user.rol}</span>
-          </div>
-          <div className="flex justify-between rounded-lg bg-brand-mint px-4 py-3">
-            <span className="text-sm text-muted-foreground">Miembro desde</span>
-            <span className="text-sm font-medium">
-              {new Date(user.creadoEn).toLocaleDateString("es-MX")}
+        <div className="flex items-center gap-2">
+          {rank && (
+            <span className="rounded-full px-3 py-1 text-xs font-black tracking-wide uppercase" style={{ backgroundColor: `${rank.color}33`, color: rank.color, boxShadow: `inset 0 0 0 1px ${rank.color}` }}>
+              {rank.nombre}
             </span>
-          </div>
+          )}
+          <Link href="/recompensas" className="rounded-full bg-white/10 px-3 py-1 ring-1 ring-white/15 hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none">
+            <Coins amount={profile.zcoins} className="text-sm" />
+          </Link>
         </div>
-
-        <div className="p-6">
-          <Button variant="outline" className="h-11 w-full rounded-xl" onClick={logout}>
-            Cerrar sesión
-          </Button>
-        </div>
-      </div>
+      </header>
 
       <Suspense>
-        <AccountTabs />
+        <AccountBody real={Boolean(user)} onLogout={user ? logout : undefined} />
       </Suspense>
     </div>
   );

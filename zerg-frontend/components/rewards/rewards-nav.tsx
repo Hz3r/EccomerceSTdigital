@@ -16,11 +16,11 @@ export function RewardsNav() {
   const expiring = subscriptions.filter(needsAttention).length;
   const usable = coupons.filter(couponUsable).length;
   return (
-    <div className="hidden items-center gap-1.5 sm:flex">
+    <div className="flex items-center gap-1.5">
       <Link
         href="/suscripciones"
         aria-label={expiring > 0 ? `Mis suscripciones: ${expiring} por renovar` : "Mis suscripciones"}
-        className="relative flex size-9 items-center justify-center rounded-full text-muted-foreground ring-1 ring-border transition-colors hover:text-foreground"
+        className="relative hidden size-9 items-center justify-center sm:flex rounded-full text-muted-foreground ring-1 ring-border transition-colors hover:text-foreground"
       >
         <KeyRound className="size-4" />
         {expiring > 0 && (
@@ -45,7 +45,7 @@ export function RewardsNav() {
         href="/recompensas#misiones-title"
         aria-label={pending ? `Reclama tu check-in de hoy. Racha de ${profile.racha} días` : `Racha de ${profile.racha} días. Check-in de hoy reclamado`}
         className={cn(
-          "relative flex h-9 items-center gap-1 rounded-full px-2.5 text-sm font-bold tabular-nums ring-1 transition-colors",
+          "relative hidden h-9 items-center gap-1 rounded-full px-2.5 text-sm font-bold tabular-nums ring-1 transition-colors sm:flex",
           pending ? "bg-orange-500/15 text-orange-500 ring-orange-500/50 hover:bg-orange-500/25" : "text-muted-foreground ring-border hover:text-foreground"
         )}
       >
@@ -56,7 +56,7 @@ export function RewardsNav() {
       <Link
         href="/recompensas"
         aria-label={`Tienes ${formatCoins(profile.zcoins)} Zcoins. Ir a recompensas`}
-        className="flex h-9 items-center gap-1.5 rounded-full bg-brand-yellow/15 px-3 text-sm font-bold tabular-nums ring-1 ring-brand-yellow/40 transition-colors hover:bg-brand-yellow/25"
+        className="flex h-9 items-center gap-1.5 rounded-full bg-brand-yellow/15 px-2.5 text-sm sm:px-3 font-bold tabular-nums ring-1 ring-brand-yellow/40 transition-colors hover:bg-brand-yellow/25"
       >
         <CoinIcon />
         {formatCoins(profile.zcoins)}

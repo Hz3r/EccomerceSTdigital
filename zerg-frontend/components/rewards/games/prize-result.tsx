@@ -46,7 +46,7 @@ export function PrizeResult({ prize, consolation, onClose, onAgain, againLabel }
             </>
           ) : (
             <>
-              <b className="text-foreground">{prize.nombre}</b>. Lo encuentras en Mi cuenta → Mis cupones.
+              <b className="text-foreground">{prize.nombre}</b>. {prize.nombre.startsWith("Cupón") ? "Ya está en Mis cupones." : "Te lo entregamos en Mis accesos."}
             </>
           )
         ) : (

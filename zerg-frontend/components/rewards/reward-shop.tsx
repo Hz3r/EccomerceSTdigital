@@ -58,9 +58,11 @@ interface Outcome {
 
 const isGame = (reward: Reward) => reward.tipo === "caja" || reward.tipo === "ruleta" || reward.tipo === "raspa";
 const newTicket = () => String(Math.floor(10000 + Math.random() * 90000));
+/** "Cupón de S/ 15" → 15 (0 si el texto no es un cupón en soles) */
+const couponValue = (text: string) => Number(/^Cupón (?:de )?S\/ (\d+)/.exec(text)?.[1] ?? 0);
 
 export function RewardShop() {
-  const { profile, redeem, grant } = useDemoRewards();
+  const { profile, redeem, grant, addCoupon } = useDemoRewards();
   const [selected, setSelected] = useState<Reward | null>(null);
   const [stage, setStage] = useState<Stage>("detail");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -86,8 +88,10 @@ export function RewardShop() {
   const confirm = (reward: Reward) => {
     if (!isGame(reward)) {
       if (!redeem(reward)) return;
+      const value = couponValue(reward.nombre);
+      if (value > 0) addCoupon(value, "Canje de Zcoins", value >= 10 ? 40 : 15);
       close();
-      toast.success(`Canjeaste: ${reward.nombre}`, `Usaste ${formatCoins(reward.costo)} ${COIN}. Lo ves en tu historial.`);
+      toast.success(`Canjeaste: ${reward.nombre}`, value > 0 ? "Ya está en Mis cupones, listo para usar en tu carrito." : `Usaste ${formatCoins(reward.costo)} ${COIN}. Lo ves en tu historial.`);
       return;
     }
     // El resultado se decide al pagar; la animación solo lo revela
@@ -109,6 +113,9 @@ export function RewardShop() {
     if (!selected || !outcome) return;
     if (outcome.prize && outcome.prize.zcoins > 0) grant(outcome.prize.zcoins, `Premio · ${selected.nombre}`, outcome.prize.nombre);
     if (!outcome.prize) grant(SCRATCH_CONSOLATION, `Consuelo · ${selected.nombre}`, "Las casillas no coincidieron");
+    // Un cupón ganado queda guardado en "Mis cupones"
+    const value = outcome.prize ? couponValue(outcome.prize.nombre) : 0;
+    if (value > 0) addCoupon(value, selected.nombre);
     setStage("result");
   };
 
