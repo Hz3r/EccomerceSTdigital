@@ -15,9 +15,11 @@ import type { Product } from "@/types";
 interface ProductCardProps {
   product: Product;
   layout?: "grid" | "list";
+  /** Tarjeta visible sin hacer scroll: su imagen se pide de inmediato */
+  eager?: boolean;
 }
 
-export function ProductCard({ product, layout = "grid" }: ProductCardProps) {
+export function ProductCard({ product, layout = "grid", eager }: ProductCardProps) {
   const { addItem, items } = useCart();
   const plans = activePlans(product);
   const [planId, setPlanId] = useState(() => cheapestPlan(product)?.id ?? "");
@@ -39,7 +41,12 @@ export function ProductCard({ product, layout = "grid" }: ProductCardProps) {
       )}
     >
       <Link href={href} className={cn("relative block shrink-0", isList && "sm:w-56")}>
-        <ProductCover product={product} className={cn("aspect-video rounded-xl", soldOut && "opacity-60 grayscale")} />
+        <ProductCover
+          product={product}
+          eager={eager}
+          sizes={isList ? "(max-width: 640px) 90vw, 224px" : "(max-width: 640px) 90vw, (max-width: 1280px) 45vw, 320px"}
+          className={cn("aspect-video rounded-xl", soldOut && "opacity-60 grayscale")}
+        />
         {soldOut && (
           // Aviso de agotado sobre la portada: el producto se sigue viendo, pero se nota que no hay
           <span className="absolute top-2.5 right-2.5 left-2.5 flex justify-end">

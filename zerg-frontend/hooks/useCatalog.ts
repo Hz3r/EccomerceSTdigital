@@ -15,6 +15,14 @@ interface CatalogData {
 let cache: CatalogData | null = null;
 let inflight: Promise<CatalogData> | null = null;
 
+/** Siembra el catálogo que vino dentro de la página (ver CatalogSeed). */
+export function seedCatalog(data: CatalogData) {
+  // En el servidor siempre se usa el más reciente; en el navegador no se pisa uno ya cargado (puede ser más nuevo)
+  if (typeof window === "undefined" || !cache) cache = data;
+}
+
+export const cachedCatalog = () => cache;
+
 function load() {
   inflight ??= Promise.all([getProducts().catch(() => [] as Product[]), getCategories().catch(() => [] as Category[])])
     .then(([products, categories]) => {
