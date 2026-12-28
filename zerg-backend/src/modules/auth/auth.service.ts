@@ -9,20 +9,16 @@ import {
 } from "../../errors/appError.js";
 import type { RegisterDTO, LoginDTO } from "../../validations/auth.schema.js";
 import { emailVerificationEnabled } from "../../config/security.js";
-import { sendEmailCode } from "./verification.service.js";
+import { assertDeliverableEmail, canonicalEmail } from "../../utils/emailDomain.js";
+import { assertEmailFree, startSignup } from "./signup.service.js";
 
 export const register = async (dto: RegisterDTO) => {
-  const existingUser = await getPrisma().user.findUnique({
-    where: { email: dto.email },
-  });
+  // Con verificación de correo activa, la cuenta no se crea aquí: primero hay que confirmar el
+  // código que llega al correo (signup.service). Sin ella (no hay correo configurado) se crea directo.
+  if (emailVerificationEnabled()) return startSignup(dto);
 
-  if (existingUser) {
-    throw new ConflictError(
-      existingUser.passwordHash
-        ? "Ya existe una cuenta con este correo. Inicia sesión."
-        : "Este correo ya tiene una cuenta creada con Google. Usa “Continuar con Google”."
-    );
-  }
+  await assertEmailFree(dto.email);
+  await assertDeliverableEmail(dto.email);
 
   const passwordHash = await hashPassword(dto.password);
 
@@ -30,6 +26,7 @@ export const register = async (dto: RegisterDTO) => {
     data: {
       nombre: dto.nombre,
       email: dto.email,
+      emailCanonico: canonicalEmail(dto.email),
       passwordHash,
     },
   });
@@ -39,12 +36,6 @@ export const register = async (dto: RegisterDTO) => {
     email: user.email,
     rol: user.rol,
   });
-
-  // La cuenta existe, pero no puede comprar ni reseñar hasta confirmar el correo con el código.
-  // Si el envío falla, el cliente puede pedir otro desde la pantalla de verificación.
-  if (emailVerificationEnabled()) {
-    await sendEmailCode(user.id).catch((err: unknown) => console.error("[auth] No se pudo enviar el código de verificación:", (err as Error).message));
-  }
 
   return {
     user: {
@@ -146,6 +137,7 @@ export const google = async (credential: string) => {
       data: {
         nombre: profile.nombre,
         email: profile.email,
+        emailCanonico: canonicalEmail(profile.email),
         googleId: profile.googleId,
         proveedor: "GOOGLE",
         emailVerificado: true,

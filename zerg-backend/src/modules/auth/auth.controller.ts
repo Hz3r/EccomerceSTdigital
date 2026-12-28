@@ -10,11 +10,18 @@ import {
 import { verifyCaptcha } from "../../utils/captcha.js";
 import { publicSecurityConfig } from "../../config/security.js";
 import * as verification from "./verification.service.js";
+import * as signup from "./signup.service.js";
 
 export const register = async (req: AuthRequest, res: Response) => {
   const dto = validateRegister(req.body);
   await verifyCaptcha((req.body as { captchaToken?: unknown }).captchaToken, req.ip);
   const result = await authService.register(dto);
+
+  // Con verificación de correo: aún no hay cuenta, solo un código enviado (202)
+  if ("pending" in result) {
+    res.status(202).json({ success: true, message: "Te enviamos un código para confirmar tu correo", data: result });
+    return;
+  }
 
   res.status(201).json({
     success: true,
@@ -95,4 +102,15 @@ export const sendPhoneCode = async (req: AuthRequest, res: Response) => {
 export const verifyPhone = async (req: AuthRequest, res: Response) => {
   const data = await verification.verifyPhoneCode(req.user!.userId, bodyField(req, "code"));
   res.status(200).json({ success: true, message: "WhatsApp verificado", data });
+};
+
+// Registro en dos pasos: confirmar el código crea la cuenta; reenviar pide un código nuevo.
+export const verifySignup = async (req: AuthRequest, res: Response) => {
+  const data = await signup.completeSignup(bodyField(req, "email"), bodyField(req, "signupToken"), bodyField(req, "code"));
+  res.status(201).json({ success: true, message: "Usuario registrado exitosamente", data });
+};
+
+export const resendSignup = async (req: AuthRequest, res: Response) => {
+  const data = await signup.resendSignupCode(bodyField(req, "email"), bodyField(req, "signupToken"));
+  res.status(200).json({ success: true, message: "Código enviado", data });
 };

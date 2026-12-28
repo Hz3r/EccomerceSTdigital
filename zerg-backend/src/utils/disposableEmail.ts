@@ -13,9 +13,12 @@ const extra = () =>
     .map((d) => d.trim().toLowerCase().replace(/^@/, ""))
     .filter(Boolean);
 
-/** true si el dominio del correo (o uno de sus dominios padre) es de un servicio de correo temporal. */
-export function isDisposableEmail(email: string) {
-  const domain = email.trim().toLowerCase().split("@").pop() ?? "";
+/** true si el correo es de un servicio de correo temporal. */
+export const isDisposableEmail = (email: string) => isDisposableDomain(email.trim().toLowerCase().split("@").pop() ?? "");
+
+/** true si el dominio (o uno de sus dominios padre) es de un servicio de correo temporal. */
+export function isDisposableDomain(rawDomain: string) {
+  const domain = rawDomain.trim().toLowerCase().replace(/\.$/, "");
   if (!domain) return false;
   const blocked = extra();
   const parts = domain.split(".");

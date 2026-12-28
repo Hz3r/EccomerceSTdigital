@@ -6,6 +6,9 @@ import { codeCheckLimiter, codeSendLimiter } from "../../middlewares/rateLimit.j
 const router: RouterType = Router();
 
 router.post("/register", authController.register);
+// Registro en dos pasos: /register envía el código y estas dos rutas lo confirman o lo reenvían
+router.post("/verify-signup/send", codeSendLimiter, authController.resendSignup);
+router.post("/verify-signup", codeCheckLimiter, authController.verifySignup);
 router.post("/login", authController.login);
 router.post("/google", authController.google);
 router.get("/google/config", authController.googleConfig);

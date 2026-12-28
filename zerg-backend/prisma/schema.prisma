@@ -87,6 +87,8 @@ model User {
   isActive      Boolean        @default(true)
   // Anti-abuso: el correo se confirma con un código (las cuentas de Google ya llegan confirmadas)
   emailVerificado    Boolean   @default(false)
+  // Correo sin alias (sin "+etiqueta" y, en Gmail, sin puntos): un buzón real, una sola cuenta
+  emailCanonico      String?
   // WhatsApp confirmado con un código (formato internacional sin "+"). Un número, una sola cuenta.
   telefonoVerificado String?   @unique
   lastLoginAt   DateTime?
@@ -99,7 +101,29 @@ model User {
   conversations Conversation[]
   favorites     Favorite[]
 
+  @@index([emailCanonico])
   @@map("users")
+}
+
+// ==================== REGISTROS SIN CONFIRMAR ====================
+// Quien se registra con correo y contraseña queda aquí hasta escribir el código que llega a su
+// correo. La cuenta (users) solo se crea al confirmarlo; lo que no se confirma se borra solo.
+
+model PendingRegistration {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  emailCanonico String
+  nombre        String
+  passwordHash  String
+  // Hash del código y del token que recibió el navegador que inició el registro
+  codeHash      String
+  tokenHash     String
+  intentos      Int      @default(0)
+  expiresAt     DateTime
+  creadoEn      DateTime @default(now())
+
+  @@index([creadoEn])
+  @@map("pending_registrations")
 }
 
 // ==================== CÓDIGOS DE VERIFICACIÓN ====================
