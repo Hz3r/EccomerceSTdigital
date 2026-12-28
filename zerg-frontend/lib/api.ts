@@ -8,7 +8,7 @@ export const USE_MOCKS =
   process.env.NEXT_PUBLIC_USE_MOCKS === "true" || !process.env.NEXT_PUBLIC_API_URL;
 
 // Prisma serializa los Decimal como texto ("24.90"): se convierten a número para poder operar.
-function normalizeProduct(product: Product): Product {
+export function normalizeProduct(product: Product): Product {
   return {
     ...product,
     plans: product.plans?.map((plan) => ({
@@ -91,6 +91,7 @@ export async function createOrder(order: {
   notas?: string;
   userId?: string;
   metodoPago?: MetodoPago;
+  captchaToken?: string;
   items: { planId: string; cantidad: number }[];
 }): Promise<Order> {
   if (USE_MOCKS) {

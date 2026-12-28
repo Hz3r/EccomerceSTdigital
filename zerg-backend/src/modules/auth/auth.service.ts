@@ -8,19 +8,17 @@ import {
   NotFoundError,
 } from "../../errors/appError.js";
 import type { RegisterDTO, LoginDTO } from "../../validations/auth.schema.js";
+import { emailVerificationEnabled } from "../../config/security.js";
+import { assertDeliverableEmail, canonicalEmail } from "../../utils/emailDomain.js";
+import { assertEmailFree, startSignup } from "./signup.service.js";
 
 export const register = async (dto: RegisterDTO) => {
-  const existingUser = await getPrisma().user.findUnique({
-    where: { email: dto.email },
-  });
+  // Con verificación de correo activa, la cuenta no se crea aquí: primero hay que confirmar el
+  // código que llega al correo (signup.service). Sin ella (no hay correo configurado) se crea directo.
+  if (emailVerificationEnabled()) return startSignup(dto);
 
-  if (existingUser) {
-    throw new ConflictError(
-      existingUser.passwordHash
-        ? "Ya existe una cuenta con este correo. Inicia sesión."
-        : "Este correo ya tiene una cuenta creada con Google. Usa “Continuar con Google”."
-    );
-  }
+  await assertEmailFree(dto.email);
+  await assertDeliverableEmail(dto.email);
 
   const passwordHash = await hashPassword(dto.password);
 
@@ -28,6 +26,7 @@ export const register = async (dto: RegisterDTO) => {
     data: {
       nombre: dto.nombre,
       email: dto.email,
+      emailCanonico: canonicalEmail(dto.email),
       passwordHash,
     },
   });
@@ -44,6 +43,8 @@ export const register = async (dto: RegisterDTO) => {
       nombre: user.nombre,
       email: user.email,
       rol: user.rol,
+      emailVerificado: user.emailVerificado,
+      telefonoVerificado: user.telefonoVerificado,
       creadoEn: user.creadoEn,
     },
     token,
@@ -94,6 +95,8 @@ export const login = async (dto: LoginDTO) => {
       email: user.email,
       rol: user.rol,
       avatarUrl: user.avatarUrl,
+      emailVerificado: user.emailVerificado,
+      telefonoVerificado: user.telefonoVerificado,
       lastLoginAt: new Date(),
     },
     token,
@@ -123,6 +126,8 @@ export const google = async (credential: string) => {
       where: { id: user.id },
       data: {
         googleId: profile.googleId,
+        // Google ya confirmó que el correo es de esta persona
+        emailVerificado: true,
         avatarUrl: user.avatarUrl ?? profile.avatarUrl,
         lastLoginAt: now,
       },
@@ -132,8 +137,10 @@ export const google = async (credential: string) => {
       data: {
         nombre: profile.nombre,
         email: profile.email,
+        emailCanonico: canonicalEmail(profile.email),
         googleId: profile.googleId,
         proveedor: "GOOGLE",
+        emailVerificado: true,
         avatarUrl: profile.avatarUrl,
         lastLoginAt: now,
       },
@@ -149,6 +156,8 @@ export const google = async (credential: string) => {
       email: user.email,
       rol: user.rol,
       avatarUrl: user.avatarUrl,
+      emailVerificado: user.emailVerificado,
+      telefonoVerificado: user.telefonoVerificado,
       lastLoginAt: user.lastLoginAt,
       creadoEn: user.creadoEn,
     },
@@ -167,6 +176,8 @@ export const getProfile = async (userId: string) => {
       rol: true,
       avatarUrl: true,
       isActive: true,
+      emailVerificado: true,
+      telefonoVerificado: true,
       lastLoginAt: true,
       creadoEn: true,
       actualizado: true,

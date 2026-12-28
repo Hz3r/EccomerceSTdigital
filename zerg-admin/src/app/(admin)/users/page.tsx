@@ -30,6 +30,7 @@ import {
 } from "lucide-react"
 import type { User } from "@/types"
 import { confirmAction, toast } from "@/components/feedback"
+import { UnverifiedAccounts } from "@/components/users/unverified-accounts"
 
 export default function UsersPage() {
   const { user: currentUser } = useAuth()
@@ -175,6 +176,8 @@ export default function UsersPage() {
           </p>
         </div>
       </div>
+
+      <UnverifiedAccounts version={liveVersion} onDeleted={fetchUsers} />
 
       <Card>
         <CardContent>

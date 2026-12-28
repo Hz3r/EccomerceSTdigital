@@ -59,3 +59,23 @@ Luego `pnpm dev` en `zerg-frontend` (puerto 3000). Sin esa variable, la tienda u
 - `GET /api/products`, `GET /api/products/:idOrSlug`
 - `GET /api/categories`, `GET /api/categories/:id`
 - `POST /api/orders` (compra como invitado; si hay sesión, la orden se asocia al usuario)
+
+## Seguridad anti-abuso (cuentas, pedidos y reseñas falsas)
+
+Cada protección se enciende cuando su servicio está configurado en el `.env` (ver `.env.example`):
+
+| Protección | Se activa con | Qué hace |
+|---|---|---|
+| Correos temporales | Siempre | El registro y el checkout rechazan dominios desechables (lista `disposable-email-domains` + `EXTRA_BLOCKED_EMAIL_DOMAINS`). Las cuentas antiguas con esos correos no pueden comprar ni reseñar. |
+| Registro en dos pasos | `RESEND_API_KEY` + `EMAIL_FROM` | `POST /auth/register` solo envía un código al correo (202) y guarda el registro en `pending_registrations`; la cuenta se crea en `POST /auth/verify-signup` con el código, desde el mismo navegador. Lo que no se confirma se borra en una hora. |
+| Dominio del correo | Siempre | Se comprueba por DNS que el dominio recibe correo y que su servidor no es el de un servicio temporal (`EMAIL_MX_CHECK=off` lo apaga). `EMAIL_DOMAIN_POLICY=known` acepta solo Gmail, Outlook/Hotmail, Yahoo, iCloud y Proton (más `EMAIL_ALLOWED_DOMAINS`). |
+| Alias de correo | Siempre | `ana.perez+1@gmail.com` y `anaperez@gmail.com` cuentan como el mismo correo (`users.emailCanonico`): un buzón, una cuenta. |
+| Tope global de registros | Con registro en dos pasos | Más de `SIGNUP_PENDING_PER_HOUR` (60) registros sin confirmar en una hora pausan el registro con correo; sigue disponible "Continuar con Google". |
+| Reseñas solo de compradores | Siempre | Solo reseña quien tiene un pedido `ENVIADO` o `COMPLETADO` con ese producto. |
+| Límites | Siempre | 3 cuentas nuevas por IP/hora, 10 intentos fallidos de login por correo/15 min, 10 pedidos y 10 reseñas por cuenta/hora. Detrás de un proxy define `TRUST_PROXY=1` (en Railway/Render se detecta solo). |
+| Caducidad de pedidos | Siempre (`ORDER_UNPAID_HOURS`, 24 h) | Borra los pedidos sin pagar y sin movimiento de pago. |
+| Verificación de correo | `RESEND_API_KEY` + `EMAIL_FROM` | Código de 6 dígitos al registrarse; sin confirmarlo no se puede comprar ni reseñar. Google ya llega verificado. |
+| Captcha | `TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile al registrarse, comprar y reseñar. |
+| Verificación de WhatsApp | WhatsApp Business conectado + `WHATSAPP_TEMPLATE_OTP` | Código por WhatsApp para el número del pedido; un número solo puede pertenecer a una cuenta. La plantilla debe ser de categoría **Autenticación** con botón "Copiar código". |
+
+La migración `20261130120000_account_verification` marca como verificadas las cuentas de administradores, las de Google y las que ya tienen un pedido entregado.

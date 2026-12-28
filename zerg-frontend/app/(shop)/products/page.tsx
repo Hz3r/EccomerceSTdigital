@@ -295,7 +295,7 @@ function Catalog({ params }: { params: URLSearchParams }) {
                         className="animate-in fade-in-0 slide-in-from-bottom-2 fill-mode-both duration-300 ease-out motion-reduce:animate-none"
                         style={{ animationDelay: `${Math.min(i % PAGE_SIZE, 8) * 35}ms` }}
                       >
-                        <ProductCard product={p} layout={layout} />
+                        <ProductCard product={p} layout={layout} eager={i < 4} />
                       </div>
                     ))}
                   </div>

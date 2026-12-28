@@ -122,10 +122,10 @@ describe("authService.google", () => {
 
   it("el registro con correo existente indica cómo entrar", async () => {
     const dto = { nombre: "Ana", email: "test@test.com", password: "secreto123" };
-    mockPrisma.user.findUnique.mockResolvedValue(mockUser);
+    mockPrisma.user.findFirst.mockResolvedValue(mockUser);
     await expect(authService.register(dto)).rejects.toMatchObject({ statusCode: 409, message: expect.stringMatching(/Inicia sesión/) });
 
-    mockPrisma.user.findUnique.mockResolvedValue({ ...mockUser, passwordHash: null, googleId: "google-123" });
+    mockPrisma.user.findFirst.mockResolvedValue({ ...mockUser, passwordHash: null, googleId: "google-123" });
     await expect(authService.register(dto)).rejects.toThrow(/Continuar con Google/);
   });
 });

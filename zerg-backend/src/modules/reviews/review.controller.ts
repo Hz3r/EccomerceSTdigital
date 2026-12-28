@@ -1,6 +1,9 @@
 import type { Response } from "express";
 import type { AuthRequest } from "../../types/index.js";
+import { BadRequestError } from "../../errors/appError.js";
 import * as reviewService from "./review.service.js";
+import { verifyCaptcha } from "../../utils/captcha.js";
+import { assertTrustedAccount } from "../auth/verification.service.js";
 
 export const getAll = async (_req: AuthRequest, res: Response) => {
   const reviews = await reviewService.getAll();
@@ -46,9 +49,17 @@ export const getMine = async (req: AuthRequest, res: Response) => {
   res.status(200).json({ success: true, data: reviews });
 };
 
+export const canReview = async (req: AuthRequest, res: Response) => {
+  const data = await reviewService.canReview(req.user!.userId, req.params.productId as string);
+  res.status(200).json({ success: true, data });
+};
+
 export const create = async (req: AuthRequest, res: Response) => {
-  const { puntuacion, comentario, productId } = req.body;
+  const { puntuacion, comentario, productId, captchaToken } = (req.body ?? {}) as Record<string, any>;
   const userId = req.user?.userId as string;
+  if (typeof productId !== "string" || !productId) throw new BadRequestError("Falta el producto");
+  if (req.user!.rol !== "ADMIN") await verifyCaptcha(captchaToken, req.ip);
+  await assertTrustedAccount(req.user!);
 
   const review = await reviewService.create({
     puntuacion,

@@ -9,6 +9,9 @@ router.use(authMiddleware);
 router.use(roleMiddleware("ADMIN"));
 
 router.get("/", userController.getAll);
+// Antes de "/:id" para que no se confundan con un id
+router.get("/unverified", userController.getUnverified);
+router.post("/unverified/delete", userController.removeUnverified);
 router.get("/:id", userController.getById);
 router.put("/:id", userController.update);
 router.delete("/:id", userController.remove);

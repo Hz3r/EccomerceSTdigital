@@ -5,6 +5,10 @@ export interface User {
   rol: "ADMIN" | "CLIENTE";
   avatarUrl?: string;
   isActive: boolean;
+  /** false = cuenta nueva que aún no confirma su correo con el código */
+  emailVerificado?: boolean;
+  /** WhatsApp ya confirmado con un código (formato internacional) */
+  telefonoVerificado?: string | null;
   lastLoginAt?: string;
   creadoEn: string;
   actualizado: string;

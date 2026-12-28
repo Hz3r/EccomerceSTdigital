@@ -6,7 +6,6 @@ import express, {
 } from "express";
 import cors from "cors";
 import helmet from "helmet";
-import rateLimit from "express-rate-limit";
 import authRoutes from "./modules/auth/auth.routes.js";
 import userRoutes from "./modules/users/user.routes.js";
 import categoryRoutes from "./modules/categories/category.routes.js";
@@ -29,29 +28,24 @@ import { AppError } from "./errors/appError.js";
 import { UPLOADS_DIR } from "./config/paths.js";
 import { databaseConnectionError } from "./errors/database.js";
 import { emitOnMutation, eventsHandler } from "./realtime/events.js";
+import { trustProxySetting } from "./config/security.js";
+import {
+  authLimiter,
+  generalLimiter,
+  loginEmailLimiter,
+  orderLimiter,
+  registerLimiter,
+  reviewLimiter,
+} from "./middlewares/rateLimit.js";
 
 const app: Application = express();
 
+// Detrás de un proxy (Railway, Nginx…) la IP real del cliente llega en X-Forwarded-For: sin esto,
+// todos los visitantes compartirían la IP del proxy y los límites por IP no distinguirían a nadie.
+app.set("trust proxy", trustProxySetting());
+
 // Las imágenes subidas se muestran en la tienda y el admin (otros orígenes).
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
-
-// Límite general por IP. 100 era muy poco: una sola sesión del admin hace varias
-// peticiones por página. Ajustable con RATE_LIMIT_MAX.
-const generalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: Number(process.env.RATE_LIMIT_MAX) || 1000,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { success: false, message: "Demasiadas peticiones, intenta más tarde" },
-});
-
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 10,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { success: false, message: "Demasiados intentos de login, intenta más tarde" },
-});
 
 // CORS va antes del límite para que un 429 llegue con sus cabeceras y el navegador pueda leerlo.
 app.use(
@@ -97,9 +91,12 @@ app.use(emitOnMutation);
 
 // El límite estricto es solo para intentos de acceso (login, registro y Google);
 // /auth/profile se consulta en cada carga de página y no debe cerrar la sesión.
-app.use(["/api/auth/login", "/api/auth/register", "/api/auth/google"], (req, res, next) =>
-  req.method === "POST" ? authLimiter(req, res, next) : next()
-);
+app.use(["/api/auth/login", "/api/auth/register", "/api/auth/google"], authLimiter);
+app.use("/api/auth/login", loginEmailLimiter);
+app.use("/api/auth/register", registerLimiter);
+// Pedidos y reseñas: tope por cuenta (solo al crear)
+app.use("/api/orders", orderLimiter);
+app.use("/api/reviews", reviewLimiter);
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/categories", categoryRoutes);

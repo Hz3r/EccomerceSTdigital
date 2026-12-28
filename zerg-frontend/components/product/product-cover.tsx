@@ -22,8 +22,10 @@ interface ProductCoverProps {
    * "tarjeta": la imagen cuadrada para tarjetas pequeñas o altas; si el producto no tiene, usa la portada.
    */
   variant?: "portada" | "tarjeta";
-  /** Imagen visible al abrir la página (portada destacada, primeras tarjetas): se pide primero. */
+  /** La imagen principal de la página (portada destacada, foto del producto): se pide antes que todo. */
   priority?: boolean;
+  /** Visible sin hacer scroll (primeras tarjetas): se pide al cargar, sin esperar a que entre en pantalla. */
+  eager?: boolean;
   /** Ancho con que se muestra, para pedir el tamaño justo. Por defecto según `size`. */
   sizes?: string;
 }
@@ -38,13 +40,24 @@ const SIZES = {
 const optimizable = (url: string) => url.startsWith(`${API_ORIGIN}/api/uploads/`);
 
 // Portada del producto: usa la imagen si existe; si no, genera una tarjeta con los colores de ZERG.
-export function ProductCover({ product, src, className, size = "md", showCategory = true, onImageError, variant = "portada", priority = false, sizes }: ProductCoverProps) {
+export function ProductCover({ product, src, className, size = "md", showCategory = true, onImageError, variant = "portada", priority = false, eager = false, sizes }: ProductCoverProps) {
   const image = src ?? (variant === "tarjeta" ? product.imagenTarjeta || product.imagenUrl : product.imagenUrl);
   // Si la imagen no carga (borrada, URL rota), se muestra la portada generada en vez del ícono roto.
   const [failedSrc, setFailedSrc] = React.useState<string | null>(null);
   // Si la versión optimizada falla, se intenta una vez con el archivo original antes de rendirse.
   const [rawSrc, setRawSrc] = React.useState<string | null>(null);
   const [loadedSrc, setLoadedSrc] = React.useState<string | null>(null);
+  // La imagen ya estaba en la caché del navegador: se muestra al instante, sin fundido
+  const [instantSrc, setInstantSrc] = React.useState<string | null>(null);
+  const checkCached = React.useCallback(
+    (img: HTMLImageElement | null) => {
+      if (img?.complete && img.naturalWidth > 0 && image) {
+        setInstantSrc(image);
+        setLoadedSrc(image);
+      }
+    },
+    [image]
+  );
 
   const handleError = () => {
     if (!image) return;
@@ -57,35 +70,42 @@ export function ProductCover({ product, src, className, size = "md", showCategor
     onImageError?.(image);
   };
 
+  const cover = coverFor(product.slug);
+
   if (image && failedSrc !== image) {
     const url = assetUrl(image);
     const loaded = loadedSrc === image;
-    // Llena el box por completo y recorta solo el exceso mínimo según la proporción
-    // de cada marco (object-cover), sin dejar espacios vacíos. Mientras carga se ve un brillo
-    // suave y la foto aparece con un fundido, sin saltos.
+    // Mientras llega la foto se ve el degradado del producto (nunca un hueco gris) con un brillo suave.
+    // La foto aparece con un fundido corto; si ya estaba en la caché del navegador, aparece al instante.
     return (
-      <div className={cn("relative overflow-hidden bg-muted", !loaded && "image-shimmer", className)}>
+      <div
+        className={cn("relative overflow-hidden", !loaded && "image-shimmer", className)}
+        style={{ backgroundColor: cover.from, backgroundImage: `linear-gradient(135deg, ${cover.from}, ${cover.to})` }}
+      >
         <Image
           key={rawSrc === image ? "raw" : "opt"}
+          ref={checkCached}
           src={url}
           alt={product.nombre}
           fill
           unoptimized={!optimizable(url) || rawSrc === image}
-          priority={priority}
-          quality={size === "sm" ? 75 : 85}
+          loading={priority || eager ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : undefined}
+          // Solo la foto grande de la ficha va en calidad alta; en tarjetas no se nota y pesa un 25% menos
+          quality={size === "lg" ? 85 : 75}
           onLoad={() => setLoadedSrc(image)}
           onError={handleError}
           sizes={sizes ?? SIZES[size]}
           className={cn(
-            "object-cover transition-[opacity,scale,transform] duration-500 group-hover:scale-105",
-            loaded ? "opacity-100 scale-100" : "opacity-0 scale-[1.02]"
+            "object-cover group-hover:scale-105",
+            instantSrc === image ? "transition-transform duration-500" : "transition-[opacity,transform] duration-200 ease-out",
+            loaded ? "opacity-100" : "opacity-0"
           )}
         />
       </div>
     );
   }
 
-  const cover = coverFor(product.slug);
   const initials = product.nombre
     .split(/\s+/)
     .slice(0, 2)
