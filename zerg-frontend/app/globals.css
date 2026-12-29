@@ -72,8 +72,8 @@
   --brand-ink-soft: #0d2420;
   --brand-mint: #eef5f2;
   /* Superficie oscura de contraste (banners, pastillas, cabeceras) */
-  --surface-ink: #0e1f1b;
-  --surface-ink-hover: #16302a;
+  --surface-ink: #071512;
+  --surface-ink-hover: #0d2420;
 
   /* Fondo apenas tintado y texto menos negro: el blanco puro con negro puro cansa */
   --background: #f6f8f7;
@@ -115,8 +115,8 @@
   --scrollbar-thumb-hover: #05c48a;
   color-scheme: dark;
   --brand-mint: #0f1917;
-  --surface-ink: #14221f;
-  --surface-ink-hover: #1b302b;
+  --surface-ink: #0f1f1b;
+  --surface-ink-hover: #16302a;
 
   /* Menos contraste extremo: fondo algo más claro y texto menos blanco */
   --background: #0b1211;

@@ -42,22 +42,28 @@ export function Newsletter() {
   };
 
   return (
-    <section className="px-4 py-16 md:px-6 md:py-20">
-      <div className="relative mx-auto max-w-4xl overflow-hidden rounded-3xl border bg-card">
-        
-        <div className="relative px-6 py-8 md:px-10 md:py-10">
-          <h2 className="max-w-md text-2xl font-extrabold tracking-tight md:text-3xl">
+    <section className="relative px-4 py-16 md:px-6 md:py-24">
+      <div className="pointer-events-none absolute inset-0 bg-grid-soft [mask-image:radial-gradient(ellipse_at_center,black,transparent_70%)]" />
+      <div className="relative mx-auto max-w-4xl overflow-hidden rounded-3xl bg-brand-gradient shadow-[0_30px_60px_-20px_rgb(5_196_138/0.55)]">
+        {/* Cuadros decorativos inspirados en los rombos del logo */}
+        <div className="absolute inset-y-0 right-0 w-1/2 bg-checker [mask-image:linear-gradient(to_left,black,transparent)]" />
+        <span className="absolute top-8 right-10 size-8 rotate-45 rounded-md bg-brand-yellow shadow-lg" />
+        <span className="absolute top-20 right-24 size-5 rotate-45 rounded bg-surface-ink/80" />
+        <span className="absolute right-14 bottom-10 size-6 rotate-45 rounded-md bg-brand-yellow/90" />
+
+        <div className="relative px-6 py-10 md:px-12 md:py-14">
+          <h2 className="max-w-md text-2xl font-extrabold tracking-tight text-brand-ink md:text-4xl">
             {boletin.titulo}
           </h2>
-          {boletin.descripcion && <p className="mt-2 max-w-md text-sm text-muted-foreground">{boletin.descripcion}</p>}
+          {boletin.descripcion && <p className="mt-3 max-w-sm text-sm text-brand-ink/75">{boletin.descripcion}</p>}
 
           {sent ? (
-            <p className="mt-8 inline-flex items-center gap-2 rounded-xl bg-muted px-4 py-3 text-sm font-medium">
-              <Check className="size-4 text-brand-strong dark:text-brand" />
+            <p className="mt-8 inline-flex items-center gap-2 rounded-xl bg-surface-ink px-4 py-3 text-sm font-medium text-white">
+              <Check className="size-4 text-brand" />
               {sent}
             </p>
           ) : (
-            <form onSubmit={submit} className="mt-6 flex max-w-xl flex-col gap-3 sm:flex-row">
+            <form onSubmit={submit} className="mt-8 flex max-w-xl flex-col gap-3 sm:flex-row">
               <input
                 required
                 maxLength={80}
@@ -66,7 +72,7 @@ export function Newsletter() {
                 onChange={(e) => setNombre(e.target.value)}
                 placeholder="Nombre"
                 aria-label="Nombre"
-                className="h-11 rounded-xl border border-input bg-background px-4 text-sm outline-none placeholder:text-muted-foreground focus:border-brand/60 focus:ring-3 focus:ring-brand/15 sm:w-40"
+                className="h-11 rounded-xl border border-brand-ink/15 bg-white/90 px-4 text-sm text-brand-ink outline-none placeholder:text-brand-ink/50 focus:bg-white focus:ring-3 focus:ring-brand-ink/20 sm:w-40"
               />
               <input
                 required
@@ -77,12 +83,12 @@ export function Newsletter() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Correo electrónico"
                 aria-label="Correo electrónico"
-                className="h-11 flex-1 rounded-xl border border-input bg-background px-4 text-sm outline-none placeholder:text-muted-foreground focus:border-brand/60 focus:ring-3 focus:ring-brand/15"
+                className="h-11 flex-1 rounded-xl border border-brand-ink/15 bg-white/90 px-4 text-sm text-brand-ink outline-none placeholder:text-brand-ink/50 focus:bg-white focus:ring-3 focus:ring-brand-ink/20"
               />
               <button
                 type="submit"
                 disabled={sending}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand px-5 text-sm font-semibold text-brand-ink transition-colors hover:bg-brand-bright disabled:opacity-70"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-surface-ink px-5 text-sm font-semibold text-white transition-colors hover:bg-surface-ink-hover disabled:opacity-70"
               >
                 {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
                 {boletin.boton || "Suscribirme"}
@@ -90,7 +96,7 @@ export function Newsletter() {
             </form>
           )}
           {error && !sent && (
-            <p role="alert" className="mt-3 max-w-xl text-xs font-medium text-destructive">
+            <p role="alert" className="mt-3 max-w-xl rounded-lg bg-surface-ink/85 px-3 py-2 text-xs font-medium text-white">
               {error}
             </p>
           )}

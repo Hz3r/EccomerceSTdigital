@@ -7,6 +7,7 @@ import {
   BadgePercent,
   Headphones,
   ShieldCheck,
+  Sparkles,
   Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ import { WatchThisWeek } from "@/components/home/watch-this-week";
 import { ArticleCard } from "@/components/community/article-card";
 import { ARTICLES } from "@/lib/demo/community-data";
 import { Newsletter } from "@/components/layout/newsletter";
+import { BrandIcon } from "@/components/brand/logo";
 import { useSite } from "@/hooks/useSiteSettings";
 import { useLiveVersion } from "@/lib/live";
 import { getCategories, getLatestReviews, getProducts } from "@/lib/api";
@@ -85,107 +87,105 @@ export default function Home() {
   }, [products, portada.tendencias]);
   const featured = products.find((p) => p.slug === destacado.productoSlug) ?? products[0];
   const featuredPlan = featured && cheapestPlan(featured);
-  // Accesos directos del hero: las tendencias, que ya salen de lo elegido en el admin
-  const quickLinks = trending.filter((p) => p.id !== featured?.id).slice(0, 5);
   const recientes = portada.recienLlegados;
   const hasRecientes = hasNewArrivals(products, recientes.columnas);
 
   return (
     <div className="flex flex-col">
-      {/* Hero: el texto a la izquierda y un solo objeto destacado, la tarjeta de compra */}
-      <section className="pt-8 pb-8 md:pt-12 md:pb-10">
-        <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 md:px-6 lg:grid-cols-[1fr_26rem] lg:gap-14">
-          <div>
-            <h1 className="max-w-2xl text-4xl leading-[1.05] font-extrabold tracking-tight text-balance md:text-[3.25rem]">
-              {hero.titulo}
-              {hero.tituloDestacado && (
-                <>
-                  {" "}
-                  <span className="text-brand-strong dark:text-brand">{hero.tituloDestacado}</span>
-                </>
-              )}
-            </h1>
-            <p className="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground md:text-lg">{hero.descripcion}</p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Button
-                className="h-12 rounded-xl bg-brand px-6 text-[15px] font-semibold text-brand-ink hover:bg-brand-bright"
-                render={<Link href={hero.ctaPrimarioUrl || "/products"} />}
-                nativeButton={false}
-              >
-                {hero.ctaPrimarioTexto}
-                <ArrowRight className="size-4" />
-              </Button>
-              {hero.ctaSecundarioTexto && (
-                <Button
-                  variant="outline"
-                  className="h-12 rounded-xl px-6 text-[15px] font-semibold"
-                  render={<Link href={hero.ctaSecundarioUrl || "/products"} />}
-                  nativeButton={false}
-                >
-                  {hero.ctaSecundarioTexto}
-                </Button>
-              )}
-            </div>
-            {quickLinks.length > 0 && (
-              <div className="mt-8 flex flex-wrap items-center gap-2">
-                <span className="mr-1 text-[13px] text-muted-foreground">Lo más buscado</span>
-                {quickLinks.map((p) => (
-                  <Link
-                    key={p.id}
-                    href={`/product/${p.slug}`}
-                    className="rounded-full border bg-card px-3 py-1.5 text-[13px] font-medium transition-colors hover:border-foreground/30"
-                  >
-                    {p.nombre}
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
+      {/* Hero */}
+      <section className="pt-6 pb-8 md:pt-8">
+        <div className="mx-auto grid max-w-7xl gap-4 px-4 md:px-6 lg:grid-cols-[1.75fr_1fr]">
+          <div className="relative isolate overflow-hidden rounded-3xl bg-surface-ink px-6 py-10 text-white md:px-12 md:py-14">
+            <div className="absolute inset-0 -z-10 bg-grid-soft opacity-60" />
+            <div className="absolute -top-24 -right-24 -z-10 size-80 rounded-full bg-brand/30 blur-3xl" />
+            <div className="absolute -bottom-32 left-1/3 -z-10 size-72 rounded-full bg-brand-neon/15 blur-3xl" />
 
-          {featured && (
-            <article className="rounded-3xl border bg-card p-3 shadow-[0_24px_48px_-28px_rgb(7_21_18/0.35)]">
-              <Link href={`/product/${featured.slug}`} className="group relative block overflow-hidden rounded-2xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-                <ProductCover
-                  product={featured}
-                  size="md"
-                  priority
-                  showCategory={false}
-                  sizes="(max-width: 1024px) 100vw, 420px"
-                  className="aspect-[16/8] w-full"
-                />
-                <span className="absolute top-3 left-3 rounded-lg bg-black/65 px-2.5 py-1 text-xs font-semibold text-white">{destacado.etiqueta}</span>
-              </Link>
-              <div className="px-3 pt-4 pb-2">
-                <p className="text-[13px] text-muted-foreground">{featured.category?.nombre ?? "Digital"}</p>
-                <h2 className="text-2xl font-bold tracking-tight">{featured.nombre}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">{destacado.descripcion}</p>
-                <div className="mt-4 flex items-end justify-between gap-3 border-t pt-4">
-                  <div>
-                    {featuredPlan?.precioOriginal && featuredPlan.precioOriginal > featuredPlan.precio ? (
-                      <p className="mb-1 flex items-center gap-2 text-[13px] text-muted-foreground">
-                        <s className="tabular-nums">{formatPrice(featuredPlan.precioOriginal)}</s>
-                        <span className="rounded-md bg-brand-yellow px-1.5 py-0.5 text-[11px] font-bold text-brand-ink">
-                          −{Math.round((1 - featuredPlan.precio / featuredPlan.precioOriginal) * 100)}%
-                        </span>
-                      </p>
-                    ) : (
-                      <p className="mb-1 text-[13px] text-muted-foreground">Desde</p>
-                    )}
-                    <p className="text-3xl leading-none font-extrabold tracking-tight tabular-nums">
-                      {featuredPlan ? formatPrice(featuredPlan.precio) : "—"}
-                    </p>
-                  </div>
+            <div className="grid items-center gap-8 md:grid-cols-[1.2fr_1fr]">
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-brand/40 bg-brand/10 px-3 py-1 text-xs font-semibold text-brand-neon">
+                  <Sparkles className="size-3.5" />
+                  {hero.etiqueta}
+                </span>
+                <h1 className="mt-5 text-3xl leading-[1.1] font-extrabold tracking-tight md:text-5xl">
+                  {hero.titulo}
+                  {hero.tituloDestacado && (
+                    <>
+                      <br />
+                      <span className="text-brand-gradient">{hero.tituloDestacado}</span>
+                    </>
+                  )}
+                </h1>
+                <p className="mt-4 max-w-md text-sm leading-relaxed text-white/70 md:text-base">
+                  {hero.descripcion}
+                </p>
+                <div className="mt-8 flex flex-wrap gap-3">
                   <Button
-                    className="h-12 rounded-xl bg-brand px-5 text-[15px] font-semibold text-brand-ink hover:bg-brand-bright"
-                    render={<Link href={`/product/${featured.slug}`} />}
+                    className="h-11 rounded-xl bg-brand px-5 font-semibold text-brand-ink hover:bg-brand-bright"
+                    render={<Link href={hero.ctaPrimarioUrl || "/products"} />}
                     nativeButton={false}
                   >
-                    Comprar ahora
+                    {hero.ctaPrimarioTexto}
+                    <ArrowRight className="size-4" />
                   </Button>
+                  {hero.ctaSecundarioTexto && (
+                    <Button
+                      variant="outline"
+                      className="h-11 rounded-xl border-white/20 bg-white/5 px-5 font-semibold text-white hover:bg-white/10 hover:text-white"
+                      render={<Link href={hero.ctaSecundarioUrl || "/products"} />}
+                      nativeButton={false}
+                    >
+                      {hero.ctaSecundarioTexto}
+                    </Button>
+                  )}
                 </div>
               </div>
-            </article>
-          )}
+
+              <div className="relative mx-auto hidden aspect-square w-full max-w-xs md:block">
+                <div className="absolute inset-6 rounded-full bg-brand/20 blur-2xl" />
+                <BrandIcon
+                  priority
+                  className="relative size-full rounded-full object-cover shadow-[0_0_60px_-10px_var(--brand-neon)]"
+                />
+                <span className="absolute top-2 -left-2 size-7 rotate-45 rounded-md bg-brand-yellow shadow-lg" />
+                <span className="absolute -right-1 bottom-10 size-5 rotate-45 rounded bg-brand-neon" />
+              </div>
+            </div>
+          </div>
+
+          <div className="relative isolate flex flex-col justify-between overflow-hidden rounded-3xl bg-brand-gradient p-6 text-brand-ink md:p-8">
+            <div className="absolute inset-0 -z-10 bg-checker opacity-60 [mask-image:linear-gradient(to_bottom_left,black,transparent_70%)]" />
+            <div>
+              <p className="text-xs font-bold tracking-widest uppercase opacity-70">{destacado.etiqueta}</p>
+              <h2 className="mt-2 text-2xl font-extrabold tracking-tight md:text-3xl">
+                {featured?.nombre ?? "Netflix Premium"}
+              </h2>
+              <p className="mt-2 max-w-[16rem] text-sm opacity-80">{destacado.descripcion}</p>
+            </div>
+            {featured && (
+              <ProductCover
+                product={featured}
+                size="md"
+                priority
+                sizes="(max-width: 1024px) 100vw, 420px"
+                className="my-6 aspect-[16/9] rounded-2xl shadow-xl ring-1 ring-black/10"
+              />
+            )}
+            <div className="flex items-end justify-between">
+              <div>
+                <p className="text-xs font-semibold opacity-70">Desde</p>
+                <p className="text-3xl font-black tracking-tight">
+                  {featuredPlan ? formatPrice(featuredPlan.precio) : "—"}
+                </p>
+              </div>
+              <Link
+                href={featured ? `/product/${featured.slug}` : "/products"}
+                aria-label="Ver producto"
+                className="flex size-12 items-center justify-center rounded-full bg-surface-ink text-white transition-transform hover:scale-105"
+              >
+                <ArrowRight className="size-5" />
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
 
