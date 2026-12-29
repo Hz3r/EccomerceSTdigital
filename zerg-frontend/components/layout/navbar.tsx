@@ -15,7 +15,6 @@ import {
   User,
   Zap,
   Coins,
-  Search,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -64,12 +63,37 @@ export function Navbar() {
     window.scrollTo({ top: 0, behavior: "smooth" });
     document.getElementById(HERO_SEARCH_ID)?.focus({ preventScroll: true });
   };
+  // …y sube a la cabecera cuando el del hero queda fuera de la vista
+  const headerRef = useRef<HTMLElement>(null);
+  const [pastHero, setPastHero] = useState(false);
+  const showSearch = !onHome || pastHero;
+  const showSearchRef = useRef(showSearch);
+  useEffect(() => {
+    showSearchRef.current = showSearch;
+  }, [showSearch]);
+
+  useEffect(() => {
+    if (!onHome) return;
+    const check = () => {
+      const hero = document.getElementById(HERO_SEARCH_ID);
+      const limit = headerRef.current?.getBoundingClientRect().bottom ?? 0;
+      setPastHero(!!hero && hero.getBoundingClientRect().bottom < limit);
+    };
+    const frame = requestAnimationFrame(check);
+    window.addEventListener("scroll", check, { passive: true });
+    window.addEventListener("resize", check);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", check);
+      window.removeEventListener("resize", check);
+    };
+  }, [onHome]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (searchRef.current) searchRef.current.focus();
+        if (showSearchRef.current && searchRef.current?.offsetParent) searchRef.current.focus();
         else focusHeroSearch();
       }
     };
@@ -78,8 +102,10 @@ export function Navbar() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 md:gap-6 md:px-6">
+    <header ref={headerRef} className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80">
+      {/* Logo a la izquierda, buscador al centro y acciones a la derecha */}
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 md:grid md:grid-cols-[minmax(max-content,1fr)_minmax(0,34rem)_minmax(max-content,1fr)] md:gap-6 md:px-6">
+        <div className="flex items-center gap-3">
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetTrigger render={<Button variant="ghost" size="icon-lg" className="-ml-2 md:hidden" />}>
             <Menu className="size-5" />
@@ -138,20 +164,19 @@ export function Navbar() {
 
         <Logo className="h-8 md:h-9" priority />
 
-        {onHome ? (
-          <button
-            type="button"
-            onClick={focusHeroSearch}
-            className="hidden h-10 items-center gap-2 rounded-xl border px-3.5 text-sm text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:flex"
-          >
-            <Search className="size-4" />
-            Buscar
-          </button>
-        ) : (
-          <SearchBox className="hidden max-w-xl flex-1 md:block" inputRef={searchRef} />
-        )}
+        </div>
 
-        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+        <div
+          inert={!showSearch}
+          className={cn(
+            "hidden transition-[opacity,translate] duration-200 md:block",
+            !showSearch && "pointer-events-none translate-y-1 opacity-0"
+          )}
+        >
+          <SearchBox inputRef={searchRef} />
+        </div>
+
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2 md:ml-0 md:justify-self-end">
           <ThemeToggle />
           <RewardsNav />
           {user && <NotificationBell />}
@@ -247,11 +272,17 @@ export function Navbar() {
         </div>
       </div>
 
-      {!onHome && (
-        <div className="px-4 pb-3 md:hidden">
-          <SearchBox />
-        </div>
-      )}
+      {/* Móvil: en la portada el buscador aparece bajo la cabecera, sin empujar la página */}
+      <div
+        inert={!showSearch}
+        className={cn(
+          "px-4 pb-3 md:hidden",
+          onHome && "absolute inset-x-0 top-full border-b bg-background pt-3 shadow-sm transition-[opacity,translate] duration-200",
+          !showSearch && "pointer-events-none -translate-y-2 opacity-0"
+        )}
+      >
+        <SearchBox />
+      </div>
 
       <nav className="hidden border-t md:block" aria-label="Categorías">
         <DesktopMenu items={menu}>
