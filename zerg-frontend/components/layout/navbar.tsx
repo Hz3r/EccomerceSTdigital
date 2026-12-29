@@ -40,6 +40,11 @@ import { useDemoRewards } from "@/lib/demo/rewards-store";
 import { assetUrl } from "@/lib/site-settings";
 import { cn } from "@/lib/utils";
 
+const HEADER_LINKS = [
+  { href: "/recompensas", label: "Recompensas" },
+  { href: "/novedades", label: "Novedades" },
+];
+
 /** Id del buscador del hero, para enfocarlo desde la cabecera. */
 export const HERO_SEARCH_ID = "hero-search";
 
@@ -163,6 +168,22 @@ export function Navbar() {
         </Sheet>
 
         <Logo className="h-8 md:h-9" priority />
+        {/* Accesos junto al logo: las secciones que no están en la fila de categorías */}
+        <nav aria-label="Secciones" className="ml-3 hidden items-center gap-1 xl:flex">
+          {HEADER_LINKS.map((l) => (
+            <Link
+              key={l.href}
+              href={l.href}
+              aria-current={pathname.startsWith(l.href) ? "page" : undefined}
+              className={cn(
+                "rounded-lg px-2.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                pathname.startsWith(l.href) ? "text-foreground" : "text-muted-foreground"
+              )}
+            >
+              {l.label}
+            </Link>
+          ))}
+        </nav>
 
         </div>
 
