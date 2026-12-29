@@ -68,7 +68,7 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 md:h-20 md:gap-6 md:px-6">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 md:gap-6 md:px-6">
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetTrigger render={<Button variant="ghost" size="icon-lg" className="-ml-2 md:hidden" />}>
             <Menu className="size-5" />
@@ -125,7 +125,7 @@ export function Navbar() {
           </SheetContent>
         </Sheet>
 
-        <Logo className="h-8 md:h-10" priority />
+        <Logo className="h-8 md:h-9" priority />
 
         <SearchBox className="hidden max-w-xl flex-1 md:block" inputRef={searchRef} />
 
@@ -244,15 +244,15 @@ export function Navbar() {
           {header.mostrarOfertas && (
             <Link
               href="/ofertas"
-              className="order-last ml-2 flex shrink-0 items-center gap-1.5 rounded-lg bg-surface-ink px-3.5 py-1.5 text-[13px] font-semibold whitespace-nowrap text-white transition-colors hover:bg-surface-ink-hover"
+              className="order-last flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap text-amber-600 transition-colors hover:bg-muted dark:text-brand-yellow"
             >
-              <Tag className="size-3.5 text-brand-yellow" />
+              <Tag className="size-3.5" />
               Ofertas
             </Link>
           )}
           {header.anuncio && (
-            <span className="order-last ml-auto hidden shrink-0 items-center gap-1.5 rounded-full bg-brand px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-brand-ink lg:inline-flex">
-              <Zap className="size-3.5 fill-current" />
+            <span className="order-last ml-auto hidden shrink-0 items-center gap-1.5 text-xs font-medium whitespace-nowrap text-muted-foreground lg:inline-flex">
+              <Zap className="size-3.5 text-brand-strong dark:text-brand" />
               {header.anuncio}
             </span>
           )}

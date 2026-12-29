@@ -82,7 +82,7 @@ export function DesktopMenu({ items, className, children }: { items: ResolvedMen
 
   return (
     <div ref={rootRef} className={cn("relative", className)} onMouseLeave={scheduleClose} onMouseEnter={cancelClose}>
-      <div className="scrollbar-none mx-auto flex h-12 max-w-7xl items-center gap-1 overflow-x-auto px-6">
+      <div className="scrollbar-none mx-auto flex h-11 max-w-7xl items-center gap-1 overflow-x-auto px-6">
         {children}
         {items.map((item) =>
           item.groups.length > 0 ? (
