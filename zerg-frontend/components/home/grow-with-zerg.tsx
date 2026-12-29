@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BrandIcon } from "@/components/brand/logo";
 import { ArrowRight, Check, Headphones, RefreshCw, ShieldCheck, Store, Users } from "lucide-react";
 import { CoinIcon } from "@/components/rewards/coin";
 import { useSite } from "@/hooks/useSiteSettings";
@@ -12,41 +13,40 @@ const GUARANTEES = [
   { icon: Headphones, title: "Soporte real", text: "Personas reales por WhatsApp todos los días." },
 ];
 
-/** Compra protegida: las tres garantías a todo el ancho. */
+/** Compra protegida: las tres garantías junto al emblema de la marca. */
 export function ZergShield() {
   return (
     <section className="relative isolate overflow-hidden rounded-3xl bg-surface-ink p-6 text-white ring-1 ring-white/10 md:p-10">
       <div className="absolute inset-0 -z-10 bg-grid-soft opacity-60" />
-      <div className="absolute -top-24 right-0 -z-10 size-96 rounded-full bg-brand/20 blur-3xl" />
-      <span aria-hidden className="absolute top-8 right-10 hidden size-6 rotate-45 rounded-md bg-brand-yellow md:block" />
-      <span aria-hidden className="absolute top-16 right-24 hidden size-3.5 rotate-45 rounded bg-brand-neon md:block" />
-
-      <div className="flex items-start gap-4">
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-brand/15 text-brand-bright ring-1 ring-brand/40">
-          <ShieldCheck className="size-6" />
-        </span>
+      <div className="absolute top-1/2 right-10 -z-10 size-80 -translate-y-1/2 rounded-full bg-brand/25 blur-3xl" />
+      <div className="grid items-center gap-8 md:grid-cols-[1.5fr_1fr]">
         <div>
           <h3 className="text-2xl leading-tight font-extrabold tracking-tight md:text-4xl">
             Compra tranquilo con <span className="text-brand-bright">ZERG Shield</span>
           </h3>
-          <p className="mt-2 max-w-lg text-sm text-white/70 md:text-base">
+          <p className="mt-3 max-w-lg text-sm text-white/70 md:text-base">
             Cada compra está protegida desde el pago hasta el último día de tu plan.
           </p>
-        </div>
-      </div>
-
-      <div className="mt-8 grid gap-3 md:grid-cols-3">
-        {GUARANTEES.map(({ icon: Icon, title, text }) => (
-          <div key={title} className="flex items-start gap-3.5 rounded-2xl bg-white/5 p-5 ring-1 ring-white/10">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand/20 text-brand-bright ring-1 ring-brand/40">
-              <Icon className="size-5" />
-            </span>
-            <div>
-              <p className="font-bold">{title}</p>
-              <p className="mt-1 text-sm leading-relaxed text-white/65">{text}</p>
-            </div>
+          <div className="mt-8 grid gap-3 sm:grid-cols-3">
+            {GUARANTEES.map(({ icon: Icon, title, text }) => (
+              <div key={title} className="rounded-2xl bg-white/5 p-4 ring-1 ring-white/10">
+                <span className="flex size-10 items-center justify-center rounded-xl bg-brand/20 text-brand-bright ring-1 ring-brand/40">
+                  <Icon className="size-5" />
+                </span>
+                <p className="mt-3 font-bold">{title}</p>
+                <p className="mt-1 text-sm leading-relaxed text-white/65">{text}</p>
+              </div>
+            ))}
           </div>
-        ))}
+        </div>
+
+        <div className="relative mx-auto hidden aspect-square w-full max-w-[17rem] md:block">
+          <div className="absolute inset-4 rounded-full bg-brand-neon/20 blur-2xl" />
+          <BrandIcon className="relative size-full rounded-full object-cover shadow-[0_0_80px_-10px_var(--brand-neon)]" />
+          <span aria-hidden className="absolute top-6 -left-3 size-8 rotate-45 rounded-md bg-brand-yellow shadow-lg" />
+          <span aria-hidden className="absolute -right-2 bottom-16 size-6 rotate-45 rounded-md bg-brand-neon" />
+          <span aria-hidden className="absolute right-10 -bottom-1 size-4 rotate-45 rounded bg-brand-yellow" />
+        </div>
       </div>
     </section>
   );
