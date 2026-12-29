@@ -107,7 +107,7 @@ export function AccountOverview() {
   return (
     <div className="space-y-4">
       {urgent.length > 0 && (
-        <section aria-labelledby="urgente-title" className="rounded-3xl border bg-card p-5">
+        <section aria-labelledby="urgente-title" className="rounded-3xl border border-orange-500/40 bg-orange-500/10 p-5">
           <h3 id="urgente-title" className="flex items-center gap-2 font-bold">
             <RefreshCw className="size-4 text-orange-500" />
             {urgent.length === 1 ? "Tienes 1 suscripción por renovar" : `Tienes ${urgent.length} suscripciones por renovar`}
@@ -119,7 +119,7 @@ export function AccountOverview() {
                   <b className="block truncate">{productOf(sub).nombre}</b>
                   <span className="text-xs text-muted-foreground">{statusText(sub.diasRestantes)}</span>
                 </span>
-                <Button size="sm" variant="outline" className="h-8 shrink-0 rounded-lg border-orange-500/60 font-semibold text-orange-600 hover:bg-orange-500/10 hover:text-orange-600 dark:text-orange-400" onClick={() => setRenewing(sub)}>
+                <Button size="sm" className="h-8 shrink-0 rounded-lg bg-orange-500 font-semibold text-white hover:bg-orange-600" onClick={() => setRenewing(sub)}>
                   {sub.diasRestantes < 0 ? "Reactivar" : "Renovar"}
                 </Button>
               </li>

@@ -59,12 +59,12 @@ export function averageRating(product: Product) {
 
 // Colores de portada para productos sin imagen: se elige uno estable a partir del slug.
 const COVERS = [
-  { from: "#0c1f1a", to: "#17493c", accent: "#0be08f" },
-  { from: "#12302a", to: "#1f5a4a", accent: "#ffd000" },
+  { from: "#071512", to: "#0a9e78", accent: "#0be08f" },
+  { from: "#0a9e78", to: "#05c48a", accent: "#ffd000" },
   { from: "#0d2420", to: "#1b4d40", accent: "#01f1c4" },
-  { from: "#10261f", to: "#23604f", accent: "#0be08f" },
-  { from: "#0e1513", to: "#26332f", accent: "#ffd000" },
-  { from: "#0b1a22", to: "#173f5c", accent: "#01f1c4" },
+  { from: "#05c48a", to: "#01f1c4", accent: "#071512" },
+  { from: "#0b0f0e", to: "#24302d", accent: "#ffd000" },
+  { from: "#071512", to: "#123a5c", accent: "#01f1c4" },
 ];
 
 export function coverFor(slug: string) {
