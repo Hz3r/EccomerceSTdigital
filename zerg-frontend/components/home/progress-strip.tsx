@@ -24,15 +24,15 @@ export function ProgressStrip() {
 
   if (!profile.nombre) {
     return (
-      <section aria-labelledby="unete-title" className="flex flex-col items-start gap-4 rounded-3xl bg-surface-ink p-6 text-white sm:flex-row sm:items-center md:p-8">
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-brand-yellow/20 text-brand-yellow">
+      <section aria-labelledby="unete-title" className="flex flex-col items-start gap-4 rounded-2xl border bg-card p-5 sm:flex-row sm:items-center md:p-6">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-muted text-amber-600 dark:text-brand-yellow">
           <Gift className="size-6" />
         </span>
         <div className="flex-1">
           <h2 id="unete-title" className="text-xl font-extrabold tracking-tight">
             Compra, sube de rango y gana premios
           </h2>
-          <p className="text-sm text-white/70">Cada compra te da {COIN} para canjear por cupones, la ruleta y meses gratis. Crear tu cuenta toma un minuto.</p>
+          <p className="text-sm text-muted-foreground">Cada compra te da {COIN} para canjear por cupones, la ruleta y meses gratis. Crear tu cuenta toma un minuto.</p>
         </div>
         <div className="flex gap-2">
           <Button className="h-11 rounded-xl px-5 font-semibold" render={<Link href="/register" />} nativeButton={false}>
@@ -40,7 +40,7 @@ export function ProgressStrip() {
           </Button>
           <Button
             variant="outline"
-            className="h-11 rounded-xl border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white"
+            className="h-11 rounded-xl"
             render={<Link href="/recompensas" />}
             nativeButton={false}
           >
@@ -107,16 +107,16 @@ export function ProgressStrip() {
   const rank = progress.actual ?? RANKS[0];
 
   return (
-    <section aria-labelledby="progreso-title" className="grid gap-4 rounded-3xl bg-surface-ink p-5 text-white md:grid-cols-[1.3fr_1fr_1fr] md:p-6">
+    <section aria-labelledby="progreso-title" className="grid gap-3 rounded-2xl border bg-card p-4 md:grid-cols-[1.3fr_1fr_1fr] md:p-5">
       <div className="flex min-w-0 items-center gap-4">
-        <Link href="/recompensas" aria-label="Ver mi rango" className="shrink-0 rounded-2xl focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none">
+        <Link href="/recompensas" aria-label="Ver mi rango" className="shrink-0 rounded-2xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
           <RankBadge rank={Math.max(0, progress.index)} locked={progress.index < 0} size={72} />
         </Link>
         <div className="min-w-0 flex-1">
-        <h2 id="progreso-title" className="text-[11px] font-semibold tracking-widest text-white/60 uppercase">
+        <h2 id="progreso-title" className="text-[13px] font-medium text-muted-foreground">
           Tu progreso · Hola, {profile.nombre}
         </h2>
-        <p className="mt-1 text-2xl font-black tracking-tight uppercase" style={{ color: rank.color }}>
+        <p className="text-xl font-bold tracking-tight">
           {progress.actual ? rank.nombre : "Sin rango"}
         </p>
         <div
@@ -125,14 +125,14 @@ export function ProgressStrip() {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(progress.avance * 100)}
-          className="mt-2 h-2 overflow-hidden rounded-full bg-white/15"
+          className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
         >
           <div className="h-full rounded-full" style={{ width: `${progress.avance * 100}%`, backgroundColor: (progress.siguiente ?? rank).color }} />
         </div>
-        <p className="mt-1.5 text-sm text-white/70">
+        <p className="mt-1.5 text-[13px] text-muted-foreground">
           {progress.siguiente ? (
             <>
-              Te faltan <b className="text-white">{formatPrice(progress.falta)}</b> para {progress.siguiente.nombre} (+{formatCoins(progress.siguiente.bono)} {COIN})
+              Te faltan <b className="text-foreground">{formatPrice(progress.falta)}</b> para {progress.siguiente.nombre} (+{formatCoins(progress.siguiente.bono)} {COIN})
             </>
           ) : (
             "Estás en el rango más alto de la temporada."
@@ -141,24 +141,24 @@ export function ProgressStrip() {
         </div>
       </div>
 
-      <div className="flex items-center gap-3 rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-orange-500/20 text-orange-400">
-          <Flame className="size-6" />
+      <div className="flex items-center gap-3 rounded-xl bg-muted/60 p-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-card text-orange-500">
+          <Flame className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
           <p className="leading-tight font-bold">
             <span className="text-xl tabular-nums">{profile.racha}</span> {profile.racha === 1 ? "día" : "días"} de racha
           </p>
           {profile.checkInHoy ? (
-            <p className="flex items-center gap-1 text-xs text-white/60">
-              <Check className="size-3.5 text-brand" />
+            <p className="flex items-center gap-1 text-xs text-muted-foreground">
+              <Check className="size-3.5 text-brand-strong dark:text-brand" />
               Check-in de hoy reclamado
             </p>
           ) : (
             <button
               type="button"
               onClick={claim}
-              className="mt-1 inline-flex items-center gap-1 rounded-full bg-brand-yellow px-2.5 py-1 text-xs font-bold text-brand-ink hover:bg-brand-yellow/85 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+              className="mt-1 inline-flex items-center gap-1 rounded-full bg-brand-yellow px-2.5 py-1 text-xs font-bold text-brand-ink hover:bg-brand-yellow/85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <CalendarCheck className="size-3.5" />
               Reclamar +{checkInReward(profile.racha + 1)}
@@ -169,13 +169,13 @@ export function ProgressStrip() {
 
       <Link
         href="/recompensas"
-        className="group flex items-center justify-between gap-3 rounded-2xl bg-white/5 p-3 ring-1 ring-white/10 transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+        className="group flex items-center justify-between gap-3 rounded-xl bg-muted/60 p-3 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <span>
           <Coins amount={profile.zcoins} className="text-xl" iconClassName="size-5" />
-          <span className="block text-xs text-white/60">Canjéalos por premios</span>
+          <span className="block text-xs text-muted-foreground">Canjéalos por premios</span>
         </span>
-        <ArrowRight className="size-5 text-white/60 transition-transform group-hover:translate-x-0.5" />
+        <ArrowRight className="size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
       </Link>
     </section>
   );
