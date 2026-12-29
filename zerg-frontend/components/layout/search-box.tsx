@@ -64,7 +64,19 @@ function rank(product: Product, query: string) {
  * Buscador del header con resultados mientras se escribe (como un autocompletado).
  * Enter abre el resultado resaltado o, si no hay ninguno, la página de resultados.
  */
-export function SearchBox({ className, inputRef }: { className?: string; inputRef?: React.Ref<HTMLInputElement> }) {
+export function SearchBox({
+  className,
+  inputRef,
+  variant = "header",
+  inputId,
+}: {
+  className?: string;
+  inputRef?: React.Ref<HTMLInputElement>;
+  /** "hero": el buscador grande de la portada, sobre el panel oscuro. */
+  variant?: "header" | "hero";
+  inputId?: string;
+}) {
+  const hero = variant === "hero";
   const router = useRouter();
   const pathname = usePathname();
   const { header } = useSite().settings;
@@ -147,13 +159,17 @@ export function SearchBox({ className, inputRef }: { className?: string; inputRe
     >
       <div
         className={cn(
-          "group flex h-11 items-center gap-2 rounded-xl border border-transparent bg-muted px-3.5 transition-colors focus-within:border-brand/50 focus-within:bg-background focus-within:ring-3 focus-within:ring-brand/15",
-          showPanel && "border-brand/50 bg-background"
+          "group flex items-center gap-2 border border-transparent transition-colors focus-within:ring-3",
+          hero
+            ? "h-14 rounded-2xl bg-white pr-1.5 pl-4 text-brand-ink focus-within:ring-brand/40"
+            : "h-11 rounded-xl bg-muted px-3.5 focus-within:border-brand/50 focus-within:bg-background focus-within:ring-brand/15",
+          !hero && showPanel && "border-brand/50 bg-background"
         )}
       >
-        <Search className="size-4 shrink-0 text-muted-foreground" />
+        <Search className={cn("shrink-0", hero ? "size-5 text-brand-ink/50" : "size-4 text-muted-foreground")} />
         <input
           ref={inputRef}
+          id={inputId}
           type="search"
           role="combobox"
           aria-expanded={showPanel}
@@ -174,7 +190,10 @@ export function SearchBox({ className, inputRef }: { className?: string; inputRe
           }}
           onKeyDown={onKeyDown}
           placeholder={header.buscadorPlaceholder}
-          className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+          className={cn(
+            "h-full min-w-0 flex-1 bg-transparent outline-none [&::-webkit-search-cancel-button]:hidden",
+            hero ? "text-base placeholder:text-brand-ink/50" : "text-sm placeholder:text-muted-foreground"
+          )}
         />
         {query ? (
           <button
@@ -184,14 +203,19 @@ export function SearchBox({ className, inputRef }: { className?: string; inputRe
               setQuery("");
               setActive(-1);
             }}
-            className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className={cn("rounded-md p-1 transition-colors", hero ? "text-brand-ink/50 hover:text-brand-ink" : "text-muted-foreground hover:bg-muted hover:text-foreground")}
           >
             <X className="size-3.5" />
           </button>
-        ) : (
+        ) : hero ? null : (
           <kbd className="hidden items-center gap-0.5 rounded-md border bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground lg:inline-flex">
             Ctrl K
           </kbd>
+        )}
+        {hero && (
+          <button type="submit" className="h-11 shrink-0 rounded-xl bg-brand px-5 text-[15px] font-semibold text-brand-ink transition-colors hover:bg-brand-bright">
+            Buscar
+          </button>
         )}
       </div>
 

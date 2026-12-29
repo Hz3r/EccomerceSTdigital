@@ -7,10 +7,9 @@ import {
   BadgePercent,
   Headphones,
   ShieldCheck,
-  Sparkles,
+  TrendingUp,
   Zap,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { ProductCover } from "@/components/product/product-cover";
 import { ProductTile } from "@/components/product/product-tile";
 import { CategorySpotlight } from "@/components/home/category-spotlight";
@@ -26,7 +25,8 @@ import { WatchThisWeek } from "@/components/home/watch-this-week";
 import { ArticleCard } from "@/components/community/article-card";
 import { ARTICLES } from "@/lib/demo/community-data";
 import { Newsletter } from "@/components/layout/newsletter";
-import { BrandIcon } from "@/components/brand/logo";
+import { SearchBox } from "@/components/layout/search-box";
+import { HERO_SEARCH_ID } from "@/components/layout/navbar";
 import { useSite } from "@/hooks/useSiteSettings";
 import { useLiveVersion } from "@/lib/live";
 import { getCategories, getLatestReviews, getProducts } from "@/lib/api";
@@ -48,6 +48,58 @@ const RAIL_COPY: Record<string, { title: string; subtitle: string }> = {
   diseno: { title: "Diseño y creatividad", subtitle: "Edición, recursos y herramientas para creadores" },
   streaming: { title: "Streaming", subtitle: "Series, películas y TV en vivo" },
 };
+
+/** Tarjeta de producto del hero: la destacada lleva etiqueta y botón de compra. */
+function HeroCard({
+  product,
+  label,
+  featured = false,
+  priority = false,
+  className,
+}: {
+  product: Product;
+  label?: string;
+  featured?: boolean;
+  priority?: boolean;
+  className?: string;
+}) {
+  const plan = cheapestPlan(product);
+  return (
+    <Link
+      href={`/product/${product.slug}`}
+      tabIndex={featured ? undefined : -1}
+      aria-hidden={featured ? undefined : true}
+      className={cn(
+        "group block rounded-[1.25rem] border bg-[#0c1917] p-2 shadow-[0_30px_50px_-20px_rgb(0_0_0/0.75)] focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none",
+        featured ? "z-10 border-brand/50" : "border-white/12",
+        className
+      )}
+    >
+      <div className="relative overflow-hidden rounded-[0.875rem]">
+        <ProductCover product={product} size="md" priority={priority} showCategory={false} sizes="320px" className="aspect-[16/9] w-full" />
+        {label && <span className="absolute top-2.5 left-2.5 rounded-lg bg-black/70 px-2.5 py-1 text-xs font-semibold text-white">{label}</span>}
+      </div>
+      <div className="flex items-end justify-between gap-3 px-2 pt-3 pb-1.5">
+        <div className="min-w-0">
+          <p className="text-xs text-white/55">{product.category?.nombre ?? "Digital"}</p>
+          <p className="truncate text-[15px] font-semibold text-white">{product.nombre}</p>
+        </div>
+        {plan && (
+          <div className="shrink-0 text-right">
+            <p className="text-xs text-white/55">Desde</p>
+            <p className="text-lg leading-tight font-extrabold tracking-tight text-white tabular-nums">{formatPrice(plan.precio)}</p>
+          </div>
+        )}
+      </div>
+      {featured && (
+        <span className="mx-2 mt-1.5 mb-2 flex h-10 items-center justify-center gap-2 rounded-xl bg-brand text-sm font-semibold text-brand-ink transition-colors group-hover:bg-brand-bright">
+          Comprar ahora
+          <ArrowRight className="size-4" />
+        </span>
+      )}
+    </Link>
+  );
+}
 
 export default function Home() {
   const { portada } = useSite().settings;
@@ -86,105 +138,75 @@ export default function Home() {
     return lead ? [lead, ...sorted.filter((p) => p.id !== lead.id)].slice(0, 9) : sorted.slice(0, 9);
   }, [products, portada.tendencias]);
   const featured = products.find((p) => p.slug === destacado.productoSlug) ?? products[0];
-  const featuredPlan = featured && cheapestPlan(featured);
+  // Hero: accesos rápidos y las dos tarjetas de fondo salen de las tendencias
+  const others = trending.filter((p) => p.id !== featured?.id);
+  const quickLinks = others.slice(0, 5);
+  const backCards = others.slice(0, 2);
   const recientes = portada.recienLlegados;
   const hasRecientes = hasNewArrivals(products, recientes.columnas);
 
   return (
     <div className="flex flex-col">
-      {/* Hero */}
-      <section className="pt-6 pb-8 md:pt-8">
-        <div className="mx-auto grid max-w-7xl gap-4 px-4 md:px-6 lg:grid-cols-[1.75fr_1fr]">
-          <div className="relative isolate overflow-hidden rounded-3xl bg-surface-ink px-6 py-10 text-white md:px-12 md:py-14">
+      {/* Hero: un solo panel con el buscador y los productos más vendidos */}
+      <section className="pt-6 md:pt-8">
+        <div className="mx-auto max-w-7xl px-4 md:px-6">
+          <div className="relative isolate grid grid-cols-1 overflow-hidden rounded-3xl bg-surface-ink text-white lg:min-h-[33rem] lg:grid-cols-[minmax(0,1fr)_30rem]">
             <div className="absolute inset-0 -z-10 bg-grid-soft opacity-60" />
-            <div className="absolute -top-24 -right-24 -z-10 size-80 rounded-full bg-brand/30 blur-3xl" />
-            <div className="absolute -bottom-32 left-1/3 -z-10 size-72 rounded-full bg-brand-neon/15 blur-3xl" />
+            <div className="absolute -top-32 -right-28 -z-10 size-[36rem] rounded-full bg-brand/25 blur-3xl" />
 
-            <div className="grid items-center gap-8 md:grid-cols-[1.2fr_1fr]">
-              <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-brand/40 bg-brand/10 px-3 py-1 text-xs font-semibold text-brand-neon">
-                  <Sparkles className="size-3.5" />
-                  {hero.etiqueta}
-                </span>
-                <h1 className="mt-5 text-3xl leading-[1.1] font-extrabold tracking-tight md:text-5xl">
-                  {hero.titulo}
-                  {hero.tituloDestacado && (
-                    <>
-                      <br />
-                      <span className="text-brand-gradient">{hero.tituloDestacado}</span>
-                    </>
-                  )}
-                </h1>
-                <p className="mt-4 max-w-md text-sm leading-relaxed text-white/70 md:text-base">
-                  {hero.descripcion}
-                </p>
-                <div className="mt-8 flex flex-wrap gap-3">
-                  <Button
-                    className="h-11 rounded-xl bg-brand px-5 font-semibold text-brand-ink hover:bg-brand-bright"
-                    render={<Link href={hero.ctaPrimarioUrl || "/products"} />}
-                    nativeButton={false}
-                  >
-                    {hero.ctaPrimarioTexto}
-                    <ArrowRight className="size-4" />
-                  </Button>
-                  {hero.ctaSecundarioTexto && (
-                    <Button
-                      variant="outline"
-                      className="h-11 rounded-xl border-white/20 bg-white/5 px-5 font-semibold text-white hover:bg-white/10 hover:text-white"
-                      render={<Link href={hero.ctaSecundarioUrl || "/products"} />}
-                      nativeButton={false}
+            <div className="relative z-10 flex min-w-0 flex-col justify-center px-6 py-10 md:px-12 md:py-14 lg:pr-0">
+              <h1 className="text-3xl leading-[1.08] font-extrabold tracking-tight md:text-5xl">
+                {hero.titulo}
+                {hero.tituloDestacado && (
+                  <>
+                    <br />
+                    <span className="text-brand-bright">{hero.tituloDestacado}</span>
+                  </>
+                )}
+              </h1>
+              <p className="mt-4 max-w-md text-sm leading-relaxed text-white/70 md:text-base">{hero.descripcion}</p>
+              <SearchBox variant="hero" inputId={HERO_SEARCH_ID} className="mt-7 max-w-xl" />
+              {quickLinks.length > 0 && (
+                <div className="mt-4 flex max-w-xl flex-wrap items-center gap-2">
+                  <span className="mr-0.5 inline-flex items-center gap-1.5 text-xs text-white/55">
+                    <TrendingUp className="size-3.5" />
+                    Lo más buscado
+                  </span>
+                  {quickLinks.map((p, i) => (
+                    <Link
+                      key={p.id}
+                      href={`/product/${p.slug}`}
+                      className={cn(i >= 3 && "hidden sm:inline-block", "rounded-full border border-white/12 bg-white/7 px-3 py-1.5 text-[13px] font-medium text-white/90 transition-colors hover:border-white/30 hover:bg-white/12")}
                     >
-                      {hero.ctaSecundarioTexto}
-                    </Button>
-                  )}
+                      {p.nombre}
+                    </Link>
+                  ))}
                 </div>
-              </div>
-
-              <div className="relative mx-auto hidden aspect-square w-full max-w-xs md:block">
-                <div className="absolute inset-6 rounded-full bg-brand/20 blur-2xl" />
-                <BrandIcon
-                  priority
-                  className="relative size-full rounded-full object-cover shadow-[0_0_60px_-10px_var(--brand-neon)]"
-                />
-                <span className="absolute top-2 -left-2 size-7 rotate-45 rounded-md bg-brand-yellow shadow-lg" />
-                <span className="absolute -right-1 bottom-10 size-5 rotate-45 rounded bg-brand-neon" />
-              </div>
-            </div>
-          </div>
-
-          <div className="relative isolate flex flex-col justify-between overflow-hidden rounded-3xl bg-brand-gradient p-6 text-brand-ink md:p-8">
-            <div className="absolute inset-0 -z-10 bg-checker opacity-60 [mask-image:linear-gradient(to_bottom_left,black,transparent_70%)]" />
-            <div>
-              <p className="text-xs font-bold tracking-widest uppercase opacity-70">{destacado.etiqueta}</p>
-              <h2 className="mt-2 text-2xl font-extrabold tracking-tight md:text-3xl">
-                {featured?.nombre ?? "Netflix Premium"}
-              </h2>
-              <p className="mt-2 max-w-[16rem] text-sm opacity-80">{destacado.descripcion}</p>
-            </div>
-            {featured && (
-              <ProductCover
-                product={featured}
-                size="md"
-                priority
-                sizes="(max-width: 1024px) 100vw, 420px"
-                className="my-6 aspect-[16/9] rounded-2xl shadow-xl ring-1 ring-black/10"
-              />
-            )}
-            <div className="flex items-end justify-between">
-              <div>
-                <p className="text-xs font-semibold opacity-70">Desde</p>
-                <p className="text-3xl font-black tracking-tight">
-                  {featuredPlan ? formatPrice(featuredPlan.precio) : "—"}
-                </p>
-              </div>
+              )}
               <Link
-                href={featured ? `/product/${featured.slug}` : "/products"}
-                aria-label="Ver producto"
-                className="flex size-12 items-center justify-center rounded-full bg-surface-ink text-white transition-transform hover:scale-105"
+                href={hero.ctaPrimarioUrl || "/products"}
+                className="mt-6 inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-brand-bright hover:underline"
               >
-                <ArrowRight className="size-5" />
+                {hero.ctaPrimarioTexto}
+                <ArrowRight className="size-4" />
               </Link>
             </div>
+
+            {featured && (
+              <div className="relative min-w-0 px-6 pb-8 lg:p-0">
+                <span aria-hidden className="absolute top-36 left-0 z-20 hidden size-6 rotate-45 rounded-md bg-brand-yellow lg:block" />
+                <span aria-hidden className="absolute right-9 bottom-24 z-20 hidden size-4 rotate-45 rounded bg-brand-neon lg:block" />
+                {backCards[0] && <HeroCard product={backCards[0]} className="top-9 left-6 hidden w-[17rem] -rotate-[8deg] lg:absolute lg:block" />}
+                {backCards[1] && <HeroCard product={backCards[1]} className="top-11 right-3 hidden w-[17rem] rotate-[7deg] lg:absolute lg:block" />}
+                <HeroCard
+                  product={featured}
+                  label={destacado.etiqueta}
+                  featured
+                  priority
+                  className="mx-auto w-full max-w-sm lg:absolute lg:top-48 lg:left-24 lg:w-80"
+                />
+              </div>
+            )}
           </div>
         </div>
       </section>

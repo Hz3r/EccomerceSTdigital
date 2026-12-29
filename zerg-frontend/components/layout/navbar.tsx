@@ -15,6 +15,7 @@ import {
   User,
   Zap,
   Coins,
+  Search,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -40,6 +41,9 @@ import { useDemoRewards } from "@/lib/demo/rewards-store";
 import { assetUrl } from "@/lib/site-settings";
 import { cn } from "@/lib/utils";
 
+/** Id del buscador del hero, para enfocarlo desde la cabecera. */
+export const HERO_SEARCH_ID = "hero-search";
+
 export function Navbar() {
   const { user, isLoading, logout } = useAuth();
   const { totalItems } = useCart();
@@ -54,12 +58,19 @@ export function Navbar() {
   // Menú en el orden elegido en el admin (Marca y header); algunos elementos son desplegables
   const menu = resolveMenu(header.menu, categories);
   const closeMobile = () => setMobileOpen(false);
+  // En la portada el buscador está en el hero: la cabecera solo lleva un acceso a él
+  const onHome = pathname === "/";
+  const focusHeroSearch = () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    document.getElementById(HERO_SEARCH_ID)?.focus({ preventScroll: true });
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        searchRef.current?.focus();
+        if (searchRef.current) searchRef.current.focus();
+        else focusHeroSearch();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -127,7 +138,18 @@ export function Navbar() {
 
         <Logo className="h-8 md:h-9" priority />
 
-        <SearchBox className="hidden max-w-xl flex-1 md:block" inputRef={searchRef} />
+        {onHome ? (
+          <button
+            type="button"
+            onClick={focusHeroSearch}
+            className="hidden h-10 items-center gap-2 rounded-xl border px-3.5 text-sm text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:flex"
+          >
+            <Search className="size-4" />
+            Buscar
+          </button>
+        ) : (
+          <SearchBox className="hidden max-w-xl flex-1 md:block" inputRef={searchRef} />
+        )}
 
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <ThemeToggle />
@@ -225,9 +247,11 @@ export function Navbar() {
         </div>
       </div>
 
-      <div className="px-4 pb-3 md:hidden">
-        <SearchBox />
-      </div>
+      {!onHome && (
+        <div className="px-4 pb-3 md:hidden">
+          <SearchBox />
+        </div>
+      )}
 
       <nav className="hidden border-t md:block" aria-label="Categorías">
         <DesktopMenu items={menu}>
