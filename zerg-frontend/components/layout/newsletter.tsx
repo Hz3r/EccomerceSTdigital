@@ -42,28 +42,28 @@ export function Newsletter() {
   };
 
   return (
-    <section className="relative px-4 py-16 md:px-6 md:py-24">
-      <div className="pointer-events-none absolute inset-0 bg-grid-soft [mask-image:radial-gradient(ellipse_at_center,black,transparent_70%)]" />
-      <div className="relative mx-auto max-w-4xl overflow-hidden rounded-3xl bg-brand-gradient shadow-[0_30px_60px_-20px_rgb(5_196_138/0.55)]">
+    <section className="mx-auto w-full max-w-7xl px-4 pt-14 pb-16 md:px-6 md:pt-16 md:pb-20">
+      <div className="relative overflow-hidden rounded-3xl bg-brand-gradient">
         {/* Cuadros decorativos inspirados en los rombos del logo */}
         <div className="absolute inset-y-0 right-0 w-1/2 bg-checker [mask-image:linear-gradient(to_left,black,transparent)]" />
-        <span className="absolute top-8 right-10 size-8 rotate-45 rounded-md bg-brand-yellow shadow-lg" />
-        <span className="absolute top-20 right-24 size-5 rotate-45 rounded bg-surface-ink/80" />
-        <span className="absolute right-14 bottom-10 size-6 rotate-45 rounded-md bg-brand-yellow/90" />
+        <span aria-hidden className="absolute top-5 right-6 size-5 rotate-45 rounded bg-brand-yellow" />
 
-        <div className="relative px-6 py-10 md:px-12 md:py-14">
-          <h2 className="max-w-md text-2xl font-extrabold tracking-tight text-brand-ink md:text-4xl">
+        <div className="relative grid items-center gap-x-10 gap-y-6 px-6 py-8 md:px-8 md:py-10 lg:grid-cols-[1fr_auto]">
+          <div>
+          <h2 className="max-w-md text-2xl font-extrabold tracking-tight text-brand-ink md:text-3xl">
             {boletin.titulo}
           </h2>
-          {boletin.descripcion && <p className="mt-3 max-w-sm text-sm text-brand-ink/75">{boletin.descripcion}</p>}
+          {boletin.descripcion && <p className="mt-2 max-w-sm text-sm text-brand-ink/75">{boletin.descripcion}</p>}
+          </div>
+          <div className="lg:w-[36rem]">
 
           {sent ? (
-            <p className="mt-8 inline-flex items-center gap-2 rounded-xl bg-surface-ink px-4 py-3 text-sm font-medium text-white">
+            <p className="inline-flex items-center gap-2 rounded-xl bg-surface-ink px-4 py-3 text-sm font-medium text-white">
               <Check className="size-4 text-brand" />
               {sent}
             </p>
           ) : (
-            <form onSubmit={submit} className="mt-8 flex max-w-xl flex-col gap-3 sm:flex-row">
+            <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row">
               <input
                 required
                 maxLength={80}
@@ -83,7 +83,7 @@ export function Newsletter() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Correo electrónico"
                 aria-label="Correo electrónico"
-                className="h-11 flex-1 rounded-xl border border-brand-ink/15 bg-white/90 px-4 text-sm text-brand-ink outline-none placeholder:text-brand-ink/50 focus:bg-white focus:ring-3 focus:ring-brand-ink/20"
+                className="h-11 min-h-11 rounded-xl sm:flex-1 border border-brand-ink/15 bg-white/90 px-4 text-sm text-brand-ink outline-none placeholder:text-brand-ink/50 focus:bg-white focus:ring-3 focus:ring-brand-ink/20"
               />
               <button
                 type="submit"
@@ -100,6 +100,7 @@ export function Newsletter() {
               {error}
             </p>
           )}
+          </div>
         </div>
       </div>
     </section>

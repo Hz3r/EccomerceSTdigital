@@ -14,7 +14,7 @@ import { ProductCover } from "@/components/product/product-cover";
 import { ProductTile } from "@/components/product/product-tile";
 import { CategorySpotlight } from "@/components/home/category-spotlight";
 import { ExploreCategories } from "@/components/home/explore-categories";
-import { GrowWithZerg } from "@/components/home/grow-with-zerg";
+import { GrowWithZerg, ZergShield } from "@/components/home/grow-with-zerg";
 import { hasNewArrivals, NewArrivals } from "@/components/home/new-arrivals";
 import { Rail } from "@/components/home/rail";
 import { SectionHeader } from "@/components/home/section-header";
@@ -394,7 +394,8 @@ export default function Home() {
       {/* Crece con ZERG */}
       {secciones.creceConZerg && (
       <section className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6 md:pt-20">
-        <SectionHeader title="Crece con ZERG" subtitle="Dos formas de ganar. Cero barreras para empezar." className="mb-6" />
+        <ZergShield />
+        <SectionHeader title="Crece con ZERG" subtitle="Dos formas de ganar. Cero barreras para empezar." className="mt-14 mb-6" />
         <GrowWithZerg />
       </section>
       )}
