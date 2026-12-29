@@ -102,10 +102,18 @@ export function ProductCover({ product, src, className, size = "md", showCategor
     >
       {/* Rombos del logo */}
       <span
-        className="absolute -right-6 -bottom-6 size-24 rotate-45 rounded-md opacity-15"
+        className="absolute -right-6 -bottom-6 size-24 rotate-45 rounded-md opacity-25"
         style={{ backgroundColor: cover.accent }}
       />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_15%,rgb(255_255_255/0.12),transparent_55%)]" />
+      <span
+        className="absolute top-4 right-5 size-4 rotate-45 rounded-[3px]"
+        style={{ backgroundColor: "var(--brand-yellow)" }}
+      />
+      <span
+        className="absolute top-9 right-10 size-2.5 rotate-45 rounded-[2px] opacity-80"
+        style={{ backgroundColor: cover.accent }}
+      />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_15%,rgb(255_255_255/0.22),transparent_55%)]" />
 
       <div className="relative flex h-full flex-col items-center justify-center gap-2 p-4 text-white transition-transform duration-500 group-hover:scale-105">
         <span

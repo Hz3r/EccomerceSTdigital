@@ -27,8 +27,8 @@ export function ExpiryBanner() {
 
   return (
     <>
-      <div role="region" aria-label="Aviso de vencimiento" className="border-b bg-card">
-        <div className="mx-auto flex w-full max-w-7xl items-center gap-3 px-4 py-1.5 text-[13px] md:px-6">
+      <div role="region" aria-label="Aviso de vencimiento" className="border-b border-orange-500/30 bg-orange-500/10">
+        <div className="mx-auto flex w-full max-w-7xl items-center gap-3 px-4 py-2 text-sm md:px-6">
           <AlarmClock className="size-4 shrink-0 text-orange-500" />
           <p className="min-w-0 flex-1">
             <b>
@@ -49,7 +49,7 @@ export function ExpiryBanner() {
           <button
             type="button"
             onClick={() => setRenewing(sub)}
-            className="shrink-0 rounded-full border border-orange-500/60 px-3 py-1 text-xs font-semibold text-orange-600 hover:bg-orange-500/10 dark:text-orange-400 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="shrink-0 rounded-full bg-orange-500 px-3 py-1 text-xs font-bold text-white hover:bg-orange-600 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             {expired ? "Reactivar" : "Renovar"}
           </button>

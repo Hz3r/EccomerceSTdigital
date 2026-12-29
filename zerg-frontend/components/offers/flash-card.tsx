@@ -62,7 +62,7 @@ export function FlashCard({ sale, endsAt }: { sale: FlashSale; endsAt: Date }) {
           </p>
         </div>
 
-        <Button className="mt-4 h-10 w-full rounded-xl font-semibold bg-muted text-foreground hover:bg-foreground hover:text-background" onClick={add}>
+        <Button className="mt-4 h-10 w-full rounded-xl font-semibold" onClick={add}>
           <ShoppingCart className="size-4" />
           Lo quiero
         </Button>

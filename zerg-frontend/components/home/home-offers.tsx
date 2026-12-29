@@ -23,7 +23,7 @@ export function HomeOffers() {
       <section aria-label="Ofertas de hoy" className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6 md:pt-20">
         <SectionHeader title="Ofertas de hoy" subtitle="Se van cuando el contador llega a cero." href="/ofertas" linkLabel="Todas las ofertas" className="mb-6" />
         <div className="grid gap-4 lg:grid-cols-4">
-          <article className="relative flex flex-col overflow-hidden rounded-3xl border bg-card">
+          <article className="relative flex flex-col overflow-hidden rounded-3xl bg-surface-ink text-white">
             <ProductCover product={deal.product} variant="tarjeta" size="md" className="aspect-[16/10] w-full rounded-none" />
             <div className="flex flex-1 flex-col p-4">
               <p className="inline-flex w-fit items-center gap-1 rounded-full bg-brand-yellow px-2.5 py-0.5 text-xs font-black text-brand-ink uppercase">
@@ -34,14 +34,14 @@ export function HomeOffers() {
                 {deal.product.nombre} · {deal.plan.duracion}
               </h3>
               <p className="mt-1 flex items-baseline gap-2">
-                <span className="text-2xl font-black tracking-tight">{formatPrice(deal.precio)}</span>
-                <span className="text-sm text-muted-foreground line-through">{formatPrice(deal.plan.precio)}</span>
-                <span className="text-xs font-bold text-amber-600 dark:text-brand-yellow">−{percentOff(deal.precio, deal.plan.precio)}%</span>
+                <span className="text-2xl font-black tracking-tight text-brand">{formatPrice(deal.precio)}</span>
+                <span className="text-sm text-white/50 line-through">{formatPrice(deal.plan.precio)}</span>
+                <span className="text-xs font-bold text-brand-yellow">−{percentOff(deal.precio, deal.plan.precio)}%</span>
               </p>
-              <p className="mt-2 flex-1 text-xs text-muted-foreground">
-                Termina en <Countdown to={midnight} className="text-foreground" />
+              <p className="mt-2 flex-1 text-xs text-white/60">
+                Termina en <Countdown to={midnight} className="text-white" />
               </p>
-              <Button className="mt-3 h-10 w-full rounded-xl font-semibold bg-muted text-foreground hover:bg-foreground hover:text-background" render={<Link href="/ofertas" />} nativeButton={false}>
+              <Button className="mt-3 h-10 w-full rounded-xl font-semibold" render={<Link href="/ofertas" />} nativeButton={false}>
                 Ver la oferta
               </Button>
             </div>
