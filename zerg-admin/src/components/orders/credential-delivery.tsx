@@ -60,10 +60,11 @@ export function CredentialDelivery({ orderId }: { orderId: string }) {
   const [results, setResults] = React.useState<{ canal: Canal; ok: boolean; mensaje: string }[] | null>(null)
   const liveVersion = useLiveVersion("orders")
 
+  const load = React.useCallback(() => api.get<{ data: DeliveryData }>(`/credentials/admin/orders/${orderId}`), [orderId])
+
   React.useEffect(() => {
     let cancelled = false
-    api
-      .get<{ data: DeliveryData }>(`/credentials/admin/orders/${orderId}`)
+    load()
       .then((res) => {
         if (cancelled) return
         setData(res.data.data)
@@ -74,7 +75,7 @@ export function CredentialDelivery({ orderId }: { orderId: string }) {
     return () => {
       cancelled = true
     }
-  }, [orderId, liveVersion])
+  }, [load, liveVersion])
 
   if (!data) {
     return (
@@ -88,16 +89,21 @@ export function CredentialDelivery({ orderId }: { orderId: string }) {
   // a una clave libre: guardar agrega otro, no reemplaza el que el cliente quizá ya vio.
   // Los que se están guardando no se mueven: el acceso que aparece puede ser el suyo.
   let moved = drafts
+  let movedErrors = itemError
   for (const item of data.items) {
     for (const c of item.credentials) {
       const key = draftKey(item.id, c.clave)
       const draft = moved[key]
       if (draft?.nuevo && !saving.includes(key)) {
-        moved = { ...omit(moved, key), [draftKey(item.id, freeClave(item, added[item.id] ?? [], moved))]: draft }
+        const next = draftKey(item.id, freeClave(item, added[item.id] ?? [], moved))
+        moved = { ...omit(moved, key), [next]: draft }
+        // El aviso de por qué no se guardó acompaña a lo escrito
+        if (movedErrors[key]) movedErrors = { ...omit(movedErrors, key), [next]: movedErrors[key] }
       }
     }
   }
   if (moved !== drafts) setDrafts(moved)
+  if (movedErrors !== itemError) setItemError(movedErrors)
 
   // Los guardados más los que están por guardarse. Un producto sin nada muestra el formulario principal vacío.
   const clavesOf = (item: Item) => {
@@ -135,12 +141,18 @@ export function CredentialDelivery({ orderId }: { orderId: string }) {
     setSaving((prev) => [...prev, key])
     setItemError((prev) => ({ ...prev, [key]: "" }))
     try {
-      const res = await api.put<{ data: Credential }>(`/credentials/admin/items/${itemId}/${target}`, { datos: draft.datos, titulo: draft.titulo, venceEn: draft.venceEn || null })
+      const res = await api.put<{ data: Credential }>(`/credentials/admin/items/${itemId}/${target}`, { datos: draft.datos, titulo: draft.titulo, venceEn: draft.venceEn || null, ...(draft.nuevo && { nuevo: true }) })
       const credential = res.data.data
       setCredentials(itemId, (list) => (list.some((c) => c.clave === target) ? list.map((c) => (c.clave === target ? credential : c)) : [...list, credential]))
       forget(itemId, clave)
     } catch (err) {
       setItemError((prev) => ({ ...prev, [key]: errorMessage(err, "No se pudo guardar") }))
+      // Ya había un acceso ahí: con la lista al día, lo escrito pasa a una clave libre
+      if ((err as { response?: { status?: number } }).response?.status === 409) {
+        await load()
+          .then((res) => setData(res.data.data))
+          .catch(() => {})
+      }
     } finally {
       setSaving((prev) => prev.filter((k) => k !== key))
     }

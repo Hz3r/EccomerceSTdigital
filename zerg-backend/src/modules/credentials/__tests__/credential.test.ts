@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import request from "supertest";
+import { Prisma } from "@prisma/client";
 import { mockPrisma } from "../../../test/mocks/prisma.mock.js";
 import { decrypt, encrypt } from "../../../utils/crypto.js";
 import { generateToken } from "../../../utils/token.js";
@@ -190,6 +191,41 @@ describe("Credenciales", () => {
     expect(llamada.where).toEqual({ orderItemId_clave: { orderItemId: "item-1", clave: "principal" } });
     expect(llamada.update.titulo).toBeUndefined();
     expect(llamada.update.origen).toBe("PANEL");
+  });
+
+  describe("con `nuevo` (el panel no vio ningún acceso con esa clave)", () => {
+    const nuevo = { datos: { usuario: "b@x.com" }, nuevo: true };
+
+    it("si no hay nada, lo crea sin usar upsert", async () => {
+      guardaLoQueRecibe();
+      mockPrisma.credential.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ id: "cred-9", actualizado: new Date(), ...data }));
+      const result = await credentialService.save("item-1", nuevo, "extra-2");
+      expect(mockPrisma.credential.create.mock.calls[0]![0].data).toMatchObject({ orderItemId: "item-1", clave: "extra-2", origen: "PANEL" });
+      expect(mockPrisma.credential.upsert).not.toHaveBeenCalled();
+      expect(result.clave).toBe("extra-2");
+    });
+
+    it("si ya hay uno, 409 y no escribe nada (también en la ruta sin clave)", async () => {
+      guardaLoQueRecibe();
+      mockPrisma.credential.create.mockRejectedValue(new Prisma.PrismaClientKnownRequestError("duplicado", { code: "P2002", clientVersion: "7" }));
+      const token = generateToken({ userId: "admin-1", email: "admin@test.com", rol: "ADMIN" });
+      for (const ruta of ["/api/credentials/admin/items/item-1/principal", "/api/credentials/admin/items/item-1"]) {
+        const res = await request(app).put(ruta).set("Authorization", `Bearer ${token}`).send(nuevo);
+        expect(res.status).toBe(409);
+        expect(res.body.message).toBe("Zerg acaba de poner un acceso aquí. Actualizamos la lista: revisa y vuelve a guardar");
+      }
+      expect(mockPrisma.credential.upsert).not.toHaveBeenCalled();
+      expect(mockPrisma.credential.update).not.toHaveBeenCalled();
+      expect(mockPrisma.credential.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("sin la marca se guarda como siempre, haya o no uno", async () => {
+      guardaLoQueRecibe();
+      await credentialService.save("item-1", { datos: { usuario: "b@x.com" }, nuevo: false });
+      await credentialService.save("item-1", { datos: { usuario: "b@x.com" } });
+      expect(mockPrisma.credential.upsert).toHaveBeenCalledTimes(2);
+      expect(mockPrisma.credential.create).not.toHaveBeenCalled();
+    });
   });
 
   it.each(["", "Con Espacios", "../x", "a".repeat(41)])("rechaza la clave %j", async (clave) => {

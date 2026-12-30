@@ -1,5 +1,6 @@
+import { Prisma } from "@prisma/client";
 import { getPrisma } from "../../config/database.js";
-import { BadRequestError, NotFoundError } from "../../errors/appError.js";
+import { BadRequestError, ConflictError, NotFoundError } from "../../errors/appError.js";
 import { emit } from "../../realtime/events.js";
 import { decrypt, encrypt } from "../../utils/crypto.js";
 import { emailConfigured, escapeHtml, sendEmail } from "../../utils/email.js";
@@ -159,11 +160,19 @@ export async function save(itemId: string, input: Record<string, unknown>, clave
   // Lo que guarda un admin queda como suyo (PANEL), aunque antes lo haya cargado Zerg
   const origen: Origen = "PANEL";
   const data = { datos: encrypt(JSON.stringify(parseDatos(input.datos))), venceEn: parseVence(input.venceEn), titulo: parseTitulo(input.titulo), origen };
-  const credential = await getPrisma().credential.upsert({
-    where: { orderItemId_clave: { orderItemId: itemId, clave } },
-    create: { orderItemId: itemId, clave, ...data },
-    update: data,
-  });
+  const nuevo = { orderItemId: itemId, clave, ...data };
+  // `nuevo`: el panel no vio ningún acceso con esta clave, así que solo se crea y nunca se pisa lo que haya
+  const credential =
+    input.nuevo === true
+      ? await getPrisma()
+          .credential.create({ data: nuevo })
+          .catch((err: unknown) => {
+            if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+              throw new ConflictError("Zerg acaba de poner un acceso aquí. Actualizamos la lista: revisa y vuelve a guardar");
+            }
+            throw err;
+          })
+      : await getPrisma().credential.upsert({ where: { orderItemId_clave: { orderItemId: itemId, clave } }, create: nuevo, update: data });
   emit("orders");
   return present(credential);
 }
