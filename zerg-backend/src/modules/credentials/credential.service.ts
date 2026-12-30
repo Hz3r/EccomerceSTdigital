@@ -271,7 +271,10 @@ export async function send(orderId: string, canalesInput: unknown) {
         );
         // Con todos los productos cubiertos, este fue el aviso final: Zerg no lo repite al completar
         if (avisado && conAccesos.length === order.items.length) {
-          await prisma.order.updateMany({ where: { id: order.id, accesosAvisadosEn: null }, data: { accesosAvisadosEn: new Date() } });
+          await prisma.order
+            .updateMany({ where: { id: order.id, accesosAvisadosEn: null }, data: { accesosAvisadosEn: new Date() } })
+            // El cliente ya fue avisado: no anotarlo no convierte el envío en un fallo
+            .catch((err: Error) => console.error("[credentials] No se pudo anotar el aviso:", err.message));
         }
         return "Publicado en Mis accesos";
       });

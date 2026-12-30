@@ -32,6 +32,7 @@ const mockPrisma = {
   credential: {
     findUnique: vi.fn(),
     findMany: vi.fn(),
+    create: vi.fn(),
     upsert: vi.fn(),
     update: vi.fn(),
     updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -58,7 +59,9 @@ const mockPrisma = {
     update: vi.fn(),
     updateMany: vi.fn(),
   },
-  $transaction: vi.fn(async (ops: unknown[]) => Promise.all(ops)),
+  // Acepta la lista de operaciones y la forma con función, que recibe este mismo simulacro como `tx`
+  $transaction: vi.fn(async (ops: unknown): Promise<unknown> => (typeof ops === "function" ? ops(mockPrisma) : Promise.all(ops as unknown[]))),
+  $queryRaw: vi.fn().mockResolvedValue([]),
   notification: {
     create: vi.fn().mockResolvedValue({}),
     findMany: vi.fn(),

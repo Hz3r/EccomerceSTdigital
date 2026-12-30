@@ -117,13 +117,20 @@ app.use("/api/credentials", credentialRoutes);
 app.use("/api/newsletter", newsletterRoutes);
 app.use("/api/bot", botRoutes);
 
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof AppError) {
     res.status(err.statusCode).json({
       success: false,
       message: err.message,
       ...(err.data && { data: err.data }),
     });
+    return;
+  }
+
+  // JSON mal escrito: el error trae el cuerpo entero, y ahí pueden viajar contraseñas. No se registra.
+  if ((err as { type?: string }).type === "entity.parse.failed") {
+    console.warn(`[api] JSON mal formado en ${req.method} ${req.path}`);
+    res.status(400).json({ success: false, message: "El cuerpo de la petición no es un JSON válido" });
     return;
   }
 

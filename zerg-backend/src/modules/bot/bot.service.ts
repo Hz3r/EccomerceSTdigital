@@ -1,4 +1,5 @@
 import { stat } from "fs/promises";
+import { Prisma } from "@prisma/client";
 import { getPrisma } from "../../config/database.js";
 import { BadRequestError, ConflictError, NotFoundError } from "../../errors/appError.js";
 import { emit } from "../../realtime/events.js";
@@ -202,34 +203,48 @@ export async function ponerAcceso(itemId: string, clave: string, input: Record<s
   const vistos = parseVistos(input.vistos);
   const venceEn = parseVence(input.venceEn);
   if (!venceEn) throw new BadRequestError("Falta la fecha de vencimiento");
+  const datos = parseDatos(input.datos);
+  // Zerg entrega cuentas: sin usuario o sin contraseña no hay acceso (el panel puede guardar otras cosas)
+  if (!datos.usuario || !datos.contrasena) throw new BadRequestError("Faltan el usuario o la contraseña");
   const data = {
-    datos: encrypt(JSON.stringify(parseDatos(input.datos))),
+    datos: encrypt(JSON.stringify(datos)),
     venceEn,
     titulo: parseTitulo(input.titulo),
     origen: "ZERG",
     publicadoEn: new Date(),
   };
+  const delPanel = () => new ConflictError("El panel ya puso un acceso en este producto", { motivo: "PANEL" });
 
-  const item = await getPrisma().orderItem.findUnique({
-    where: { id: itemId },
-    select: {
-      order: { select: { status: true, payments: { select: { estado: true } } } },
-      credentials: { select: { id: true, clave: true, origen: true } },
-    },
-  });
-  if (!item) throw new NotFoundError("Producto del pedido no encontrado");
-  if (!pedidoPagado(item.order)) throw sinPagar();
-  if (item.credentials.some((c) => c.origen === "PANEL" && (c.clave === clave || !vistos.includes(c.id)))) {
-    throw new ConflictError("El panel ya puso un acceso en este producto", { motivo: "PANEL" });
-  }
+  const id = await getPrisma().$transaction(async (tx) => {
+    // Con el producto bloqueado, un acceso nuevo (del panel o de Zerg) espera a que esto termine
+    await tx.$queryRaw`SELECT id FROM order_items WHERE id = ${itemId} FOR UPDATE`;
+    const item = await tx.orderItem.findUnique({
+      where: { id: itemId },
+      select: {
+        orderId: true,
+        order: { select: { status: true, payments: { select: { estado: true } } } },
+        credentials: { select: { id: true, clave: true, origen: true } },
+      },
+    });
+    if (!item) throw new NotFoundError("Producto del pedido no encontrado");
+    if (!pedidoPagado(item.order)) throw sinPagar();
+    if (item.credentials.some((c) => c.origen === "PANEL" && (c.clave === clave || !vistos.includes(c.id)))) throw delPanel();
 
-  const credential = await getPrisma().credential.upsert({
-    where: { orderItemId_clave: { orderItemId: itemId, clave } },
-    create: { orderItemId: itemId, clave, ...data },
-    update: data,
+    // El panel no espera para cambiar uno que ya existe: solo se escribe si sigue siendo de Zerg
+    const { count } = await tx.credential.updateMany({ where: { orderItemId: itemId, clave, origen: "ZERG" }, data });
+    if (count > 0) return item.credentials.find((c) => c.clave === clave)!.id;
+
+    const nuevo = await tx.credential.create({ data: { orderItemId: itemId, clave, ...data } }).catch((err: unknown) => {
+      // La clave ya existe y no es de Zerg
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") throw delPanel();
+      throw err;
+    });
+    // Llegó algo más: el aviso de "ya está todo" vuelve a quedar pendiente
+    await tx.order.updateMany({ where: { id: item.orderId }, data: { accesosAvisadosEn: null } });
+    return nuevo.id;
   });
   emit("orders");
-  return { id: credential.id, clave, publicado: true };
+  return { id, clave, publicado: true };
 }
 
 /** Da el pedido por entregado y avisa al cliente, una sola vez. */
@@ -262,8 +277,12 @@ export async function completar(orderId: string) {
     await avisarAccesosListos(order);
   } catch (err) {
     // Se suelta el candado para que el reintento de Zerg sí avise
-    await prisma.order.updateMany({ where: { id: order.id, accesosAvisadosEn: ahora }, data: { accesosAvisadosEn: null } });
+    await prisma.order
+      .updateMany({ where: { id: order.id, accesosAvisadosEn: ahora }, data: { accesosAvisadosEn: null } })
+      // Solo el id: si esto también falla, el error que sale sigue siendo el del aviso
+      .catch(() => console.error(`[bot] No se pudo soltar el candado del aviso del pedido ${order.id}`));
     throw err;
   }
-  return { avisado: true };
+  // Sin cuenta en la tienda no hay a quién avisar
+  return { avisado: Boolean(order.userId) };
 }

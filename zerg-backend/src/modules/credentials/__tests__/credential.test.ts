@@ -104,6 +104,17 @@ describe("Credenciales", () => {
     expect(mockPrisma.order.updateMany).toHaveBeenCalledWith({ where: { id: "ord-1", accesosAvisadosEn: null }, data: { accesosAvisadosEn: expect.any(Date) } });
   });
 
+  it("si no se puede anotar el aviso, el envío por la web no sale como fallido", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockPrisma.order.findUnique.mockResolvedValue(completo());
+    mockPrisma.order.updateMany.mockRejectedValueOnce(new Error("sin base"));
+    const { results } = await credentialService.send("ord-1", ["WEB"]);
+    expect(results).toEqual([{ canal: "WEB", ok: true, mensaje: "Publicado en Mis accesos" }]);
+    expect(mockPrisma.order.update).toHaveBeenCalledWith({ where: { id: "ord-1" }, data: { status: "ENVIADO" } });
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
+  });
+
   it("sin envío por la web no lo anota", async () => {
     process.env.RESEND_API_KEY = "re_test";
     process.env.EMAIL_FROM = "ZERG <accesos@zerg.pe>";
