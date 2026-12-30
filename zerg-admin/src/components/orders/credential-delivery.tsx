@@ -27,7 +27,22 @@ const CANALES: { key: Canal; label: string; icon: typeof Globe }[] = [
 const PRINCIPAL = "principal"
 
 const omit = <T,>(record: Record<string, T>, key: string) => Object.fromEntries(Object.entries(record).filter(([k]) => k !== key))
+type Item = DeliveryData["items"][number]
+
 const draftKey = (itemId: string, clave: string) => `${itemId}|${clave}`
+const draftsOf = (drafts: Record<string, Draft>, itemId: string) => Object.entries(drafts).filter(([k]) => k.startsWith(draftKey(itemId, "")))
+
+// Primero el principal y luego por número; las claves que no son extra-N quedan como llegaron (por creación)
+const rank = (clave: string) => (clave === PRINCIPAL ? 0 : Number(/^extra-(\d+)$/.exec(clave)?.[1] ?? 0.5))
+
+/** La primera extra-N que no usa ningún acceso ni formulario del producto. */
+function freeClave(item: Item, added: string[], drafts: Record<string, Draft>) {
+  const own = draftsOf(drafts, item.id)
+  const used = new Set([...item.credentials.map((c) => c.clave), ...added, ...own.flatMap(([k, d]) => [k.slice(draftKey(item.id, "").length), d.form])])
+  let n = 2
+  while (used.has(`extra-${n}`)) n++
+  return `extra-${n}`
+}
 const errorMessage = (err: unknown, fallback: string) =>
   (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? fallback
 
@@ -38,7 +53,7 @@ export function CredentialDelivery({ orderId }: { orderId: string }) {
   const [drafts, setDrafts] = React.useState<Record<string, Draft>>({})
   // Formularios agregados que todavía no se guardaron, por producto
   const [added, setAdded] = React.useState<Record<string, string[]>>({})
-  const [saving, setSaving] = React.useState<string | null>(null)
+  const [saving, setSaving] = React.useState<string[]>([])
   const [itemError, setItemError] = React.useState<Record<string, string>>({})
   const [canales, setCanales] = React.useState<Canal[]>(["WEB"])
   const [sending, setSending] = React.useState(false)
@@ -69,22 +84,36 @@ export function CredentialDelivery({ orderId }: { orderId: string }) {
     )
   }
 
+  // Si en vivo llega un acceso (Zerg) con la clave de uno nuevo que se está escribiendo, el borrador pasa
+  // a una clave libre: guardar agrega otro, no reemplaza el que el cliente quizá ya vio.
+  // Los que se están guardando no se mueven: el acceso que aparece puede ser el suyo.
+  let moved = drafts
+  for (const item of data.items) {
+    for (const c of item.credentials) {
+      const key = draftKey(item.id, c.clave)
+      const draft = moved[key]
+      if (draft?.nuevo && !saving.includes(key)) {
+        moved = { ...omit(moved, key), [draftKey(item.id, freeClave(item, added[item.id] ?? [], moved))]: draft }
+      }
+    }
+  }
+  if (moved !== drafts) setDrafts(moved)
+
   // Los guardados más los que están por guardarse. Un producto sin nada muestra el formulario principal vacío.
-  const clavesOf = (item: DeliveryData["items"][number]) => {
+  const clavesOf = (item: Item) => {
     const prefix = draftKey(item.id, "")
     // Con borrador también se muestra: si llega otro acceso en vivo, lo que se estaba escribiendo no se esconde
-    const drafted = Object.keys(drafts).filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length))
+    const drafted = draftsOf(drafts, item.id).map(([k]) => k.slice(prefix.length))
     const claves = [...new Set([...item.credentials.map((c) => c.clave), ...(added[item.id] ?? []), ...drafted])]
-    return claves.length ? claves : [PRINCIPAL]
+    return claves.length ? claves.sort((a, b) => rank(a) - rank(b)) : [PRINCIPAL]
   }
 
-  const addAccess = (item: DeliveryData["items"][number]) => {
+  const addAccess = (item: Item) => {
     const claves = clavesOf(item)
-    let n = 2
-    while (claves.includes(`extra-${n}`)) n++
+    const next = freeClave(item, claves, drafts)
     // Se anotan también los que ya se veían sin guardar, para que no desaparezcan al agregar otro
     const unsavedClaves = claves.filter((k) => !item.credentials.some((c) => c.clave === k))
-    setAdded((prev) => ({ ...prev, [item.id]: [...unsavedClaves, `extra-${n}`] }))
+    setAdded((prev) => ({ ...prev, [item.id]: [...unsavedClaves, next] }))
   }
 
   // Quita un formulario del panel (descartado o borrado), con su borrador
@@ -98,19 +127,22 @@ export function CredentialDelivery({ orderId }: { orderId: string }) {
   const setCredentials = (itemId: string, change: (list: Credential[]) => Credential[]) =>
     setData((prev) => prev && { ...prev, items: prev.items.map((i) => (i.id === itemId ? { ...i, credentials: change(i.credentials) } : i)) })
 
-  const save = async (itemId: string, clave: string, draft: Draft) => {
+  const save = async (item: Item, clave: string, draft: Draft) => {
+    const itemId = item.id
     const key = draftKey(itemId, clave)
-    setSaving(key)
+    // Un acceso nuevo nunca reemplaza uno que ya está guardado
+    const target = draft.nuevo && item.credentials.some((c) => c.clave === clave) ? freeClave(item, added[itemId] ?? [], drafts) : clave
+    setSaving((prev) => [...prev, key])
     setItemError((prev) => ({ ...prev, [key]: "" }))
     try {
-      const res = await api.put<{ data: Credential }>(`/credentials/admin/items/${itemId}/${clave}`, { datos: draft.datos, titulo: draft.titulo, venceEn: draft.venceEn || null })
+      const res = await api.put<{ data: Credential }>(`/credentials/admin/items/${itemId}/${target}`, { datos: draft.datos, titulo: draft.titulo, venceEn: draft.venceEn || null })
       const credential = res.data.data
-      setCredentials(itemId, (list) => (list.some((c) => c.clave === clave) ? list.map((c) => (c.clave === clave ? credential : c)) : [...list, credential]))
+      setCredentials(itemId, (list) => (list.some((c) => c.clave === target) ? list.map((c) => (c.clave === target ? credential : c)) : [...list, credential]))
       forget(itemId, clave)
     } catch (err) {
       setItemError((prev) => ({ ...prev, [key]: errorMessage(err, "No se pudo guardar") }))
     } finally {
-      setSaving(null)
+      setSaving((prev) => prev.filter((k) => k !== key))
     }
   }
 
@@ -162,23 +194,26 @@ export function CredentialDelivery({ orderId }: { orderId: string }) {
             <p className="text-sm font-semibold">
               {item.producto} <span className="font-normal text-muted-foreground">· {[item.plan, item.perfiles].filter(Boolean).join(" · ")}{item.cantidad > 1 ? ` ×${item.cantidad}` : ""}</span>
             </p>
-            {claves.map((clave) => {
+            {claves.map((clave, index) => {
               const key = draftKey(item.id, clave)
               const c = item.credentials.find((x) => x.clave === clave) ?? null
-              const draft = drafts[key] ?? toDraft(c)
+              const draft = drafts[key] ?? toDraft(c, clave)
+              const nombre = claves.length > 1 ? c?.titulo || `Acceso ${index + 1}` : undefined
               // El principal vacío de siempre no se descarta; los agregados (o uno huérfano) sí
               const discardable = !c && claves.length > 1 && (clave !== PRINCIPAL || item.credentials.length > 0)
               return (
                 <AccessForm
-                  key={clave}
+                  // Un formulario nuevo conserva su identidad si cambia de clave; el guardado que llega tiene la suya
+                  key={c && !drafts[key]?.nuevo ? c.id : `nuevo:${draft.form}`}
+                  nombre={nombre}
                   credential={c}
                   draft={draft}
                   dirty={Boolean(drafts[key])}
-                  saving={saving === key}
+                  saving={saving.includes(key)}
                   error={itemError[key]}
                   onChange={(next) => setDrafts((prev) => ({ ...prev, [key]: next }))}
-                  onSave={() => save(item.id, clave, draft)}
-                  onDelete={c ? () => remove(item.id, clave, c.titulo || item.producto) : undefined}
+                  onSave={() => save(item, clave, draft)}
+                  onDelete={c ? () => remove(item.id, clave, nombre ?? (c.titulo || item.producto)) : undefined}
                   onDiscard={discardable ? () => forget(item.id, clave) : undefined}
                 />
               )
