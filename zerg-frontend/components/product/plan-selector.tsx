@@ -13,7 +13,7 @@ interface PlanSelectorProps {
 
 export function PlanSelector({ plans, value, onChange }: PlanSelectorProps) {
   return (
-    <div role="radiogroup" aria-label="Plan" className="grid grid-cols-2 gap-2">
+    <div role="radiogroup" aria-label="Plan" className={cn("grid gap-2", plans.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
       {plans.map((plan) => {
         const selected = plan.id === value;
         const discount = discountPercent(plan);
@@ -25,7 +25,7 @@ export function PlanSelector({ plans, value, onChange }: PlanSelectorProps) {
             aria-checked={selected}
             onClick={() => onChange(plan.id)}
             className={cn(
-              "relative flex flex-col items-start rounded-xl border bg-background px-3.5 py-3 text-left transition-all",
+              "relative flex min-w-0 flex-col items-start rounded-xl border bg-background px-3 py-3 text-left transition-all",
               selected
                 ? "border-brand-strong ring-3 ring-brand/20"
                 : "hover:border-foreground/25"

@@ -4,15 +4,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
+  Check,
   ChevronRight,
   Ban,
   Heart,
   Info,
   Minus,
-  MonitorSmartphone,
   Plus,
   RefreshCw,
-  ShieldCheck,
   ShoppingCart,
   Zap,
 } from "lucide-react";
@@ -38,12 +37,6 @@ import { activePlans, averageRating, cheapestPlan, discountPercent, formatPrice,
 import { cn } from "@/lib/utils";
 import type { Product } from "@/types";
 
-const TABS = [
-  { id: "descripcion", label: "Qué incluye" },
-  { id: "como-funciona", label: "Cómo funciona" },
-  { id: "resenas", label: "Reseñas" },
-  { id: "preguntas", label: "Preguntas frecuentes" },
-] as const;
 
 export default function ProductDetailPage() {
   const params = useParams();
@@ -55,10 +48,6 @@ export default function ProductDetailPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [planId, setPlanId] = useState<string>();
   const [quantity, setQuantity] = useState(1);
-  // Con #resenas (desde una notificación o tras iniciar sesión para opinar) se abre esa pestaña.
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>(() =>
-    typeof window !== "undefined" && window.location.hash === "#resenas" ? "resenas" : "descripcion"
-  );
   const { isFavorite, toggle: toggleFavorite } = useFavorites();
 
   const jumpedToReviews = useRef(false);
@@ -101,13 +90,16 @@ export default function ProductDetailPage() {
       })
       .finally(() => {
         setIsLoading(false);
-        // El navegador no puede saltar a #resenas mientras la página carga: se hace al terminar.
-        if (!jumpedToReviews.current && window.location.hash === "#resenas") {
-          jumpedToReviews.current = true;
-          requestAnimationFrame(() => document.getElementById("resenas")?.scrollIntoView({ behavior: "smooth" }));
-        }
       });
   }, [slug, liveVersion, attempt]);
+
+  // El navegador no puede saltar a #resenas mientras la página carga: se hace cuando las reseñas ya están pintadas.
+  const loaded = Boolean(product) && !isLoading;
+  useEffect(() => {
+    if (!loaded || jumpedToReviews.current || window.location.hash !== "#resenas") return;
+    jumpedToReviews.current = true;
+    document.getElementById("resenas")?.scrollIntoView();
+  }, [loaded]);
 
   const plans = useMemo(() => (product ? activePlans(product) : []), [product]);
   const reviews = useMemo(() => (product?.reviews ?? []).filter((r) => r.isApproved), [product]);
@@ -205,9 +197,9 @@ export default function ProductDetailPage() {
           <span className="font-medium text-foreground">{product.nombre}</span>
         </nav>
 
-        <div className="mt-6 grid gap-8 lg:grid-cols-[1.5fr_1fr] lg:gap-12">
-          {/* Columna izquierda: Título → Galería → Descripción */}
-          <div className="flex flex-col gap-6">
+        <div className="mt-6 grid gap-6 lg:grid-cols-[1.5fr_1fr] lg:gap-x-12">
+          {/* Columna izquierda, arriba: título y galería */}
+          <div className="flex flex-col gap-6 lg:col-start-1">
             {/* Cabecera del producto */}
             <div>
               <p className="text-sm font-semibold text-brand-strong">{product.category?.nombre ?? "Digital"}</p>
@@ -241,18 +233,44 @@ export default function ProductDetailPage() {
               </div>
             </div>
 
-            {/* Galería */}
-            <div className="grid gap-3 sm:grid-cols-[1fr_100px]">
-              <ProductGallery product={product} />
-              <div className="hidden flex-col gap-3 sm:flex">
-                <InfoThumb icon={MonitorSmartphone} label="Multi-dispositivo" />
-                <InfoThumb icon={ShieldCheck} label="Garantía" />
-              </div>
-            </div>
+            <ProductGallery product={product} />
+          </div>
+
+          {/* Columna izquierda, abajo: en móvil va después de la caja de compra */}
+          <div className="order-last flex flex-col gap-6 lg:order-none lg:col-start-1">
+            {/* Qué incluye y cómo funciona: a la vista, sin pestañas */}
+            <section aria-labelledby="incluye-title" className="rounded-2xl border bg-card p-5 md:p-6">
+              <h2 id="incluye-title" className="text-lg font-bold tracking-tight">Qué incluye</h2>
+              <ul className="mt-3 grid gap-2.5 text-sm text-muted-foreground sm:grid-cols-2">
+                {productIncluye(product).map((li) => (
+                  <li key={li} className="flex gap-2.5">
+                    <Check className="mt-0.5 size-4 shrink-0 text-brand-strong dark:text-brand-bright" />
+                    {li}
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section aria-labelledby="pasos-title">
+              <h2 id="pasos-title" className="text-lg font-bold tracking-tight">Cómo funciona</h2>
+              <ol className="mt-3 grid gap-3 sm:grid-cols-2">
+                {productPasos(product).map((s, i) => (
+                  <li key={`${i}-${s.titulo}`} className="flex gap-3.5 rounded-2xl border bg-card p-4">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-ink text-sm font-black text-brand">
+                      {i + 1}
+                    </span>
+                    <span>
+                      <span className="block text-sm font-semibold">{s.titulo}</span>
+                      <span className="mt-0.5 block text-sm text-muted-foreground">{s.texto}</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
           </div>
 
           {/* Caja de compra — columna derecha sticky */}
-          <aside className="self-start rounded-2xl border border-border bg-card p-5 shadow-xl md:p-6 lg:sticky lg:top-36">
+          <aside className="self-start rounded-2xl border border-border bg-card p-5 shadow-xl md:p-6 lg:sticky lg:top-36 lg:col-start-2 lg:row-span-2 lg:row-start-1">
             {soldOut && (
               <div role="status" className="mb-5 flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-3.5">
                 <Ban className="mt-0.5 size-5 shrink-0 text-destructive" />
@@ -269,7 +287,9 @@ export default function ProductDetailPage() {
               <>
                 <div className="flex items-baseline justify-between gap-3">
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Desde</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+                      {quantity > 1 ? `${quantity} × ${planLabel(plan)}` : planLabel(plan)}
+                    </p>
                     <p className="text-4xl font-black tracking-tight text-foreground">{formatPrice(plan.precio * quantity)}</p>
                   </div>
                   {plan.precioOriginal && plan.precioOriginal > plan.precio ? (
@@ -278,7 +298,7 @@ export default function ProductDetailPage() {
                       <span className="ml-1.5 rounded-full bg-brand-yellow px-2 py-0.5 text-xs font-bold text-brand-ink">-{discountPercent(plan)}%</span>
                     </div>
                   ) : (
-                    <p className="pb-1 text-sm text-muted-foreground">por {planLabel(plan)}</p>
+                    <p className="pb-1 text-sm text-muted-foreground">Pago único</p>
                   )}
                 </div>
                 <MemberPrice price={plan.precio * quantity} />
@@ -363,104 +383,59 @@ export default function ProductDetailPage() {
         </div>
       </div>
 
-      {/* Pestañas */}
-      <section id="resenas" className="mt-14 scroll-mt-28 border-t bg-muted/40">
-        <div className="mx-auto max-w-7xl px-4 md:px-6">
-          <div role="tablist" className="scrollbar-none -mx-4 flex overflow-x-auto px-4 md:mx-0 md:px-0">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                role="tab"
-                type="button"
-                aria-selected={tab === t.id}
-                onClick={() => setTab(t.id)}
-                className={cn(
-                  "relative shrink-0 px-5 py-4 text-sm font-semibold transition-colors md:flex-1",
-                  tab === t.id
-                    ? "bg-background text-foreground after:absolute after:inset-x-0 after:top-0 after:h-0.5 after:bg-brand"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {t.label}
-                {t.id === "resenas" && reviews.length > 0 && ` (${reviews.length})`}
-              </button>
+      {/* Reseñas y preguntas: misma rejilla que arriba */}
+      <div className="mx-auto mt-14 grid w-full max-w-7xl gap-10 px-4 md:px-6 lg:grid-cols-[1.5fr_1fr] lg:gap-12">
+        <section id="resenas" aria-labelledby="resenas-title" className="scroll-mt-40">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="resenas-title" className="text-xl font-bold tracking-tight">Reseñas</h2>
+            {rating && (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Rating value={rating.value} />
+                <span>
+                  {rating.value.toFixed(1)} · {rating.count} {rating.count === 1 ? "reseña" : "reseñas"}
+                </span>
+              </div>
+            )}
+          </div>
+          <div className="mt-4 space-y-5">
+            <ReviewForm productId={product.id} slug={product.slug} />
+            {reviews.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Aún no hay reseñas publicadas para este producto.</p>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {reviews.map((r) => (
+                  <figure key={r.id} className="rounded-2xl border bg-card p-5">
+                    <Rating value={r.puntuacion} />
+                    {r.comentario && <blockquote className="mt-3 text-sm">“{r.comentario}”</blockquote>}
+                    <figcaption className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
+                      <span className="flex size-7 items-center justify-center rounded-full bg-brand/15 font-bold text-brand-strong">
+                        {r.user?.nombre?.charAt(0) ?? "?"}
+                      </span>
+                      {r.user?.nombre ?? "Cliente"}
+                    </figcaption>
+                    {r.respuesta && <StoreReply text={r.respuesta} />}
+                  </figure>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section aria-labelledby="faq-title">
+          <h2 id="faq-title" className="text-xl font-bold tracking-tight">Preguntas frecuentes</h2>
+          <div className="mt-4 divide-y rounded-2xl border bg-card">
+            {productFaqs(product).map((f) => (
+              <details key={f.pregunta} className="group px-5">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                  {f.pregunta}
+                  <Plus className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-45" />
+                </summary>
+                <p className="pb-4 text-sm whitespace-pre-line text-muted-foreground">{f.respuesta}</p>
+              </details>
             ))}
           </div>
-        </div>
-        <div className="bg-background">
-          <div role="tabpanel" className="mx-auto max-w-7xl px-4 py-10 md:px-6">
-            {tab === "descripcion" && (
-              <div className="max-w-3xl space-y-6 text-sm leading-relaxed">
-                {/* La descripción ya se muestra bajo el título: aquí solo lo que incluye, sin repetirla. */}
-                <div>
-                  <h3 className="font-bold">¿Qué incluye?</h3>
-                  <ul className="mt-2 space-y-1.5 text-muted-foreground">
-                    {productIncluye(product).map((li) => (
-                      <li key={li} className="flex gap-2">
-                        <span className="mt-1.5 size-1.5 shrink-0 rotate-45 bg-brand" />
-                        {li}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            )}
-
-            {tab === "como-funciona" && (
-              <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {productPasos(product).map((s, i) => (
-                  <li key={`${i}-${s.titulo}`} className="rounded-2xl border p-5">
-                    <span className="flex size-9 items-center justify-center rounded-lg bg-surface-ink text-sm font-black text-brand">
-                      {i + 1}
-                    </span>
-                    <p className="mt-4 font-semibold">{s.titulo}</p>
-                    <p className="mt-1 text-sm text-muted-foreground">{s.texto}</p>
-                  </li>
-                ))}
-              </ol>
-            )}
-
-            {tab === "resenas" && (
-              <div className="space-y-6">
-                <ReviewForm productId={product.id} slug={product.slug} />
-                {reviews.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Aún no hay reseñas publicadas para este producto.</p>
-              ) : (
-                <div className="grid gap-4 md:grid-cols-3">
-                  {reviews.map((r) => (
-                    <figure key={r.id} className="rounded-2xl border p-5">
-                      <Rating value={r.puntuacion} />
-                      {r.comentario && <blockquote className="mt-3 text-sm">“{r.comentario}”</blockquote>}
-                      <figcaption className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
-                        <span className="flex size-7 items-center justify-center rounded-full bg-brand/15 font-bold text-brand-strong">
-                          {r.user?.nombre?.charAt(0) ?? "?"}
-                        </span>
-                        {r.user?.nombre ?? "Cliente"}
-                      </figcaption>
-                      {r.respuesta && <StoreReply text={r.respuesta} />}
-                    </figure>
-                  ))}
-                </div>
-              )}
-              </div>
-            )}
-
-            {tab === "preguntas" && (
-              <div className="max-w-3xl divide-y rounded-2xl border">
-                {productFaqs(product).map((f) => (
-                  <details key={f.pregunta} className="group px-5">
-                    <summary className="flex cursor-pointer list-none items-center justify-between py-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-                      {f.pregunta}
-                      <Plus className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-45" />
-                    </summary>
-                    <p className="pb-4 text-sm whitespace-pre-line text-muted-foreground">{f.respuesta}</p>
-                  </details>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
       {related.length > 0 && (
         <div className="mx-auto w-full max-w-7xl px-4 pt-10 md:px-6">
@@ -470,15 +445,6 @@ export default function ProductDetailPage() {
 
       <Newsletter />
     </>
-  );
-}
-
-function InfoThumb({ icon: Icon, label }: { icon: React.ComponentType<{ className?: string }>; label: string }) {
-  return (
-    <div className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-2xl border bg-card p-2 text-center">
-      <Icon className="size-5 text-brand-strong" />
-      <span className="text-[10px] leading-tight font-medium text-muted-foreground">{label}</span>
-    </div>
   );
 }
 
