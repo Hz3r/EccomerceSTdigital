@@ -256,6 +256,13 @@ async function findIzipayPayment(answer: ReturnType<typeof izipay.parseAnswer>) 
   return getPrisma().payment.findFirst({ where: { metodo: "IZIPAY", order: { numeroOrden: answer.orderId } }, include: { order: true } });
 }
 
+/** ¿Se pagó con una tarjeta de prueba? `null` = no se sabe (los pagos con tarjeta de antes de guardar el modo). */
+export function esDePrueba(p: { metodo: MetodoPago; detalle: unknown }): boolean | null {
+  if (p.metodo !== "IZIPAY") return false;
+  const modo = (p.detalle as { modo?: unknown } | null | undefined)?.modo;
+  return modo === "TEST" ? true : modo === "PRODUCTION" ? false : null;
+}
+
 async function settleIzipay(answer: ReturnType<typeof izipay.parseAnswer>, origen: string) {
   if (!answer.paid) {
     console.warn(`[izipay] ${origen}: pedido ${answer.orderId} sin pagar (${answer.status ?? "sin estado"}).`);
@@ -271,10 +278,12 @@ async function settleIzipay(answer: ReturnType<typeof izipay.parseAnswer>, orige
     console.error(`[izipay] ${origen}: el monto no coincide en ${answer.orderId}: cobrado ${answer.amountCents} ${answer.currency}, esperado ${Math.round(Number(payment.monto) * 100)} PEN.`);
     return null;
   }
+  // Si la respuesta no dice el modo, una contraseña de prueba lo delata; sin eso no se adivina que fue de verdad.
+  const modo = answer.modo ?? (izipay.izipayConfig()?.password.startsWith("testpassword_") ? "TEST" : null);
   return markPaid(payment, {
     referencia: answer.transactionId,
     origen,
-    detalle: { proveedor: "izipay", transaccion: answer.transactionId ?? null, estado: answer.status ?? null },
+    detalle: { proveedor: "izipay", transaccion: answer.transactionId ?? null, estado: answer.status ?? null, modo },
   });
 }
 

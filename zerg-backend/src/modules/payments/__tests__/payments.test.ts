@@ -207,6 +207,57 @@ describe("Izipay", () => {
     expect(mockPrisma.payment.update).not.toHaveBeenCalled();
     expect(mockPrisma.notification.create).not.toHaveBeenCalled();
   });
+
+  describe("tarjetas de prueba", () => {
+    // Paga por IPN con ese `orderDetails.mode` y esa contraseña de la API; devuelve lo que se guardó.
+    const pagar = async (mode: string | undefined, password = "testpassword_abc") => {
+      configure();
+      process.env.IZIPAY_PASSWORD = password;
+      mockPrisma.payment.findUnique.mockResolvedValue(payment({ metodo: "IZIPAY" }));
+      const orderDetails = { orderId: "ORD-1", orderTotalAmount: 2490, orderCurrency: "PEN", metadata: { paymentId: payment().id }, mode };
+      await paymentService.handleIzipayIpn(ipnBody(answer({ orderDetails }), password));
+      return mockPrisma.payment.update.mock.calls.at(-1)?.[0].data;
+    };
+    const guardado = (modo: string | null) =>
+      expect.objectContaining({ estado: "PAGADO", detalle: { proveedor: "izipay", transaccion: "tx-1", estado: "AUTHORISED", modo } });
+
+    it("guarda que fue de prueba y el pedido queda pagado igual que siempre", async () => {
+      expect(await pagar("TEST")).toEqual(guardado("TEST"));
+    });
+
+    it("guarda que fue de verdad, aunque la contraseña sea de prueba", async () => {
+      expect(await pagar("PRODUCTION")).toEqual(guardado("PRODUCTION"));
+    });
+
+    it("sin `mode`, la contraseña de prueba lo delata", async () => {
+      expect(await pagar(undefined)).toEqual(guardado("TEST"));
+    });
+
+    it("sin `mode` y con otra contraseña no adivina", async () => {
+      expect(await pagar(undefined, "prodpassword_abc")).toEqual(guardado(null));
+    });
+
+    it("un `mode` desconocido cuenta como si no viniera", async () => {
+      expect(await pagar("OTRO")).toEqual(guardado("TEST"));
+      expect(await pagar("OTRO", "prodpassword_abc")).toEqual(guardado(null));
+    });
+
+    it("esDePrueba: el pago directo y Binance nunca son de prueba", () => {
+      expect(paymentService.esDePrueba({ metodo: "DIRECTO", detalle: null })).toBe(false);
+      expect(paymentService.esDePrueba({ metodo: "BINANCE_PAY", detalle: { montoUsdt: 6.64 } })).toBe(false);
+    });
+
+    it("esDePrueba: con tarjeta, lo dice el modo guardado", () => {
+      expect(paymentService.esDePrueba({ metodo: "IZIPAY", detalle: { modo: "TEST" } })).toBe(true);
+      expect(paymentService.esDePrueba({ metodo: "IZIPAY", detalle: { modo: "PRODUCTION" } })).toBe(false);
+    });
+
+    it("esDePrueba: si no se sabe (pagos de antes), es null", () => {
+      for (const detalle of [null, undefined, "TEST", 5, [], {}, { proveedor: "izipay" }, { modo: null }, { modo: "OTRO" }]) {
+        expect(paymentService.esDePrueba({ metodo: "IZIPAY", detalle })).toBeNull();
+      }
+    });
+  });
 });
 
 describe("Binance Pay", () => {
