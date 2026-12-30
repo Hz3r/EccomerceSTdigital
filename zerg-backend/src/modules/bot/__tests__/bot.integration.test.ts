@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { unlink, writeFile } from "fs/promises";
 import { inspect } from "util";
@@ -156,6 +157,8 @@ describe("GET /api/bot/orders", () => {
                 medio: "Yape",
                 referencia: "123456",
                 tieneComprobante: true,
+                // sha256 de "captura.png", nunca el nombre del archivo
+                comprobanteId: createHash("sha256").update("captura.png").digest("hex").slice(0, 16),
                 dePrueba: false,
                 actualizado: "2026-12-30T11:00:00.000Z",
               },
@@ -189,6 +192,21 @@ describe("GET /api/bot/orders", () => {
         ],
       },
     });
+  });
+
+  it("el mismo pago con otra captura tiene otro comprobanteId; sin captura, null", async () => {
+    const leer = async (comprobante: string | null) => {
+      mockPrisma.order.findMany.mockResolvedValue([orden({ payments: [pago({ comprobante })] })]);
+      return (await pedir("/api/bot/orders")).body.data.pedidos[0].pagos[0];
+    };
+    const antes = await leer("primera.png");
+    const despues = await leer("segunda.png");
+    expect(antes.id).toBe(despues.id);
+    expect(antes.comprobanteId).toMatch(/^[0-9a-f]{16}$/);
+    expect(despues.comprobanteId).toMatch(/^[0-9a-f]{16}$/);
+    expect(despues.comprobanteId).not.toBe(antes.comprobanteId);
+    expect(JSON.stringify(antes)).not.toContain("primera");
+    expect((await leer(null)).comprobanteId).toBeNull();
   });
 
   it("los pagos van del más nuevo al más viejo y los accesos del más viejo al más nuevo", async () => {

@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 import { stat } from "fs/promises";
 import { Prisma } from "@prisma/client";
 import { getPrisma } from "../../config/database.js";
@@ -31,6 +32,8 @@ export interface PedidoBot {
     medio: string | null;
     referencia: string | null;
     tieneComprobante: boolean;
+    /** Cambia cuando el cliente sube otra captura sobre el mismo pago; null sin captura. */
+    comprobanteId: string | null;
     dePrueba: boolean | null;
     actualizado: string;
   }[];
@@ -103,6 +106,9 @@ function parseIds(value: unknown) {
   return ids;
 }
 
+// Una huella del nombre del archivo: distingue las capturas sin revelar el nombre, que es interno.
+const comprobanteId = (archivo: string | null) => (archivo ? createHash("sha256").update(archivo).digest("hex").slice(0, 16) : null);
+
 // El medio (Yape, Plin, transferencia) solo lo elige el cliente en el pago directo.
 function medioDe(p: { metodo: string; detalle: unknown }) {
   if (p.metodo !== "DIRECTO") return null;
@@ -150,6 +156,7 @@ export async function orders(idsInput: unknown): Promise<PedidoBot[]> {
       medio: medioDe(p),
       referencia: p.referencia,
       tieneComprobante: Boolean(p.comprobante),
+      comprobanteId: comprobanteId(p.comprobante),
       dePrueba: esDePrueba(p),
       actualizado: p.actualizado.toISOString(),
     })),
