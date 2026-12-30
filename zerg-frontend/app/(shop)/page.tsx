@@ -24,6 +24,7 @@ import { WatchThisWeek } from "@/components/home/watch-this-week";
 import { ArticleCard } from "@/components/community/article-card";
 import { ARTICLES } from "@/lib/demo/community-data";
 import { Newsletter } from "@/components/layout/newsletter";
+import { RevealMark } from "@/components/ui/reveal";
 import { HeroDeck } from "@/components/home/hero-deck";
 import { SearchBox } from "@/components/layout/search-box";
 import { HERO_SEARCH_ID } from "@/components/layout/navbar";
@@ -183,6 +184,7 @@ export default function Home() {
           {/* Lo más buscado */}
           {secciones.masBuscado && (
           <section className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6 md:pt-20">
+            <RevealMark />
             <SectionHeader
               title="Lo más buscado"
               subtitle="Las categorías favoritas de nuestros clientes"
@@ -196,6 +198,7 @@ export default function Home() {
           {/* Tendencias */}
           {secciones.tendencias && trending.length > 0 && (
             <section className="mt-16 border-y bg-muted/50 py-14 md:mt-20">
+              <RevealMark />
               <div className="mx-auto max-w-7xl px-4 md:px-6">
                 <SectionHeader
                   title="Tendencias de la semana"
@@ -217,6 +220,7 @@ export default function Home() {
           {/* Carruseles por categoría */}
           {secciones.carruseles && (
           <div className="mx-auto w-full max-w-7xl space-y-14 px-4 pt-16 md:px-6 md:pt-20">
+            <RevealMark />
             {portada.carruseles.map((slug) => {
               const items = products.filter((p) => p.category?.slug === slug).slice(0, 12);
               const category = categories.find((c) => c.slug === slug);
@@ -243,6 +247,7 @@ export default function Home() {
       {/* Plataformas */}
       {secciones.plataformas && portada.plataformas.length > 0 && (
       <section className="mt-16 border-y bg-muted/50 py-10 md:mt-20">
+        <RevealMark />
         <div className="mx-auto max-w-7xl px-4 md:px-6">
           <h2 className="text-2xl font-extrabold tracking-tight md:text-3xl">Plataformas</h2>
         </div>
@@ -281,6 +286,7 @@ export default function Home() {
           {/* Explorar categorías */}
           {secciones.categorias && (
           <section className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6 md:pt-20">
+            <RevealMark />
             <SectionHeader
               title="Explora por categoría"
               subtitle="Todo lo digital que necesitas, ordenado para que lo encuentres rápido"
@@ -293,6 +299,7 @@ export default function Home() {
           {/* Opiniones */}
           {secciones.opiniones && reviews.length > 0 && (
             <section className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6 md:pt-20">
+              <RevealMark />
               <SectionHeader
                 title="Opiniones de clientes"
                 subtitle="Lo que opinan quienes ya compraron en ZERG"
@@ -305,6 +312,7 @@ export default function Home() {
           {/* Recién llegados */}
           {secciones.recienLlegados && hasRecientes && (
           <section className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6 md:pt-20">
+            <RevealMark />
             <SectionHeader
               title={recientes.titulo || "Recién llegados"}
               subtitle={recientes.subtitulo}
@@ -321,6 +329,7 @@ export default function Home() {
 
       {/* Últimas novedades */}
       <section aria-label="Últimas novedades" className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6 md:pt-20">
+        <RevealMark />
         <SectionHeader title="Últimas novedades" subtitle="Estrenos, guías y lo nuevo de la tienda." href="/novedades" linkLabel="Ver todas" className="mb-6" />
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {ARTICLES.slice(0, 3).map((article) => (
@@ -334,6 +343,7 @@ export default function Home() {
       {/* Crece con ZERG */}
       {secciones.creceConZerg && (
       <section className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6 md:pt-20">
+        <RevealMark />
         <ZergShield />
         <SectionHeader title="Crece con ZERG" subtitle="Dos formas de ganar. Cero barreras para empezar." className="mt-14 mb-6" />
         <GrowWithZerg />

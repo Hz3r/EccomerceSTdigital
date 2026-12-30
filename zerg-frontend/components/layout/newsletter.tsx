@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, Loader2, Send } from "lucide-react";
+import { RevealMark } from "@/components/ui/reveal";
 import { useAuth } from "@/hooks/useAuth";
 import { useSite } from "@/hooks/useSiteSettings";
 import api from "@/lib/axios";
@@ -43,6 +44,7 @@ export function Newsletter() {
 
   return (
     <section className="mx-auto w-full max-w-7xl px-4 pt-14 pb-16 md:px-6 md:pt-16 md:pb-20">
+      <RevealMark />
       <div className="relative overflow-hidden rounded-3xl bg-brand-gradient">
         {/* Cuadros decorativos inspirados en los rombos del logo */}
         <div className="absolute inset-y-0 right-0 w-1/2 bg-checker [mask-image:linear-gradient(to_left,black,transparent)]" />

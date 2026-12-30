@@ -349,3 +349,14 @@
 @media (prefers-reduced-motion: reduce) {
   .rank-shine, .rank-rays, .rank-float { animation: none; }
 }
+
+/* Secciones que aparecen al llegar a ellas con el scroll (ver components/ui/reveal.tsx) */
+[data-reveal] {
+  transition:
+    opacity 600ms ease-out,
+    translate 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-reveal="hidden"] {
+  opacity: 0;
+  translate: 0 28px;
+}

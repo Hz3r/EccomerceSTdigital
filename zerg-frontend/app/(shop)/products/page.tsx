@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronRight, LayoutGrid, List, Search, SlidersHorizontal, X } from "lucide-react";
@@ -29,6 +29,26 @@ const SORTS = [
   { id: "name", label: "Nombre (A-Z)" },
 ];
 const PAGE_SIZE = 12;
+
+/**
+ * Carga la siguiente tanda de productos poco antes de llegar al final de la lista.
+ * Lo ya cargado se queda: al volver a subir no se repite nada. El botón sigue ahí por si acaso.
+ */
+function AutoLoad({ step, onLoad }: { step: number; onLoad: () => void }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const load = useRef(onLoad);
+  useEffect(() => {
+    load.current = onLoad;
+  });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && load.current(), { rootMargin: "500px 0px" });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [step]);
+  return <span ref={ref} aria-hidden />;
+}
 
 export default function ProductsPage() {
   return (
@@ -301,6 +321,7 @@ function Catalog({ params }: { params: URLSearchParams }) {
                   </div>
                   {visible < results.length && (
                     <div className="mt-8 flex justify-center">
+                      <AutoLoad step={visible} onLoad={() => setVisible((v) => v + PAGE_SIZE)} />
                       <Button className="h-10 rounded-lg px-6 font-semibold" onClick={() => setVisible((v) => v + PAGE_SIZE)}>
                         Cargar más productos
                       </Button>
