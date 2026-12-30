@@ -112,7 +112,7 @@ export function normalizePhone(value: unknown) {
   const raw = typeof value === "string" ? value.trim() : "";
   const digits = raw.replace(/\D/g, "");
   if (digits.length < 9 || digits.length > 15) {
-    throw new BadRequestError("Escribe tu número de WhatsApp (ej. 987 654 321): ahí te enviamos tus accesos");
+    throw new BadRequestError("Escribe tu número de WhatsApp (ej. 987 654 321): ahí te avisamos cuando estén tus accesos");
   }
   return raw.startsWith("+") ? `+${digits}` : digits;
 }

@@ -19,7 +19,7 @@ const comoComprar: PageTemplate = {
     {
       tipo: "texto",
       texto:
-        "Comprar en {tienda} es rápido y seguro. No necesitas escribirnos: eliges tu servicio, pagas desde tu celular y tus accesos llegan a tu cuenta, a tu correo y a tu WhatsApp.",
+        "Comprar en {tienda} es rápido y seguro. No necesitas escribirnos: eliges tu servicio, pagas desde tu celular y tus accesos aparecen en Mi cuenta → Mis accesos, con aviso por WhatsApp.",
     },
     { tipo: "titulo", texto: "Compra en 4 pasos" },
     {
@@ -28,7 +28,7 @@ const comoComprar: PageTemplate = {
         { titulo: "Elige tu servicio", texto: "Busca el servicio (Netflix, Spotify, Canva…), elige el plan y la duración y toca **Añadir al carrito**." },
         { titulo: "Ingresa o crea tu cuenta", texto: "Puedes entrar con tu correo o con Google en un toque. Tu carrito se mantiene." },
         { titulo: "Paga como prefieras", texto: "Yape, Plin, transferencia, tarjeta o Binance Pay. Si pagas con Yape o Plin, sube la captura de la constancia desde tu galería o tomando una foto." },
-        { titulo: "Recibe tus accesos", texto: "Cuando confirmamos el pago, tus accesos aparecen en **Mi cuenta → Mis accesos** y te los enviamos por correo y WhatsApp." },
+        { titulo: "Recibe tus accesos", texto: "Cuando confirmamos el pago, tus accesos aparecen en **Mi cuenta → Mis accesos** y te avisamos por WhatsApp." },
       ],
     },
     { tipo: "aviso", variante: "exito", texto: "Confirmamos los pagos en pocos minutos dentro de nuestro horario de atención: {horario}." },
@@ -67,7 +67,7 @@ const preguntasFrecuentes: PageTemplate = {
       tipo: "faq",
       titulo: "Entregas y accesos",
       items: [
-        { pregunta: "¿Cómo recibo mis accesos?", respuesta: "En **Mi cuenta → Mis accesos**, por correo y por WhatsApp. Te avisamos con una notificación en cuanto están listos." },
+        { pregunta: "¿Cómo recibo mis accesos?", respuesta: "En **Mi cuenta → Mis accesos**. Te avisamos por WhatsApp y con una notificación en cuanto están listos." },
         { pregunta: "¿Puedo cambiar la contraseña de la cuenta?", respuesta: "No. Si el servicio es una cuenta compartida o un perfil, cambiar la contraseña, el correo o los perfiles anula la garantía. Sigue siempre las indicaciones que vienen con tus accesos." },
         { pregunta: "¿En cuántos dispositivos puedo usarlo?", respuesta: "Depende del plan. La cantidad de pantallas o dispositivos se indica en la descripción de cada plan." },
       ],
@@ -127,7 +127,7 @@ const terminos: PageTemplate = {
     { tipo: "titulo", texto: "2. Cuenta y compras" },
     { tipo: "texto", texto: "- Para comprar debes crear una cuenta con datos verdaderos y mantener tu contraseña en secreto.\n- Los precios están en soles (S/) e incluyen los impuestos aplicables.\n- Un pedido se confirma cuando verificamos el pago completo." },
     { tipo: "titulo", texto: "3. Entrega" },
-    { tipo: "texto", texto: "Entregamos los accesos en tu cuenta, por correo y por WhatsApp, normalmente en minutos después de confirmar el pago y dentro de nuestro horario ({horario})." },
+    { tipo: "texto", texto: "Entregamos los accesos en Mi cuenta → Mis accesos y te avisamos por WhatsApp, normalmente en minutos después de confirmar el pago y dentro de nuestro horario ({horario})." },
     { tipo: "titulo", texto: "4. Uso correcto" },
     { tipo: "texto", texto: "- Usa los accesos solo en la cantidad de dispositivos de tu plan.\n- No cambies contraseñas, correos, perfiles ni datos de la cuenta.\n- No revendas ni compartas los accesos.\n\nEl mal uso anula la garantía y puede llevar a la cancelación del servicio sin reembolso." },
     { tipo: "titulo", texto: "5. Garantía y reembolsos" },

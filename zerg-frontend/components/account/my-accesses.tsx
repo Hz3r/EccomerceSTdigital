@@ -12,6 +12,7 @@ type Campo = "usuario" | "contrasena" | "perfil" | "pin" | "enlace" | "notas";
 
 interface Access {
   id: string;
+  titulo: string | null;
   datos: Partial<Record<Campo, string>> | null;
   venceEn: string | null;
   publicadoEn: string;
@@ -99,7 +100,7 @@ export function MyAccesses() {
         </span>
         <p className="mt-4 font-bold">Aún no tienes accesos</p>
         <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-          Cuando confirmemos tu pago, aquí aparecerán tus usuarios y contraseñas. También te los enviamos por correo y WhatsApp.
+          Cuando confirmemos tu pago, aquí aparecerán tus usuarios y contraseñas. También te avisamos por WhatsApp.
         </p>
         <Button className="mt-5 rounded-xl" render={<Link href="/products" />} nativeButton={false}>
           Ver productos
@@ -119,6 +120,7 @@ export function MyAccesses() {
                 <Link href={`/product/${a.producto.slug}`} className="font-bold hover:underline">
                   {a.producto.nombre}
                 </Link>
+                {a.titulo && <p className="text-sm font-bold">{a.titulo}</p>}
                 <p className="text-xs text-muted-foreground">
                   {[a.plan, a.perfiles].filter(Boolean).join(" · ")} · Pedido {a.numeroOrden}
                 </p>

@@ -3,14 +3,14 @@ import type { Product } from "@/types";
 // Textos generales de la página de producto. Cada producto puede reemplazarlos desde el panel.
 export const DEFAULT_INCLUYE = [
   "Acceso completo durante el tiempo del plan elegido.",
-  "Datos de acceso en tu cuenta (Mis accesos), tu correo y WhatsApp.",
+  "Datos de acceso en Mi cuenta → Mis accesos, con aviso por WhatsApp.",
   "Soporte y garantía de reemplazo sin costo.",
 ];
 
 export const DEFAULT_PASOS = [
   { titulo: "Elige tu plan", texto: "Selecciona la duración que prefieras y agrégala al carrito." },
   { titulo: "Realiza el pago", texto: "Paga con Yape, Plin, transferencia o tarjeta de forma segura." },
-  { titulo: "Recibe tu acceso", texto: "Te enviamos los datos de acceso a tu cuenta, correo y WhatsApp en minutos." },
+  { titulo: "Recibe tu acceso", texto: "Tus accesos aparecen en Mi cuenta → Mis accesos en minutos y te avisamos por WhatsApp." },
   { titulo: "Disfruta", texto: "Ingresa desde tu TV, celular o computadora. Si algo falla, lo reemplazamos." },
 ];
 

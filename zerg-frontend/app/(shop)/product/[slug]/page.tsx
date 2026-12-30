@@ -346,7 +346,7 @@ export default function ProductDetailPage() {
             )}
 
             <div className="mt-5 grid grid-cols-2 gap-2">
-              <DeliveryTile icon={Zap} title="Entrega inmediata" text="En minutos a tu correo" />
+              <DeliveryTile icon={Zap} title="Entrega inmediata" text="En minutos en Mis accesos" />
               <DeliveryTile icon={RefreshCw} title="Reemplazo gratis" text="Durante todo el plan" />
             </div>
           </aside>
