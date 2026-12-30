@@ -10,7 +10,6 @@ import {
   TrendingUp,
   Zap,
 } from "lucide-react";
-import { ProductCover } from "@/components/product/product-cover";
 import { ProductTile } from "@/components/product/product-tile";
 import { CategorySpotlight } from "@/components/home/category-spotlight";
 import { ExploreCategories } from "@/components/home/explore-categories";
@@ -25,12 +24,13 @@ import { WatchThisWeek } from "@/components/home/watch-this-week";
 import { ArticleCard } from "@/components/community/article-card";
 import { ARTICLES } from "@/lib/demo/community-data";
 import { Newsletter } from "@/components/layout/newsletter";
+import { HeroDeck } from "@/components/home/hero-deck";
 import { SearchBox } from "@/components/layout/search-box";
 import { HERO_SEARCH_ID } from "@/components/layout/navbar";
 import { useSite } from "@/hooks/useSiteSettings";
 import { useLiveVersion } from "@/lib/live";
 import { getCategories, getLatestReviews, getProducts } from "@/lib/api";
-import { bestDiscount, cheapestPlan, formatPrice } from "@/lib/catalog";
+import { bestDiscount } from "@/lib/catalog";
 import { assetUrl } from "@/lib/site-settings";
 import { cn } from "@/lib/utils";
 import type { Category, Product, Review } from "@/types";
@@ -48,58 +48,6 @@ const RAIL_COPY: Record<string, { title: string; subtitle: string }> = {
   diseno: { title: "Diseño y creatividad", subtitle: "Edición, recursos y herramientas para creadores" },
   streaming: { title: "Streaming", subtitle: "Series, películas y TV en vivo" },
 };
-
-/** Tarjeta de producto del hero: la destacada lleva etiqueta y botón de compra. */
-function HeroCard({
-  product,
-  label,
-  featured = false,
-  priority = false,
-  className,
-}: {
-  product: Product;
-  label?: string;
-  featured?: boolean;
-  priority?: boolean;
-  className?: string;
-}) {
-  const plan = cheapestPlan(product);
-  return (
-    <Link
-      href={`/product/${product.slug}`}
-      tabIndex={featured ? undefined : -1}
-      aria-hidden={featured ? undefined : true}
-      className={cn(
-        "group block rounded-[1.25rem] border bg-[#0c1917] p-2 shadow-[0_30px_50px_-20px_rgb(0_0_0/0.75)] focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none",
-        featured ? "z-10 border-brand/50" : "border-white/12",
-        className
-      )}
-    >
-      <div className="relative overflow-hidden rounded-[0.875rem]">
-        <ProductCover product={product} size="md" priority={priority} showCategory={false} sizes="320px" className="aspect-[16/9] w-full" />
-        {label && <span className="absolute top-2.5 left-2.5 rounded-lg bg-black/70 px-2.5 py-1 text-xs font-semibold text-white">{label}</span>}
-      </div>
-      <div className="flex items-end justify-between gap-3 px-2 pt-3 pb-1.5">
-        <div className="min-w-0">
-          <p className="text-xs text-white/55">{product.category?.nombre ?? "Digital"}</p>
-          <p className="truncate text-[15px] font-semibold text-white">{product.nombre}</p>
-        </div>
-        {plan && (
-          <div className="shrink-0 text-right">
-            <p className="text-xs text-white/55">Desde</p>
-            <p className="text-lg leading-tight font-extrabold tracking-tight text-white tabular-nums">{formatPrice(plan.precio)}</p>
-          </div>
-        )}
-      </div>
-      {featured && (
-        <span className="mx-2 mt-1.5 mb-2 flex h-10 items-center justify-center gap-2 rounded-xl bg-brand text-sm font-semibold text-brand-ink transition-colors group-hover:bg-brand-bright">
-          Comprar ahora
-          <ArrowRight className="size-4" />
-        </span>
-      )}
-    </Link>
-  );
-}
 
 export default function Home() {
   const { portada } = useSite().settings;
@@ -196,15 +144,7 @@ export default function Home() {
               <div className="relative min-w-0 px-6 pb-8 lg:p-0">
                 <span aria-hidden className="absolute top-36 left-0 z-20 hidden size-6 rotate-45 rounded-md bg-brand-yellow lg:block" />
                 <span aria-hidden className="absolute right-9 bottom-24 z-20 hidden size-4 rotate-45 rounded bg-brand-neon lg:block" />
-                {backCards[0] && <HeroCard product={backCards[0]} className="top-9 left-6 hidden w-[17rem] -rotate-[8deg] lg:absolute lg:block" />}
-                {backCards[1] && <HeroCard product={backCards[1]} className="top-11 right-3 hidden w-[17rem] rotate-[7deg] lg:absolute lg:block" />}
-                <HeroCard
-                  product={featured}
-                  label={destacado.etiqueta}
-                  featured
-                  priority
-                  className="mx-auto w-full max-w-sm lg:absolute lg:top-48 lg:left-24 lg:w-80"
-                />
+                <HeroDeck products={[featured, ...backCards]} label={destacado.etiqueta} />
               </div>
             )}
           </div>
