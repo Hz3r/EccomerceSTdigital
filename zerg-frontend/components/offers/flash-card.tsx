@@ -25,7 +25,7 @@ export function FlashCard({ sale, endsAt }: { sale: FlashSale; endsAt: Date }) {
   };
 
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-3xl border bg-card">
+    <article className="card-lift flex h-full flex-col overflow-hidden rounded-3xl border bg-card">
       <div className="relative">
         <Link href={`/product/${sale.product.slug}`} aria-label={`Ver ${sale.product.nombre}`}>
           <ProductCover product={sale.product} variant="tarjeta" size="md" className="aspect-[16/10] w-full rounded-none" />

@@ -23,7 +23,7 @@ export function PackCard({ pack }: { pack: Pack }) {
   };
 
   return (
-    <article className="relative flex h-full flex-col rounded-3xl border bg-card p-5">
+    <article className="card-lift relative flex h-full flex-col rounded-3xl border bg-card p-5">
       {pack.etiqueta && <span className="absolute top-4 right-4 rounded-full bg-brand px-2.5 py-0.5 text-xs font-bold text-brand-ink">{pack.etiqueta}</span>}
       <div className="flex -space-x-4">
         {pack.items.map((item) => (

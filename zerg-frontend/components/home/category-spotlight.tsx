@@ -16,7 +16,7 @@ export function CategorySpotlight({ categories, products, slugs }: { categories:
       {cards.map((cat) => {
         const items = products.filter((p) => p.category?.slug === cat.slug);
         return (
-          <article key={cat.id} className="flex flex-col rounded-2xl border bg-card p-5">
+          <article key={cat.id} className="card-lift flex flex-col rounded-2xl border bg-card p-5">
             <div className="flex items-center gap-3">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-brand-strong dark:text-brand">
                 <CategoryIcon slug={cat.slug} className="size-5" />

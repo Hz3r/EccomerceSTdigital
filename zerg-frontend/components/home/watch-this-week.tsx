@@ -18,7 +18,7 @@ export function WatchThisWeek() {
             <li key={release.id} className="w-44 shrink-0 snap-start md:w-auto">
               <Link
                 href={`/product/${release.product.slug}`}
-                className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-card transition-all hover:-translate-y-0.5 hover:border-brand hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-card card-lift focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <div className="relative flex aspect-[3/4] flex-col justify-between p-3 text-white" style={{ backgroundImage: `linear-gradient(160deg, ${release.from}, ${release.to})` }}>
                   <span aria-hidden className="absolute inset-0 bg-checker opacity-20" />

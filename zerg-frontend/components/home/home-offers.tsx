@@ -23,7 +23,7 @@ export function HomeOffers() {
       <section aria-label="Ofertas de hoy" className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6 md:pt-20">
         <SectionHeader title="Ofertas de hoy" subtitle="Se van cuando el contador llega a cero." href="/ofertas" linkLabel="Todas las ofertas" className="mb-6" />
         <div className="grid gap-4 lg:grid-cols-4">
-          <article className="relative flex flex-col overflow-hidden rounded-3xl border bg-card">
+          <article className="card-lift relative flex flex-col overflow-hidden rounded-3xl border bg-card">
             <ProductCover product={deal.product} variant="tarjeta" size="md" className="aspect-[16/10] w-full rounded-none" />
             <div className="flex flex-1 flex-col p-4">
               <p className="inline-flex w-fit items-center gap-1 rounded-full bg-brand-yellow px-2.5 py-0.5 text-xs font-black text-brand-ink uppercase">

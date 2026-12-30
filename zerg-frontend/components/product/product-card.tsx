@@ -34,12 +34,18 @@ export function ProductCard({ product, layout = "grid" }: ProductCardProps) {
   return (
     <article
       className={cn(
-        "group relative flex rounded-2xl border bg-card p-3 transition-all duration-300 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-[0_12px_32px_-12px_rgb(5_196_138/0.35)]",
+        "group relative flex rounded-2xl border bg-card p-3 card-lift",
         isList ? "flex-col gap-4 sm:flex-row" : "flex-col"
       )}
     >
-      <Link href={href} className={cn("relative block shrink-0", isList && "sm:w-56")}>
-        <ProductCover product={product} className={cn("aspect-video rounded-xl", soldOut && "opacity-60 grayscale")} />
+      <Link href={href} className={cn("relative block shrink-0 overflow-hidden rounded-xl", isList && "sm:w-56")}>
+        <ProductCover
+          product={product}
+          className={cn(
+            "aspect-video rounded-xl transition-transform duration-500 ease-out group-hover:scale-[1.04] motion-reduce:transform-none",
+            soldOut && "opacity-60 grayscale"
+          )}
+        />
         {soldOut && (
           // Aviso de agotado sobre la portada: el producto se sigue viendo, pero se nota que no hay
           <span className="absolute top-2.5 right-2.5 left-2.5 flex justify-end">

@@ -9,7 +9,7 @@ export function ArticleCard({ article, featured }: { article: Article; featured?
     <Link
       href={`/novedades/${article.slug}`}
       className={cn(
-        "group flex h-full overflow-hidden rounded-3xl border bg-card transition-all hover:-translate-y-0.5 hover:border-brand hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        "group flex h-full overflow-hidden rounded-3xl border bg-card card-lift focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         featured ? "flex-col md:flex-row" : "flex-col"
       )}
     >
