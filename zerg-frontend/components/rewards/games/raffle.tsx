@@ -75,9 +75,10 @@ export function RafflePanel({ raffle, costo, saldo, tickets, onBuy, onClose }: {
           <p className="text-sm font-semibold">
             Tus tickets ({tickets.length}) · tienes {((tickets.length / (raffle.ticketsVendidos + tickets.length)) * 100).toFixed(2)}% de opciones
           </p>
-          <ul className="mt-2 flex flex-wrap gap-1.5">
-            {tickets.map((number) => (
-              <li key={number} className="animate-prize-pop flex items-center gap-1 rounded-lg border-2 border-dashed border-brand-yellow/70 bg-brand-yellow/10 px-2 py-1 font-mono text-xs font-bold">
+          {/* Con muchos tickets la lista se desplaza por dentro: el diálogo no crece y el botón sigue a la vista */}
+          <ul tabIndex={tickets.length > 12 ? 0 : undefined} aria-label="Tus números" className="mt-2 grid max-h-[6.75rem] grid-cols-3 gap-1.5 overflow-y-auto overscroll-contain rounded-lg pr-1 sm:grid-cols-4">
+            {[...tickets].reverse().map((number) => (
+              <li key={number} className="flex items-center justify-center gap-1 rounded-lg border-2 border-dashed border-brand-yellow/70 bg-brand-yellow/10 px-2 py-1 font-mono text-xs font-bold">
                 <Ticket className="size-3.5 text-brand-yellow" />#{number}
               </li>
             ))}
