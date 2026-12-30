@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -425,13 +425,7 @@ export default function ProductDetailPage() {
           <h2 id="faq-title" className="text-xl font-bold tracking-tight">Preguntas frecuentes</h2>
           <div className="mt-4 divide-y rounded-2xl border bg-card">
             {productFaqs(product).map((f) => (
-              <details key={f.pregunta} className="group px-5">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-                  {f.pregunta}
-                  <Plus className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-45" />
-                </summary>
-                <p className="pb-4 text-sm whitespace-pre-line text-muted-foreground">{f.respuesta}</p>
-              </details>
+              <FaqItem key={f.pregunta} question={f.pregunta} answer={f.respuesta} />
             ))}
           </div>
         </section>
@@ -445,6 +439,41 @@ export default function ProductDetailPage() {
 
       <Newsletter />
     </>
+  );
+}
+
+/**
+ * Pregunta desplegable. La respuesta se abre y se cierra deslizándose (filas de rejilla 0fr → 1fr),
+ * algo que <details> no anima en todos los navegadores.
+ */
+function FaqItem({ question, answer }: { question: string; answer: string }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <div className="px-5">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full cursor-pointer items-center justify-between gap-3 py-4 text-left text-sm font-semibold"
+      >
+        {question}
+        <Plus className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-out motion-reduce:transition-none", open && "rotate-45")} />
+      </button>
+      <div
+        id={id}
+        inert={!open}
+        className={cn(
+          "grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none",
+          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+        )}
+      >
+        <div className="overflow-hidden">
+          <p className="pb-4 text-sm whitespace-pre-line text-muted-foreground">{answer}</p>
+        </div>
+      </div>
+    </div>
   );
 }
 
