@@ -213,7 +213,7 @@ export function RewardShop() {
                 ) : selected.tipo === "raspa" && outcome.cells ? (
                   <ScratchCard key={round} cells={outcome.cells} onReveal={reveal} />
                 ) : (
-                  <MysteryBox key={round} from={art.from} to={art.to} onReveal={reveal} />
+                  <MysteryBox key={round} from={art.from} to={art.to} prize={outcome.prize} onReveal={reveal} />
                 )
               ) : stage === "result" && outcome ? (
                 <PrizeResult

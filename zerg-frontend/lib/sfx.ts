@@ -104,3 +104,37 @@ export function playMiss() {
   tone(392, 0, 0.2, { gain: 0.08 });
   tone(294, 0.16, 0.32, { gain: 0.08 });
 }
+
+/** Ruido corto filtrado: la base del raspado y del golpeteo de la caja. */
+function noise(start: number, duration: number, freq: number, gain: number) {
+  if (!ctx || !enabled) return;
+  const length = Math.max(1, Math.floor(ctx.sampleRate * duration));
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  const filter = ctx.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.value = freq;
+  const out = ctx.createGain();
+  out.gain.value = gain;
+  source.connect(filter).connect(out).connect(ctx.destination);
+  source.start(ctx.currentTime + start);
+}
+
+/** Raspado: un roce breve. Se llama mientras se raspa, ya espaciado por quien lo usa. */
+export function playScratch() {
+  noise(0, 0.07, 2600 + Math.random() * 1400, 0.09);
+}
+
+/** La caja se agita: tres golpecitos sordos. */
+export function playRattle() {
+  [0, 0.16, 0.32, 0.48].forEach((t, i) => noise(t, 0.06, 500 + i * 90, 0.16));
+}
+
+/** La tapa salta: un "pop" que sube. */
+export function playPop() {
+  tone(220, 0, 0.16, { type: "sine", gain: 0.16, to: 880 });
+  noise(0, 0.09, 1800, 0.08);
+}
