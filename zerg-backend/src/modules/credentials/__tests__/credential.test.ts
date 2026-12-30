@@ -1,7 +1,28 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import request from "supertest";
 import { mockPrisma } from "../../../test/mocks/prisma.mock.js";
 import { decrypt, encrypt } from "../../../utils/crypto.js";
+import { generateToken } from "../../../utils/token.js";
+import app from "../../../app.js";
 import * as credentialService from "../credential.service.js";
+
+const acceso = (patch: Record<string, unknown> = {}) => ({
+  id: "cred-1",
+  clave: "principal",
+  titulo: null,
+  origen: "PANEL",
+  datos: encrypt(JSON.stringify({ usuario: "ana@netflix.com", contrasena: "Secreta123", perfil: "Ana" })),
+  venceEn: null,
+  publicadoEn: null,
+  enviadoCorreoEn: null,
+  enviadoWhatsappEn: null,
+  vistoEn: null,
+  actualizado: new Date(),
+  ...patch,
+});
+
+const segundoAcceso = () =>
+  acceso({ id: "cred-2", clave: "extra-2", titulo: "Prime Video", origen: "ZERG", datos: encrypt(JSON.stringify({ usuario: "ana@prime.com" })) });
 
 const order = (patch: Record<string, unknown> = {}) => ({
   id: "ord-1",
@@ -16,21 +37,22 @@ const order = (patch: Record<string, unknown> = {}) => ({
       id: "item-1",
       cantidad: 1,
       plan: { nombre: "1 mes", duracion: "30 días", product: { nombre: "Netflix", slug: "netflix", imagenUrl: null } },
-      credential: {
-        id: "cred-1",
-        datos: encrypt(JSON.stringify({ usuario: "ana@netflix.com", contrasena: "Secreta123", perfil: "Ana" })),
-        venceEn: null,
-        publicadoEn: null,
-        enviadoCorreoEn: null,
-        enviadoWhatsappEn: null,
-        vistoEn: null,
-        actualizado: new Date(),
-      },
+      credentials: [acceso()],
     },
-    { id: "item-2", cantidad: 1, plan: { nombre: "Anual", duracion: "1 año", product: { nombre: "Canva", slug: "canva", imagenUrl: null } }, credential: null },
+    { id: "item-2", cantidad: 1, plan: { nombre: "Anual", duracion: "1 año", product: { nombre: "Canva", slug: "canva", imagenUrl: null } }, credentials: [] },
   ],
   ...patch,
 });
+
+const conDosAccesos = () => {
+  const pedido = order();
+  return { ...pedido, items: [{ ...pedido.items[0]!, credentials: [acceso(), segundoAcceso()] }, pedido.items[1]!] };
+};
+
+const guardaLoQueRecibe = () => {
+  mockPrisma.orderItem.findUnique.mockResolvedValue({ id: "item-1" });
+  mockPrisma.credential.upsert.mockImplementation(async ({ create }: { create: Record<string, unknown> }) => ({ id: "cred-1", actualizado: new Date(), ...create }));
+};
 
 describe("Credenciales", () => {
   beforeEach(() => {
@@ -111,5 +133,114 @@ describe("Credenciales", () => {
     mockPrisma.credential.findMany.mockResolvedValue([]);
     await credentialService.mine("user-1");
     expect(mockPrisma.credential.findMany.mock.calls[0]![0].where).toEqual({ publicadoEn: { not: null }, orderItem: { order: { userId: "user-1" } } });
+  });
+
+  it("guarda otro acceso del mismo producto sin tocar el primero", async () => {
+    guardaLoQueRecibe();
+    await credentialService.save("item-1", { datos: { usuario: "b@x.com" }, titulo: " Prime Video " }, "extra-2");
+    const llamada = mockPrisma.credential.upsert.mock.calls[0]![0];
+    expect(llamada.where).toEqual({ orderItemId_clave: { orderItemId: "item-1", clave: "extra-2" } });
+    expect(llamada.create).toMatchObject({ orderItemId: "item-1", clave: "extra-2", titulo: "Prime Video", origen: "PANEL" });
+  });
+
+  it("sin clave guarda el principal; el panel anterior no manda título y no lo borra", async () => {
+    guardaLoQueRecibe();
+    await credentialService.save("item-1", { datos: { usuario: "b@x.com" } });
+    const llamada = mockPrisma.credential.upsert.mock.calls[0]![0];
+    expect(llamada.where).toEqual({ orderItemId_clave: { orderItemId: "item-1", clave: "principal" } });
+    expect(llamada.update.titulo).toBeUndefined();
+    expect(llamada.update.origen).toBe("PANEL");
+  });
+
+  it.each(["", "Con Espacios", "../x", "a".repeat(41)])("rechaza la clave %j", async (clave) => {
+    guardaLoQueRecibe();
+    await expect(credentialService.save("item-1", { datos: { usuario: "b@x.com" } }, clave)).rejects.toThrow("Clave");
+    await expect(credentialService.remove("item-1", clave)).rejects.toThrow("Clave");
+    expect(mockPrisma.credential.upsert).not.toHaveBeenCalled();
+    expect(mockPrisma.credential.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it.each([123, "a".repeat(81)])("rechaza el título %j", async (titulo) => {
+    guardaLoQueRecibe();
+    await expect(credentialService.save("item-1", { datos: { usuario: "b@x.com" }, titulo })).rejects.toThrow("Título");
+    expect(mockPrisma.credential.upsert).not.toHaveBeenCalled();
+  });
+
+  it("una fecha sin hora vence a mediodía de Lima: se ve el mismo día en Perú", async () => {
+    guardaLoQueRecibe();
+    await credentialService.save("item-1", { datos: { usuario: "b@x.com" }, venceEn: "2027-01-30" });
+    expect(mockPrisma.credential.upsert.mock.calls[0]![0].create.venceEn.toISOString()).toBe("2027-01-30T17:00:00.000Z");
+  });
+
+  it("enviar publica todos los accesos del producto, cada uno con su título", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue(conDosAccesos());
+    const { pendientes } = await credentialService.send("ord-1", ["WEB"]);
+    expect(mockPrisma.credential.updateMany).toHaveBeenCalledWith({ where: { id: { in: ["cred-1", "cred-2"] } }, data: { publicadoEn: expect.any(Date) } });
+    expect(pendientes).toBe(1);
+  });
+
+  it("en el correo, el segundo acceso lleva su título", async () => {
+    process.env.RESEND_API_KEY = "re_test";
+    process.env.EMAIL_FROM = "ZERG <accesos@zerg.pe>";
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ id: "email-1" }) });
+    vi.stubGlobal("fetch", fetchMock);
+    mockPrisma.order.findUnique.mockResolvedValue(conDosAccesos());
+
+    await credentialService.send("ord-1", ["EMAIL"]);
+
+    const body = JSON.parse(fetchMock.mock.calls[0]![1].body);
+    expect(body.html).toContain("Netflix · 1 mes");
+    expect(body.html).toContain("Netflix · Prime Video");
+    expect(body.html).toContain("ana@netflix.com");
+    expect(body.html).toContain("ana@prime.com");
+  });
+
+  it("getForOrder devuelve `credentials` y conserva `credential` para el panel anterior", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue(conDosAccesos());
+    const { items } = await credentialService.getForOrder("ord-1");
+    expect(items[0]!.credentials.map((c) => [c.clave, c.titulo, c.origen])).toEqual([
+      ["principal", null, "PANEL"],
+      ["extra-2", "Prime Video", "ZERG"],
+    ]);
+    expect(items[0]!.credential).toMatchObject({ id: "cred-1", clave: "principal" });
+    expect(items[1]).toMatchObject({ credential: null, credentials: [] });
+    expect(mockPrisma.order.findUnique.mock.calls[0]![0].include.items.include.credentials).toEqual({ orderBy: { creadoEn: "asc" } });
+  });
+
+  it("getForOrder: sin acceso principal, `credential` es null", async () => {
+    const pedido = order();
+    mockPrisma.order.findUnique.mockResolvedValue({ ...pedido, items: [{ ...pedido.items[0]!, credentials: [segundoAcceso()] }] });
+    const { items } = await credentialService.getForOrder("ord-1");
+    expect(items[0]!.credential).toBeNull();
+    expect(items[0]!.credentials).toHaveLength(1);
+  });
+
+  it("mine devuelve el título de cada acceso", async () => {
+    const orderItem = { plan: { nombre: "1 mes", duracion: "30 días", perfiles: null, product: { nombre: "Netflix" } }, order: { numeroOrden: "ORD-1", creadoEn: new Date() } };
+    mockPrisma.credential.findMany.mockResolvedValue([{ ...acceso(), orderItem }, { ...segundoAcceso(), orderItem }]);
+    const accesos = await credentialService.mine("user-1");
+    expect(accesos.map((a) => a.titulo)).toEqual([null, "Prime Video"]);
+  });
+
+  it("remove borra solo esa clave", async () => {
+    await credentialService.remove("item-1", "extra-2");
+    expect(mockPrisma.credential.deleteMany).toHaveBeenCalledWith({ where: { orderItemId: "item-1", clave: "extra-2" } });
+  });
+
+  it("remove sin clave borra el principal", async () => {
+    await credentialService.remove("item-1");
+    expect(mockPrisma.credential.deleteMany).toHaveBeenCalledWith({ where: { orderItemId: "item-1", clave: "principal" } });
+  });
+
+  it("el panel guarda y borra un acceso por su clave", async () => {
+    guardaLoQueRecibe();
+    const admin = `Bearer ${generateToken({ userId: "admin-1", email: "admin@test.com", rol: "ADMIN" })}`;
+
+    const guardado = await request(app).put("/api/credentials/admin/items/item-1/extra-2").set("Authorization", admin).send({ datos: { usuario: "b@x.com" } });
+    const borrado = await request(app).delete("/api/credentials/admin/items/item-1/extra-2").set("Authorization", admin);
+
+    expect([guardado.status, borrado.status]).toEqual([200, 200]);
+    expect(guardado.body.data.clave).toBe("extra-2");
+    expect(mockPrisma.credential.deleteMany).toHaveBeenCalledWith({ where: { orderItemId: "item-1", clave: "extra-2" } });
   });
 });
