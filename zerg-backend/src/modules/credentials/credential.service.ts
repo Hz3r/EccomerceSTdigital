@@ -72,7 +72,7 @@ function parseVence(value: unknown) {
 }
 
 // Un dato que no se pueda descifrar (clave cambiada) no rompe la página: se muestra como no disponible.
-function readDatos(cipher: string): CredentialData | null {
+export function readDatos(cipher: string): CredentialData | null {
   try {
     return JSON.parse(decrypt(cipher)) as CredentialData;
   } catch (err) {
