@@ -73,7 +73,7 @@ export function ProgressStrip() {
           </p>
         </div>
         <div role="progressbar" aria-label="Avance de tus primeros pasos" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
-          <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+          <div className="bar-fill h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
         </div>
         <ol className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
           {ONBOARDING.map((step, i) => {
@@ -128,7 +128,7 @@ export function ProgressStrip() {
           aria-valuenow={Math.round(progress.avance * 100)}
           className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
         >
-          <div className="h-full rounded-full" style={{ width: `${progress.avance * 100}%`, backgroundColor: (progress.siguiente ?? rank).color }} />
+          <div className="bar-fill h-full rounded-full" style={{ width: `${progress.avance * 100}%`, backgroundColor: (progress.siguiente ?? rank).color }} />
         </div>
         <p className="mt-1.5 text-[13px] text-muted-foreground">
           {progress.siguiente ? (

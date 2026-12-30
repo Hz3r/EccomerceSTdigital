@@ -74,7 +74,7 @@ export function SeasonHero({ profile }: { profile: DemoProfile }) {
               className="relative h-4 flex-1 overflow-hidden rounded-full bg-white/10 ring-1 ring-white/15"
             >
               <div
-                className="h-full rounded-full transition-[width] duration-700"
+                className="bar-fill h-full rounded-full transition-[width] duration-700"
                 style={{ width: `${Math.max(progress.avance * 100, 3)}%`, backgroundImage: `linear-gradient(90deg, ${shown.color}, ${(goal ?? shown).color})` }}
               />
               <span aria-hidden className="absolute inset-0 bg-[repeating-linear-gradient(90deg,transparent_0_calc(10%-2px),rgba(7,21,18,0.55)_calc(10%-2px)_10%)]" />

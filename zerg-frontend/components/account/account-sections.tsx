@@ -134,7 +134,7 @@ export function AccountOverview() {
             {progress.actual?.nombre ?? "Sin rango"}
           </p>
           <div role="progressbar" aria-label="Avance al siguiente rango" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress.avance * 100)} className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full" style={{ width: `${progress.avance * 100}%`, backgroundColor: (progress.siguiente ?? progress.actual)?.color }} />
+            <div className="bar-fill h-full rounded-full" style={{ width: `${progress.avance * 100}%`, backgroundColor: (progress.siguiente ?? progress.actual)?.color }} />
           </div>
           <p className="mt-1.5 text-sm text-muted-foreground">
             {progress.siguiente ? (

@@ -5,6 +5,7 @@ import { BrandIcon } from "@/components/brand/logo";
 import { ArrowRight, Check, Headphones, RefreshCw, ShieldCheck, Store, Users } from "lucide-react";
 import { CoinIcon } from "@/components/rewards/coin";
 import { useSite } from "@/hooks/useSiteSettings";
+import { useQuality } from "@/lib/perf";
 import { cn } from "@/lib/utils";
 
 const GUARANTEES = [
@@ -15,6 +16,7 @@ const GUARANTEES = [
 
 /** Compra protegida: las tres garantías junto al emblema de la marca. */
 export function ZergShield() {
+  const float = useQuality() !== "baja";
   return (
     <section className="relative isolate overflow-hidden rounded-3xl bg-surface-ink p-6 text-white ring-1 ring-white/10 md:p-10">
       <div className="absolute inset-0 -z-10 bg-grid-soft opacity-60" />
@@ -40,12 +42,15 @@ export function ZergShield() {
           </div>
         </div>
 
+        {/* El emblema flota despacio; los rombos van a destiempo. Oculto en móvil, así que allí no cuesta nada. */}
         <div className="relative mx-auto hidden aspect-square w-full max-w-[17rem] md:block">
           <div className="absolute inset-4 rounded-full bg-brand-neon/20 blur-2xl" />
-          <BrandIcon className="relative size-full rounded-full object-cover shadow-[0_0_80px_-10px_var(--brand-neon)]" />
-          <span aria-hidden className="absolute top-6 -left-3 size-8 rotate-45 rounded-md bg-brand-yellow shadow-lg" />
-          <span aria-hidden className="absolute -right-2 bottom-16 size-6 rotate-45 rounded-md bg-brand-neon" />
-          <span aria-hidden className="absolute right-10 -bottom-1 size-4 rotate-45 rounded bg-brand-yellow" />
+          <div className={cn("size-full", float && "rank-float")}>
+            <BrandIcon className="relative size-full rounded-full object-cover shadow-[0_0_80px_-10px_var(--brand-neon)]" />
+          </div>
+          <span aria-hidden style={{ animationDelay: "-1.3s" }} className={cn("absolute top-6 -left-3 size-8 rotate-45 rounded-md bg-brand-yellow shadow-lg", float && "rank-float")} />
+          <span aria-hidden style={{ animationDelay: "-2.6s" }} className={cn("absolute -right-2 bottom-16 size-6 rotate-45 rounded-md bg-brand-neon", float && "rank-float")} />
+          <span aria-hidden style={{ animationDelay: "-0.6s" }} className={cn("absolute right-10 -bottom-1 size-4 rotate-45 rounded bg-brand-yellow", float && "rank-float")} />
         </div>
       </div>
     </section>

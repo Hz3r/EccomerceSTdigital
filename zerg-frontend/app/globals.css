@@ -380,3 +380,14 @@
     translate: 0 -4px;
   }
 }
+
+/* Barras de progreso que se llenan al aparecer. Recorta la barra en vez de cambiar su ancho,
+   para no recalcular la página; se ejecuta una sola vez. */
+@keyframes bar-fill {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+.bar-fill { animation: bar-fill 1100ms cubic-bezier(0.22, 1, 0.36, 1) 150ms both; }
+@media (prefers-reduced-motion: reduce) {
+  .bar-fill { animation: none; }
+}

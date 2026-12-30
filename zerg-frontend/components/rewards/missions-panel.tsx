@@ -13,7 +13,7 @@ function Bar({ value, max, label }: { value: number; max: number; label: string 
   const pct = Math.min(100, Math.round((value / max) * 100));
   return (
     <span role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.min(value, max)} className="block h-1.5 overflow-hidden rounded-full bg-muted">
-      <span className="block h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+      <span className="bar-fill block h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
     </span>
   );
 }
