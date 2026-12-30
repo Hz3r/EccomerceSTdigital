@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Lock, ShoppingCart } from "lucide-react";
 import { useCart } from "@/hooks/useCart";
@@ -9,11 +10,23 @@ import { CartItem } from "@/components/cart/cart-item";
 import { OrderSummary } from "@/components/cart/order-summary";
 import { Button } from "@/components/ui/button";
 import { CheckoutSteps } from "@/components/checkout/checkout-steps";
+import { ProductCarousel } from "@/components/home/product-carousel";
+import { useCatalog } from "@/hooks/useCatalog";
+import { isSoldOut } from "@/lib/catalog";
 
 export default function CartPage() {
   const { items, totalItems, totalPrice, clearCart } = useCart();
   const { user, isLoading } = useAuth();
   const mustLogin = !isLoading && !user;
+
+  // Sugerencias: lo que aún no está en el carrito, primero de las mismas categorías
+  const { products } = useCatalog();
+  const suggestions = useMemo(() => {
+    const inCart = new Set(items.map((i) => i.producto.id));
+    const categories = new Set(items.map((i) => i.producto.category?.id).filter(Boolean));
+    const rest = products.filter((p) => !inCart.has(p.id) && !isSoldOut(p));
+    return [...rest.filter((p) => categories.has(p.category?.id)), ...rest.filter((p) => !categories.has(p.category?.id))].slice(0, 8);
+  }, [products, items]);
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8 md:px-6 md:py-12">
@@ -70,6 +83,12 @@ export default function CartPage() {
               </p>
             )}
           </OrderSummary>
+        </div>
+      )}
+
+      {suggestions.length > 0 && (
+        <div className="mt-14">
+          <ProductCarousel title={items.length > 0 ? "Completa tu pedido" : "Lo más pedido"} products={suggestions} />
         </div>
       )}
     </div>

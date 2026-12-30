@@ -56,7 +56,15 @@ export function CartItem({ item }: CartItemProps) {
               <Plus className="size-3.5" />
             </button>
           </div>
-          <p className="w-20 text-right font-bold">{formatPrice(item.plan.precio * item.cantidad)}</p>
+          <p className="w-20 text-right font-bold">
+            {/* El precio anterior, para que se vea en qué producto está el descuento */}
+            {item.plan.precioOriginal && item.plan.precioOriginal > item.plan.precio ? (
+              <span className="block text-xs font-normal text-muted-foreground line-through">
+                {formatPrice(item.plan.precioOriginal * item.cantidad)}
+              </span>
+            ) : null}
+            {formatPrice(item.plan.precio * item.cantidad)}
+          </p>
           <button
             type="button"
             aria-label="Eliminar del carrito"
