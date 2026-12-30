@@ -140,7 +140,7 @@ export function RewardShop() {
           <p className="text-sm text-muted-foreground">Toca una recompensa para ver los detalles.</p>
         </div>
         <div className="rounded-2xl border-2 border-brand-yellow/70 bg-brand-yellow/10 px-4 py-2 text-right">
-          <Coins amount={profile.zcoins} className="text-xl" iconClassName="size-5" />
+          <Coins amount={profile.zcoins} animated className="text-xl" iconClassName="size-5" />
           <p className="text-[11px] text-muted-foreground">{guest ? "Inicia sesión para ver tu saldo" : "Tu saldo disponible"}</p>
         </div>
       </div>

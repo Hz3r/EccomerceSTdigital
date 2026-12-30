@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Flame, KeyRound, TicketPercent } from "lucide-react";
+import { CountUp } from "@/components/ui/count-up";
 import { CoinIcon, formatCoins } from "@/components/rewards/coin";
 import { useDemoRewards } from "@/lib/demo/rewards-store";
 import { needsAttention } from "@/lib/demo/subscriptions-data";
@@ -41,7 +42,7 @@ export function RewardsNav() {
         className={cn(quiet, "relative hidden gap-1 px-2 font-semibold tabular-nums sm:flex", pending && "text-orange-600 dark:text-orange-400")}
       >
         <Flame className="size-4" />
-        {profile.racha}
+        <CountUp value={profile.racha} />
       </Link>
       <Link
         href="/recompensas"
@@ -49,7 +50,7 @@ export function RewardsNav() {
         className={cn(quiet, "flex gap-1.5 px-2 font-semibold text-foreground tabular-nums")}
       >
         <CoinIcon />
-        {formatCoins(profile.zcoins)}
+        <CountUp value={profile.zcoins} format={formatCoins} />
       </Link>
     </div>
   );

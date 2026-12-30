@@ -1,3 +1,4 @@
+import { CountUp } from "@/components/ui/count-up";
 import { COIN } from "@/lib/demo/rewards-data";
 import { cn } from "@/lib/utils";
 
@@ -15,12 +16,25 @@ export function CoinIcon({ className }: { className?: string }) {
 }
 
 /** Cantidad de Zcoins con su icono. `signed` muestra + o − delante. */
-export function Coins({ amount, signed, className, iconClassName }: { amount: number; signed?: boolean; className?: string; iconClassName?: string }) {
+export function Coins({
+  amount,
+  signed,
+  animated,
+  className,
+  iconClassName,
+}: {
+  amount: number;
+  signed?: boolean;
+  /** Cuenta hasta el valor al aparecer y cuando cambia (para saldos, no para precios). */
+  animated?: boolean;
+  className?: string;
+  iconClassName?: string;
+}) {
   const sign = signed ? (amount > 0 ? "+" : amount < 0 ? "−" : "") : "";
   return (
     <span className={cn("inline-flex items-center gap-1 font-bold tabular-nums", className)}>
       {sign}
-      {formatCoins(Math.abs(amount))}
+      {animated ? <CountUp value={Math.abs(amount)} format={formatCoins} fromZero /> : formatCoins(Math.abs(amount))}
       <CoinIcon className={iconClassName} />
       <span className="sr-only">{COIN}</span>
     </span>

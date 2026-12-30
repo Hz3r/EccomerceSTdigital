@@ -1,9 +1,9 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ChevronDown, ChevronRight, LayoutGrid, List, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, List, Search, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -28,26 +28,56 @@ const SORTS = [
   { id: "discount", label: "Mayor descuento" },
   { id: "name", label: "Nombre (A-Z)" },
 ];
-const PAGE_SIZE = 12;
+// 48 por página: llena filas completas de 4, 2 y 1 columnas
+const PAGE_SIZE = 48;
 
-/**
- * Carga la siguiente tanda de productos poco antes de llegar al final de la lista.
- * Lo ya cargado se queda: al volver a subir no se repite nada. El botón sigue ahí por si acaso.
- */
-function AutoLoad({ step, onLoad }: { step: number; onLoad: () => void }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const load = useRef(onLoad);
-  useEffect(() => {
-    load.current = onLoad;
-  });
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && load.current(), { rootMargin: "500px 0px" });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [step]);
-  return <span ref={ref} aria-hidden />;
+/** Números de página a mostrar: primera, última y las vecinas de la actual ("…" donde se salta). */
+function pageList(current: number, total: number): (number | "…")[] {
+  const keep = new Set([1, total, current - 1, current, current + 1].filter((n) => n >= 1 && n <= total));
+  const out: (number | "…")[] = [];
+  let last = 0;
+  for (const n of [...keep].sort((x, y) => x - y)) {
+    if (n - last > 1) out.push(n - last === 2 ? last + 1 : "…");
+    out.push(n);
+    last = n;
+  }
+  return out;
+}
+
+function Pagination({ page, pages, onChange }: { page: number; pages: number; onChange: (page: number) => void }) {
+  const item = "flex h-10 min-w-10 items-center justify-center rounded-lg px-3 text-sm font-semibold tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+  return (
+    <nav aria-label="Páginas del catálogo" className="mt-8 flex flex-wrap items-center justify-center gap-1.5">
+      <button type="button" disabled={page === 1} onClick={() => onChange(page - 1)} className={cn(item, "gap-1 border hover:bg-muted disabled:pointer-events-none disabled:opacity-40")}>
+        <ChevronLeft className="size-4" />
+        <span className="hidden sm:inline">Anterior</span>
+        <span className="sr-only sm:hidden">Anterior</span>
+      </button>
+      {pageList(page, pages).map((n, i) =>
+        n === "…" ? (
+          <span key={`gap-${i}`} aria-hidden className="px-1 text-muted-foreground">
+            …
+          </span>
+        ) : (
+          <button
+            key={n}
+            type="button"
+            aria-label={`Página ${n}`}
+            aria-current={n === page ? "page" : undefined}
+            onClick={() => onChange(n)}
+            className={cn(item, n === page ? "bg-foreground text-background" : "border hover:bg-muted")}
+          >
+            {n}
+          </button>
+        )
+      )}
+      <button type="button" disabled={page === pages} onClick={() => onChange(page + 1)} className={cn(item, "gap-1 border hover:bg-muted disabled:pointer-events-none disabled:opacity-40")}>
+        <span className="hidden sm:inline">Siguiente</span>
+        <span className="sr-only sm:hidden">Siguiente</span>
+        <ChevronRight className="size-4" />
+      </button>
+    </nav>
+  );
 }
 
 export default function ProductsPage() {
@@ -82,7 +112,9 @@ function Catalog({ params }: { params: URLSearchParams }) {
   const [onlyDeals, setOnlyDeals] = useState(params.get("ofertas") === "1");
   const [sort, setSort] = useState("popular");
   const [layout, setLayout] = useState<"grid" | "list">("grid");
-  const [visible, setVisible] = useState(PAGE_SIZE);
+  // La página vuelve a 1 cuando cambian los filtros o el orden
+  const [paging, setPaging] = useState({ key: "", page: 1 });
+  const gridRef = useRef<HTMLDivElement>(null);
 
 
   const results = useMemo(() => {
@@ -116,6 +148,14 @@ function Catalog({ params }: { params: URLSearchParams }) {
 
   // Cambia con cada filtro: el listado se vuelve a montar con una entrada suave en lugar de un salto.
   const resultsKey = [query, selectedCategories, durations, priceRanges, onlyDeals, sort, layout].join("|");
+  const pages = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
+  const page = Math.min(pages, paging.key === resultsKey ? paging.page : 1);
+  const first = (page - 1) * PAGE_SIZE;
+  const goToPage = (next: number) => {
+    setPaging({ key: resultsKey, page: next });
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    gridRef.current?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+  };
 
   const activeCategory =
     selectedCategories.length === 1 ? categories.find((c) => c.slug === selectedCategories[0]) : undefined;
@@ -303,29 +343,30 @@ function Catalog({ params }: { params: URLSearchParams }) {
               ) : (
                 <>
                   <div
-                    key={resultsKey}
+                    ref={gridRef}
+                    key={`${resultsKey}|${page}`}
                     className={cn(
-                      "grid gap-4",
+                      "grid scroll-mt-36 gap-4",
                       layout === "grid" ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4" : "grid-cols-1"
                     )}
                   >
-                    {results.slice(0, visible).map((p, i) => (
+                    {results.slice(first, first + PAGE_SIZE).map((p, i) => (
                       <div
                         key={p.id}
                         className="animate-in fade-in-0 slide-in-from-bottom-2 fill-mode-both duration-300 ease-out motion-reduce:animate-none"
-                        style={{ animationDelay: `${Math.min(i % PAGE_SIZE, 8) * 35}ms` }}
+                        style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}
                       >
                         <ProductCard product={p} layout={layout} />
                       </div>
                     ))}
                   </div>
-                  {visible < results.length && (
-                    <div className="mt-8 flex justify-center">
-                      <AutoLoad step={visible} onLoad={() => setVisible((v) => v + PAGE_SIZE)} />
-                      <Button className="h-10 rounded-lg px-6 font-semibold" onClick={() => setVisible((v) => v + PAGE_SIZE)}>
-                        Cargar más productos
-                      </Button>
-                    </div>
+                  {pages > 1 && (
+                    <>
+                      <Pagination page={page} pages={pages} onChange={goToPage} />
+                      <p className="mt-3 text-center text-sm text-muted-foreground">
+                        Mostrando {first + 1}–{Math.min(first + PAGE_SIZE, results.length)} de {results.length} productos
+                      </p>
+                    </>
                   )}
                 </>
               )}

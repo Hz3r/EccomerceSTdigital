@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, CalendarCheck, Check, Flame, Gift, Rocket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
+import { CountUp } from "@/components/ui/count-up";
 import { Coins, formatCoins } from "@/components/rewards/coin";
 import { RankBadge } from "@/components/rewards/rank-badge";
 import { formatPrice } from "@/lib/catalog";
@@ -147,7 +148,7 @@ export function ProgressStrip() {
         </span>
         <div className="min-w-0 flex-1">
           <p className="leading-tight font-bold">
-            <span className="text-xl tabular-nums">{profile.racha}</span> {profile.racha === 1 ? "día" : "días"} de racha
+            <CountUp value={profile.racha} fromZero className="text-xl tabular-nums" /> {profile.racha === 1 ? "día" : "días"} de racha
           </p>
           {profile.checkInHoy ? (
             <p className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -172,7 +173,7 @@ export function ProgressStrip() {
         className="group flex items-center justify-between gap-3 rounded-xl bg-muted/60 p-3 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <span>
-          <Coins amount={profile.zcoins} className="text-xl" iconClassName="size-5" />
+          <Coins amount={profile.zcoins} animated className="text-xl" iconClassName="size-5" />
           <span className="block text-xs text-muted-foreground">Canjéalos por premios</span>
         </span>
         <ArrowRight className="size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
