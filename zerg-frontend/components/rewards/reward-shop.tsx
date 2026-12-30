@@ -145,7 +145,7 @@ export function RewardShop() {
         </div>
       </div>
 
-      <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {REWARDS.map((reward) => {
           const out = reward.stock === 0;
           const lock = lockedBy(reward);
@@ -174,11 +174,11 @@ export function RewardShop() {
                     {lock.nombre}
                   </span>
                 )}
-                <span className="mt-3 line-clamp-1 font-bold">{reward.nombre}</span>
+                <span className="mt-3 line-clamp-1 text-[15px] font-bold tracking-tight">{reward.nombre}</span>
                 <span className="line-clamp-1 text-xs text-muted-foreground">{reward.detalle}</span>
                 <span
                   className={cn(
-                    "mt-3 flex items-center justify-between rounded-full border-2 px-3 py-1 text-xs font-bold uppercase",
+                    "mt-3 flex items-center justify-between gap-1.5 rounded-full border-2 px-2.5 py-1 text-xs font-bold uppercase",
                     afford && !out && !lock ? "border-brand-yellow bg-brand-yellow/15" : "border-border text-muted-foreground"
                   )}
                 >

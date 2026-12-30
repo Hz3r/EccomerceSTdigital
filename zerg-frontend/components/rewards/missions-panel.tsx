@@ -30,7 +30,10 @@ export function MissionsPanel() {
   };
 
   return (
-    <aside aria-labelledby="misiones-title" className="self-start rounded-3xl border bg-card p-5 lg:sticky lg:top-36">
+    // En móvil el panel se parte en dos tarjetas: el check-in va antes de los canjes (es lo que se hace
+    // a diario) y las misiones de la semana, después. En escritorio es una sola columna fija.
+    <aside aria-labelledby="misiones-title" className="contents lg:sticky lg:top-36 lg:block lg:self-start lg:rounded-3xl lg:border lg:bg-card lg:p-5">
+      <div className="order-first rounded-3xl border bg-card p-5 lg:order-none lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0">
       <h2 id="misiones-title" className="text-lg font-extrabold tracking-tight">
         Misiones
       </h2>
@@ -109,8 +112,11 @@ export function MissionsPanel() {
         })}
       </ul>
 
+      </div>
+
       {/* Misiones de la semana */}
-      <h3 className="mt-6 flex items-center gap-1.5 border-t pt-4 text-sm font-bold">
+      <div className="rounded-3xl border bg-card p-5 lg:mt-6 lg:rounded-none lg:border-0 lg:border-t lg:bg-transparent lg:p-0 lg:pt-4">
+      <h3 className="flex items-center gap-1.5 text-sm font-bold">
         <Target className="size-4 text-brand-strong" />
         Esta semana
       </h3>
@@ -142,6 +148,7 @@ export function MissionsPanel() {
           );
         })}
       </ul>
+      </div>
     </aside>
   );
 }

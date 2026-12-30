@@ -79,7 +79,7 @@ export const BADGES: Badge[] = [
   { id: "embajador", nombre: "Embajador", descripcion: "5 amigos compraron con tu enlace.", icono: "users", premio: 300, color: "#0b5fa8" },
   { id: "fiel", nombre: "Fiel 1 año", descripcion: "Un año completo como cliente.", icono: "heart", premio: 500, color: "#be185d" },
   { id: "coleccionista", nombre: "Coleccionista", descripcion: "Ganaste 5 premios en los juegos.", icono: "medal", premio: 100, color: "#4b2fb8" },
-  { id: "cima", nombre: "Cima de la torre", descripcion: "Llegaste a Diamante en una temporada.", icono: "crown", premio: 400, color: "#9b7bff" },
+  { id: "cima", nombre: "Cima de la temporada", descripcion: "Llegaste a Diamante en una temporada.", icono: "crown", premio: 400, color: "#9b7bff" },
 ];
 
 export const DEMO_BADGES: Record<string, string[]> = {
@@ -191,7 +191,7 @@ export const ARTICLES: Article[] = [
     from: "#14532d",
     to: "#22c55e",
     cuerpo: [
-      "Desde este mes, cada compra te hace subir en la torre de la temporada. Mientras más alto llegas, más Zcoins y beneficios ganas.",
+      "Desde este mes, cada compra te hace subir de rango en la temporada. Mientras más alto llegas, más Zcoins y beneficios ganas.",
       "## Qué puedes hacer con tus Zcoins",
       "Canjearlos por cupones, girar la ruleta, abrir cajas sorpresa o participar en los sorteos diarios y semanales.",
       "## Cómo empezar",

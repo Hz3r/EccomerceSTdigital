@@ -10,10 +10,10 @@ import { COIN, currentSeason } from "@/lib/demo/rewards-data";
 import { useDemoRewards } from "@/lib/demo/rewards-store";
 
 const RULES = [
-  { title: "Compra y sube de rango", text: "Cada temporada dura un mes. Mientras más compras en el mes, más alto llegas en la torre, y cada rango te regala Zcoins." },
+  { title: "Compra y sube de rango", text: "Cada temporada dura un mes. Mientras más compras en el mes, más alto llegas, y cada rango te regala Zcoins." },
   { title: "Gana Zcoins todos los días", text: "Reclama tu check-in diario, completa misiones y mantén tu racha. También ganas Zcoins con cada compra." },
   { title: "Canjea por premios", text: "Usa tus Zcoins en sorteos, cajas sorpresa, la ruleta, cupones y meses gratis de tus servicios." },
-  { title: "Nueva temporada, nueva torre", text: "El rango se reinicia el día 1 de cada mes. Tus Zcoins no se pierden: se quedan contigo." },
+  { title: "Nueva temporada, nuevo comienzo", text: "El rango se reinicia el día 1 de cada mes. Tus Zcoins no se pierden: se quedan contigo." },
 ];
 
 // Centro de recompensas: temporada del mes, tienda de canjes, misiones e historial.
@@ -22,7 +22,7 @@ export default function RewardsPage() {
   const season = currentSeason();
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-6 md:py-12">
+    <div className="mx-auto w-full max-w-7xl px-4 py-8 md:px-6 md:py-12">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">Temporada de {season.mes}</h1>
