@@ -198,7 +198,7 @@ function Checkout({ user }: { user: User }) {
                   required
                 />
               </Field>
-              <Field id="telefono" label="WhatsApp *">
+              <Field id="telefono" label="WhatsApp">
                 <Input
                   id="telefono"
                   type="tel"
