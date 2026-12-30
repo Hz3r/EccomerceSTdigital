@@ -92,6 +92,35 @@ describe("Credenciales", () => {
     expect(mockPrisma.credential.updateMany).toHaveBeenCalledWith({ where: { id: { in: ["cred-1"] } }, data: { publicadoEn: expect.any(Date) } });
     expect(mockPrisma.notification.create).toHaveBeenCalledWith({ data: expect.objectContaining({ userId: "user-1", href: "/account?tab=accesos" }) });
     expect(mockPrisma.order.update).toHaveBeenCalledWith({ where: { id: "ord-1" }, data: { status: "ENVIADO" } });
+    // Queda un producto sin acceso: avisa como siempre, pero no da el aviso final por hecho
+    expect(mockPrisma.order.updateMany).not.toHaveBeenCalled();
+  });
+
+  const completo = () => order({ items: [order().items[0]] });
+
+  it("si el envío por la web cubre todos los productos, anota que ya se avisó", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue(completo());
+    await credentialService.send("ord-1", ["WEB"]);
+    expect(mockPrisma.order.updateMany).toHaveBeenCalledWith({ where: { id: "ord-1", accesosAvisadosEn: null }, data: { accesosAvisadosEn: expect.any(Date) } });
+  });
+
+  it("sin envío por la web no lo anota", async () => {
+    process.env.RESEND_API_KEY = "re_test";
+    process.env.EMAIL_FROM = "ZERG <accesos@zerg.pe>";
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ id: "email-1" }) }));
+    mockPrisma.order.findUnique.mockResolvedValue(completo());
+    await credentialService.send("ord-1", ["EMAIL"]);
+    expect(mockPrisma.order.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("si el aviso falla, la publicación vale igual y no se anota como avisado", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockPrisma.order.findUnique.mockResolvedValue(completo());
+    mockPrisma.notification.create.mockRejectedValueOnce(new Error("sin base"));
+    const { results } = await credentialService.send("ord-1", ["WEB"]);
+    expect(results).toEqual([{ canal: "WEB", ok: true, mensaje: "Publicado en Mis accesos" }]);
+    expect(mockPrisma.order.updateMany).not.toHaveBeenCalled();
+    log.mockRestore();
   });
 
   it("cada canal es independiente: si el correo no está configurado la web igual se envía", async () => {

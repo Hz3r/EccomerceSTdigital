@@ -1,11 +1,14 @@
 import { stat } from "fs/promises";
 import { getPrisma } from "../../config/database.js";
-import { BadRequestError, NotFoundError } from "../../errors/appError.js";
-import { readDatos } from "../credentials/credential.service.js";
+import { BadRequestError, ConflictError, NotFoundError } from "../../errors/appError.js";
+import { emit } from "../../realtime/events.js";
+import { encrypt } from "../../utils/crypto.js";
+import { avisarAccesosListos } from "../credentials/aviso.js";
+import { parseClave, parseDatos, parseTitulo, parseVence, readDatos } from "../credentials/credential.service.js";
 import { esDePrueba } from "../payments/payment.service.js";
 import { proofPath } from "../payments/payment.storage.js";
 
-// Lo que Zerg lee de la tienda. Cada respuesta se arma campo por campo: nunca se copia una fila de la base,
+// Lo que Zerg lee y pone en la tienda. Cada respuesta se arma campo por campo: nunca se copia una fila de la base,
 // para que no salgan contraseñas, PIN, enlaces, indicaciones ni el correo del cliente.
 export interface PedidoBot {
   id: string;
@@ -181,4 +184,86 @@ export async function proof(paymentId: string) {
   const info = await stat(file).catch(() => null);
   if (!info?.isFile()) throw new NotFoundError("No se encontró el archivo del comprobante");
   return file;
+}
+
+const sinPagar = () => new ConflictError("El pedido no está pagado o está cancelado", { motivo: "SIN_PAGAR" });
+
+function parseVistos(value: unknown) {
+  if (!Array.isArray(value) || !value.every((id) => typeof id === "string")) throw new BadRequestError("`vistos` debe ser una lista de ids");
+  return value as string[];
+}
+
+/**
+ * Zerg pone un acceso y queda publicado en el acto. Nunca pisa al panel: si ahí hay uno que Zerg no miró
+ * (aunque sea borrador), o el de esta clave es del panel, no guarda nada.
+ */
+export async function ponerAcceso(itemId: string, clave: string, input: Record<string, unknown>) {
+  parseClave(clave);
+  const vistos = parseVistos(input.vistos);
+  const venceEn = parseVence(input.venceEn);
+  if (!venceEn) throw new BadRequestError("Falta la fecha de vencimiento");
+  const data = {
+    datos: encrypt(JSON.stringify(parseDatos(input.datos))),
+    venceEn,
+    titulo: parseTitulo(input.titulo),
+    origen: "ZERG",
+    publicadoEn: new Date(),
+  };
+
+  const item = await getPrisma().orderItem.findUnique({
+    where: { id: itemId },
+    select: {
+      order: { select: { status: true, payments: { select: { estado: true } } } },
+      credentials: { select: { id: true, clave: true, origen: true } },
+    },
+  });
+  if (!item) throw new NotFoundError("Producto del pedido no encontrado");
+  if (!pedidoPagado(item.order)) throw sinPagar();
+  if (item.credentials.some((c) => c.origen === "PANEL" && (c.clave === clave || !vistos.includes(c.id)))) {
+    throw new ConflictError("El panel ya puso un acceso en este producto", { motivo: "PANEL" });
+  }
+
+  const credential = await getPrisma().credential.upsert({
+    where: { orderItemId_clave: { orderItemId: itemId, clave } },
+    create: { orderItemId: itemId, clave, ...data },
+    update: data,
+  });
+  emit("orders");
+  return { id: credential.id, clave, publicado: true };
+}
+
+/** Da el pedido por entregado y avisa al cliente, una sola vez. */
+export async function completar(orderId: string) {
+  const prisma = getPrisma();
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    select: {
+      id: true,
+      numeroOrden: true,
+      userId: true,
+      status: true,
+      payments: { select: { estado: true } },
+      items: { select: { credentials: { select: { publicadoEn: true } } } },
+    },
+  });
+  if (!order) throw new NotFoundError("Orden no encontrada");
+  if (!pedidoPagado(order)) throw sinPagar();
+  if (!order.items.some((i) => i.credentials.some((c) => c.publicadoEn))) throw new BadRequestError("El pedido no tiene accesos publicados");
+
+  // Solo desde Pendiente: nunca baja uno que Jair ya marcó Completado
+  await prisma.order.updateMany({ where: { id: order.id, status: "PENDIENTE" }, data: { status: "ENVIADO" } });
+  emit("orders");
+
+  // Candado del aviso: solo quien lo toma avisa
+  const ahora = new Date();
+  const { count } = await prisma.order.updateMany({ where: { id: order.id, accesosAvisadosEn: null }, data: { accesosAvisadosEn: ahora } });
+  if (count !== 1) return { avisado: false };
+  try {
+    await avisarAccesosListos(order);
+  } catch (err) {
+    // Se suelta el candado para que el reintento de Zerg sí avise
+    await prisma.order.updateMany({ where: { id: order.id, accesosAvisadosEn: ahora }, data: { accesosAvisadosEn: null } });
+    throw err;
+  }
+  return { avisado: true };
 }

@@ -56,6 +56,7 @@ const mockPrisma = {
     findUnique: vi.fn(),
     findUniqueOrThrow: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
   },
   $transaction: vi.fn(async (ops: unknown[]) => Promise.all(ops)),
   notification: {
@@ -98,6 +99,7 @@ const mockPrisma = {
     findFirst: vi.fn().mockResolvedValue(null),
     create: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     delete: vi.fn(),
   },
   orderItem: {

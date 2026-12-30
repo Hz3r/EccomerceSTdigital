@@ -3,10 +3,12 @@ import { unlink, writeFile } from "fs/promises";
 import path from "path";
 import request from "supertest";
 import { mockPrisma } from "../../../test/mocks/prisma.mock.js";
-import { encrypt } from "../../../utils/crypto.js";
+import { decrypt, encrypt } from "../../../utils/crypto.js";
 import { PROOFS_DIR } from "../../../config/paths.js";
 import app from "../../../app.js";
+import botRoutes from "../bot.routes.js";
 import { pedidoPagado } from "../bot.service.js";
+import * as credentialService from "../../credentials/credential.service.js";
 
 const CLAVE = "clave-inventada-de-zerg-para-pruebas-0001";
 
@@ -112,6 +114,7 @@ describe("/api/bot: la clave", () => {
     expect((await request(app).get("/api/bot/orders")).status).toBe(401);
     expect((await pedir("/api/bot/orders", CLAVE.replace("0001", "0002"))).status).toBe(401);
     expect((await request(app).get("/api/bot/payments/pay-1/proof")).status).toBe(401);
+    expect((await request(app).get("/api/bot/orders")).headers["cache-control"]).toBe("no-store");
     expect(mockPrisma.order.findMany).not.toHaveBeenCalled();
     expect(mockPrisma.payment.findUnique).not.toHaveBeenCalled();
   });
@@ -311,15 +314,248 @@ describe("GET /api/bot/payments/:id/proof", () => {
   });
 });
 
+const CUERPO = { datos: { usuario: "nueva@prime.com", contrasena: "Secreta123" }, titulo: "Prime Video", venceEn: "2027-01-30", vistos: [] as string[] };
+
+const poner = (cuerpo: object = CUERPO, clave = "zerg-1", item = "item-1") =>
+  request(app).put(`/api/bot/items/${item}/accesos/${clave}`).set("x-api-key", CLAVE).send(cuerpo);
+const completar = (id = "ord-1") => request(app).post(`/api/bot/orders/${id}/completar`).set("x-api-key", CLAVE);
+
+// El producto tal como lo lee PUT: su pedido (con pagos) y los accesos que ya tiene.
+const producto = (credentials: { id: string; clave: string; origen: string }[] = [], pedido: Record<string, unknown> = {}) => ({
+  order: { status: "PENDIENTE", payments: [{ estado: "PAGADO" }], ...pedido },
+  credentials,
+});
+const delPanel = { id: "cred-panel", clave: "principal", origen: "PANEL" };
+
+describe("PUT /api/bot/items/:itemId/accesos/:clave", () => {
+  beforeEach(() => {
+    mockPrisma.orderItem.findUnique.mockResolvedValue(producto());
+    mockPrisma.credential.upsert.mockImplementation(async ({ create }: { create: Record<string, unknown> }) => ({ id: "cred-z", ...create }));
+  });
+
+  it("guarda cifrado, publica en el acto y dice que lo puso ZERG", async () => {
+    const res = await poner();
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ success: true, data: { id: "cred-z", clave: "zerg-1", publicado: true } });
+    const { create, update } = mockPrisma.credential.upsert.mock.calls[0]![0];
+    expect(create).toMatchObject({ orderItemId: "item-1", clave: "zerg-1", titulo: "Prime Video", origen: "ZERG", publicadoEn: expect.any(Date) });
+    expect(update).toMatchObject({ origen: "ZERG", publicadoEn: expect.any(Date) });
+    expect(create.venceEn.toISOString()).toBe("2027-01-30T17:00:00.000Z");
+    expect(create.datos).not.toContain("Secreta123");
+    expect(JSON.parse(decrypt(create.datos))).toEqual({ usuario: "nueva@prime.com", contrasena: "Secreta123" });
+  });
+
+  it("repetir la misma clave actualiza el mismo acceso", async () => {
+    mockPrisma.orderItem.findUnique.mockResolvedValue(producto([{ id: "cred-z", clave: "zerg-1", origen: "ZERG" }]));
+    expect((await poner()).status).toBe(200);
+    const llamada = mockPrisma.credential.upsert.mock.calls[0]![0];
+    expect(llamada.where).toEqual({ orderItemId_clave: { orderItemId: "item-1", clave: "zerg-1" } });
+    expect(llamada.update.publicadoEn).toEqual(expect.any(Date));
+  });
+
+  it.each([
+    ["la clave", CUERPO, "Con%20Espacios"],
+    ["sin datos", { ...CUERPO, datos: undefined }, "zerg-1"],
+    ["datos vacíos", { ...CUERPO, datos: { contrasena: "  " } }, "zerg-1"],
+    ["un dato demasiado largo", { ...CUERPO, datos: { contrasena: "Secreta123".repeat(31) } }, "zerg-1"],
+    ["el título", { ...CUERPO, titulo: "a".repeat(81) }, "zerg-1"],
+    ["sin fecha", { ...CUERPO, venceEn: undefined }, "zerg-1"],
+    ["una fecha rara", { ...CUERPO, venceEn: "mañana" }, "zerg-1"],
+    ["sin vistos", { ...CUERPO, vistos: undefined }, "zerg-1"],
+    ["vistos que no es lista", { ...CUERPO, vistos: "cred-panel" }, "zerg-1"],
+    ["vistos con números", { ...CUERPO, vistos: [1] }, "zerg-1"],
+  ])("400 si falla %s, antes de mirar la base y sin repetir la contraseña", async (_caso, cuerpo, clave) => {
+    const res = await poner(cuerpo, clave);
+    expect(res.status).toBe(400);
+    expect(res.text).not.toContain("Secreta123");
+    expect(mockPrisma.orderItem.findUnique).not.toHaveBeenCalled();
+    expect(mockPrisma.credential.upsert).not.toHaveBeenCalled();
+  });
+
+  it("404 si el producto no existe", async () => {
+    mockPrisma.orderItem.findUnique.mockResolvedValue(null);
+    expect((await poner()).status).toBe(404);
+    expect(mockPrisma.credential.upsert).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["sin pagar", { payments: [{ estado: "EN_REVISION" }] }],
+    ["cancelado", { status: "CANCELADO" }],
+  ])("en un pedido %s: 409 SIN_PAGAR y no guarda", async (_caso, pedido) => {
+    // Aunque además haya uno del panel: primero se mira el pago
+    mockPrisma.orderItem.findUnique.mockResolvedValue(producto([delPanel], pedido));
+    const res = await poner();
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ success: false, message: expect.any(String), data: { motivo: "SIN_PAGAR" } });
+    expect(mockPrisma.credential.upsert).not.toHaveBeenCalled();
+  });
+
+  it("si el panel puso uno que Zerg no vio, aunque sea borrador: 409 PANEL y no guarda", async () => {
+    mockPrisma.orderItem.findUnique.mockResolvedValue(producto([delPanel]));
+    const res = await poner();
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ success: false, message: expect.any(String), data: { motivo: "PANEL" } });
+    expect(res.text).not.toContain("Secreta123");
+    expect(mockPrisma.credential.upsert).not.toHaveBeenCalled();
+  });
+
+  it("si ya lo vio (es de la otra mitad del combo), guarda el suyo", async () => {
+    mockPrisma.orderItem.findUnique.mockResolvedValue(producto([delPanel]));
+    expect((await poner({ ...CUERPO, vistos: ["cred-panel"] })).status).toBe(200);
+    expect(mockPrisma.credential.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it("no puede escribir encima de un acceso del panel aunque lo haya visto", async () => {
+    mockPrisma.orderItem.findUnique.mockResolvedValue(producto([delPanel]));
+    const res = await poner({ ...CUERPO, vistos: ["cred-panel"] }, "principal");
+    expect(res.status).toBe(409);
+    expect(res.body.data).toEqual({ motivo: "PANEL" });
+    expect(mockPrisma.credential.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/bot/orders/:id/completar", () => {
+  // Un pedido que recuerda lo que se le cambia, como la base: cada updateMany solo acierta si se cumple su condición.
+  let fila: { status: string; accesosAvisadosEn: Date | null; userId: string | null; payments: { estado: string }[]; publicados: (Date | null)[] };
+
+  beforeEach(() => {
+    fila = { status: "PENDIENTE", accesosAvisadosEn: null, userId: "user-1", payments: [{ estado: "PAGADO" }], publicados: [new Date()] };
+    mockPrisma.order.findUnique.mockImplementation(async () => ({
+      id: "ord-1",
+      numeroOrden: "ORD-1",
+      userId: fila.userId,
+      status: fila.status,
+      payments: fila.payments,
+      items: [{ credentials: fila.publicados.map((publicadoEn) => ({ publicadoEn })) }],
+    }));
+    mockPrisma.order.updateMany.mockImplementation(async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+      const cumple = Object.entries(where).every(([k, v]) => k === "id" || (fila as Record<string, unknown>)[k] === v);
+      if (cumple) Object.assign(fila, data);
+      return { count: cumple ? 1 : 0 };
+    });
+    mockPrisma.notification.create.mockResolvedValue({});
+  });
+
+  afterEach(() => {
+    mockPrisma.order.findUnique.mockReset();
+    mockPrisma.order.updateMany.mockReset().mockResolvedValue({ count: 1 });
+  });
+
+  it("completar pasa de Pendiente a Enviado y avisa una sola vez", async () => {
+    const primera = await completar();
+    expect(primera.status).toBe(200);
+    expect(primera.body).toEqual({ success: true, data: { avisado: true } });
+    expect((await completar()).body.data).toEqual({ avisado: false });
+    expect(fila.status).toBe("ENVIADO");
+    expect(fila.accesosAvisadosEn).toEqual(expect.any(Date));
+    expect(mockPrisma.order.updateMany).toHaveBeenCalledWith({ where: { id: "ord-1", status: "PENDIENTE" }, data: { status: "ENVIADO" } });
+    expect(mockPrisma.notification.create).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.notification.create).toHaveBeenCalledWith({
+      data: {
+        audiencia: "CLIENTE",
+        userId: "user-1",
+        tipo: "PEDIDO",
+        titulo: "Tus accesos están listos",
+        mensaje: 'Ya puedes ver los accesos de tu pedido ORD-1 en "Mis accesos".',
+        href: "/account?tab=accesos",
+        orderId: "ord-1",
+      },
+    });
+  });
+
+  it("si el panel ya había enviado una parte (Enviado), al completar igual avisa", async () => {
+    fila.status = "ENVIADO";
+    expect((await completar()).body.data).toEqual({ avisado: true });
+    expect(mockPrisma.notification.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("no baja a Enviado un pedido que Jair ya marcó Completado", async () => {
+    fila.status = "COMPLETADO";
+    expect((await completar()).status).toBe(200);
+    expect(fila.status).toBe("COMPLETADO");
+    expect(mockPrisma.order.update).not.toHaveBeenCalled();
+  });
+
+  it("404 si el pedido no existe", async () => {
+    mockPrisma.order.findUnique.mockResolvedValue(null);
+    expect((await completar()).status).toBe(404);
+    expect(mockPrisma.order.updateMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["sin pagar", "PENDIENTE", "PENDIENTE"],
+    ["cancelado", "CANCELADO", "PAGADO"],
+  ])("completar un pedido %s: 409 SIN_PAGAR y no toca nada", async (_caso, status, estado) => {
+    fila.status = status;
+    fila.payments = [{ estado }];
+    const res = await completar();
+    expect(res.status).toBe(409);
+    expect(res.body.data).toEqual({ motivo: "SIN_PAGAR" });
+    expect(mockPrisma.order.updateMany).not.toHaveBeenCalled();
+    expect(mockPrisma.notification.create).not.toHaveBeenCalled();
+  });
+
+  it("completar sin ningún acceso publicado: 400", async () => {
+    fila.publicados = [null];
+    expect((await completar()).status).toBe(400);
+    expect(mockPrisma.order.updateMany).not.toHaveBeenCalled();
+    expect(mockPrisma.notification.create).not.toHaveBeenCalled();
+  });
+
+  it("si el aviso falla, suelta el candado y el siguiente intento sí avisa", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockPrisma.notification.create.mockRejectedValueOnce(new Error("sin base"));
+    expect((await completar()).status).toBe(500);
+    expect(fila.accesosAvisadosEn).toBeNull();
+    expect((await completar()).body.data).toEqual({ avisado: true });
+    expect(mockPrisma.notification.create).toHaveBeenCalledTimes(2);
+    log.mockRestore();
+  });
+
+  it("un pedido sin cuenta en la tienda no recibe aviso", async () => {
+    fila.userId = null;
+    expect((await completar()).status).toBe(200);
+    expect(mockPrisma.notification.create).not.toHaveBeenCalled();
+  });
+
+  it("cuando el panel envía todos los productos, completar ya no avisa otra vez", async () => {
+    const delPedido = mockPrisma.order.findUnique.getMockImplementation()!;
+    const plan = { nombre: "1 mes", duracion: "30 días", product: { nombre: "Netflix" } };
+    mockPrisma.order.findUnique.mockResolvedValueOnce({
+      id: "ord-1",
+      numeroOrden: "ORD-1",
+      nombreCliente: "Ana Pérez",
+      status: "PENDIENTE",
+      userId: "user-1",
+      items: [{ plan, credentials: [acceso()] }],
+    });
+    mockPrisma.order.findUnique.mockImplementation(delPedido);
+
+    await credentialService.send("ord-1", ["WEB"]);
+    expect(fila.accesosAvisadosEn).toEqual(expect.any(Date));
+    expect((await completar()).body.data).toEqual({ avisado: false });
+    expect(mockPrisma.notification.create).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("/api/bot no toca pagos", () => {
   it("ninguna ruta de /api/bot cambia un pago", async () => {
-    for (const [metodo, ruta] of [
-      ["post", "/payments/pay-1/review"],
-      ["post", "/payments/pay-1/confirm"],
-      ["patch", "/payments/pay-1"],
-    ] as const) {
-      expect((await request(app)[metodo](`/api/bot${ruta}`).set("x-api-key", CLAVE)).status).toBe(404);
+    const rutas = botRoutes.stack.flatMap((capa) => (capa.route ? [{ ruta: capa.route.path, metodos: Object.keys((capa.route as unknown as { methods: object }).methods) }] : []));
+    // Lo único que no es una ruta es la comprobación de la clave: no hay routers colgados por debajo
+    expect(botRoutes.stack.length - rutas.length).toBe(1);
+    const firmas = rutas.flatMap(({ ruta, metodos }) => metodos.map((m) => `${m} ${ruta}`));
+    expect(firmas.filter((f) => f.includes("/payments"))).toEqual(["get /payments/:id/proof"]);
+
+    mockPrisma.orderItem.findUnique.mockResolvedValue(producto());
+    mockPrisma.credential.upsert.mockResolvedValue({ id: "cred-z", clave: "zerg-1" });
+    mockPrisma.order.findUnique.mockResolvedValueOnce({ ...orden(), items: [{ credentials: [acceso()] }] });
+    for (const { ruta, metodos } of rutas) {
+      for (const metodo of metodos) {
+        const url = `/api/bot${String(ruta).replace(/:\w+/g, "x-1")}`;
+        await request(app)[metodo as "get" | "put" | "post"](url).set("x-api-key", CLAVE).send(CUERPO);
+      }
     }
     expect(mockPrisma.payment.update).not.toHaveBeenCalled();
+    expect(mockPrisma.payment.updateMany).not.toHaveBeenCalled();
   });
 });

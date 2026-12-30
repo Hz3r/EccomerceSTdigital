@@ -12,8 +12,8 @@ export function botKeyMiddleware(req: Request, res: Response, next: NextFunction
   const clave = process.env.BOT_API_KEY?.trim() ?? "";
   if (clave.length < MIN_CLAVE) return next("router");
 
+  res.setHeader("Cache-Control", "no-store");
   const recibida = req.headers["x-api-key"];
   if (typeof recibida !== "string" || !timingSafeEqual(hash(recibida), hash(clave))) throw new UnauthorizedError("Clave no válida");
-  res.setHeader("Cache-Control", "no-store");
   next();
 }

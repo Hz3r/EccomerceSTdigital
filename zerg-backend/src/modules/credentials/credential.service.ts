@@ -3,9 +3,9 @@ import { BadRequestError, NotFoundError } from "../../errors/appError.js";
 import { emit } from "../../realtime/events.js";
 import { decrypt, encrypt } from "../../utils/crypto.js";
 import { emailConfigured, escapeHtml, sendEmail } from "../../utils/email.js";
-import { notifyUser } from "../notifications/notification.service.js";
 import { whatsappConfig } from "../whatsapp/whatsapp.client.js";
 import * as whatsappService from "../whatsapp/whatsapp.service.js";
+import { avisarAccesosListos } from "./aviso.js";
 
 // Datos de acceso que el admin entrega por cada producto del pedido. Se guardan cifrados.
 export const CAMPOS = [
@@ -31,13 +31,13 @@ const MAX_FIELD = 300;
 const MAX_NOTES = 1000;
 const MAX_TITULO = 80;
 
-function parseClave(clave: string) {
+export function parseClave(clave: string) {
   if (!/^[a-z0-9-]{1,40}$/.test(clave)) throw new BadRequestError("Clave de acceso no válida");
   return clave;
 }
 
 // Sin el campo no se toca el título guardado (el panel anterior no lo manda); vacío lo quita.
-function parseTitulo(value: unknown) {
+export function parseTitulo(value: unknown) {
   if (value === undefined) return undefined;
   if (value === null) return null;
   if (typeof value !== "string") throw new BadRequestError("Título no es válido");
@@ -62,7 +62,7 @@ export function parseDatos(input: unknown): CredentialData {
   return datos;
 }
 
-function parseVence(value: unknown) {
+export function parseVence(value: unknown) {
   if (value == null || value === "") return null;
   const text = String(value);
   // Una fecha sin hora sería medianoche de Londres, el día anterior en Perú: se guarda a mediodía de Lima.
@@ -261,13 +261,18 @@ export async function send(orderId: string, canalesInput: unknown) {
       await run("WEB", async () => {
         if (!order.userId) throw new BadRequestError("El pedido no está asociado a una cuenta");
         await prisma.credential.updateMany({ where: { id: { in: ids } }, data: { publicadoEn: new Date() } });
-        await notifyUser(order.userId, {
-          tipo: "PEDIDO",
-          titulo: "Tus accesos están listos",
-          mensaje: `Ya puedes ver los accesos de tu pedido ${order.numeroOrden} en "Mis accesos".`,
-          href: "/account?tab=accesos",
-          orderId: order.id,
-        });
+        // Los accesos ya están publicados: si el aviso falla, el envío vale igual
+        const avisado = await avisarAccesosListos(order).then(
+          () => true,
+          (err) => {
+            console.error("[credentials] No se pudo avisar al cliente:", (err as Error).message);
+            return false;
+          }
+        );
+        // Con todos los productos cubiertos, este fue el aviso final: Zerg no lo repite al completar
+        if (avisado && conAccesos.length === order.items.length) {
+          await prisma.order.updateMany({ where: { id: order.id, accesosAvisadosEn: null }, data: { accesosAvisadosEn: new Date() } });
+        }
         return "Publicado en Mis accesos";
       });
     } else if (canal === "EMAIL") {

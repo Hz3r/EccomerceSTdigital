@@ -13,5 +13,12 @@ router.get("/orders", async (req: Request, res: Response) => {
 router.get("/payments/:id/proof", async (req: Request, res: Response) => {
   res.sendFile(await botService.proof(req.params.id as string));
 });
+router.put("/items/:itemId/accesos/:clave", async (req: Request, res: Response) => {
+  const data = await botService.ponerAcceso(req.params.itemId as string, req.params.clave as string, req.body ?? {});
+  res.status(200).json({ success: true, data });
+});
+router.post("/orders/:id/completar", async (req: Request, res: Response) => {
+  res.status(200).json({ success: true, data: await botService.completar(req.params.id as string) });
+});
 
 export default router;
