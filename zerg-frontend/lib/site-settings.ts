@@ -207,7 +207,7 @@ export const defaultSettings: SiteSettings = {
       plin: "",
       qrUrl: "",
       instrucciones:
-        "Paga el monto exacto y sube la captura del pago con el número de operación. Lo confirmamos en minutos y te enviamos tus accesos.",
+        "Paga el monto exacto y sube la captura del pago con el número de operación. Lo confirmamos en minutos; tus accesos aparecen en Mi cuenta → Mis accesos y te avisamos por WhatsApp.",
       cuentas: [],
     },
     tipoCambioUsdt: 3.75,

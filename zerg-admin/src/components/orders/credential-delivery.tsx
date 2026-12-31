@@ -1,46 +1,21 @@
 "use client"
 
 import * as React from "react"
-import { CheckIcon, Eye, Globe, KeyRound, Loader2, Mail, MessageCircle, Save, Send, TrashIcon, XIcon } from "lucide-react"
+import { CheckIcon, Globe, KeyRound, Loader2, Mail, MessageCircle, PlusIcon, Send, XIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { useLiveVersion } from "@/lib/live"
 import api from "@/lib/axios"
 import { cn } from "@/lib/utils"
 import { confirmAction, toast } from "@/components/feedback"
+import { AccessForm, toDraft, type Credential, type Draft } from "./access-form"
 
-type Campo = "usuario" | "contrasena" | "perfil" | "pin" | "enlace" | "notas"
-type Datos = Partial<Record<Campo, string>>
 type Canal = "WEB" | "EMAIL" | "WHATSAPP"
 
-interface Credential {
-  id: string
-  datos: Datos | null
-  venceEn: string | null
-  publicadoEn: string | null
-  enviadoCorreoEn: string | null
-  enviadoWhatsappEn: string | null
-  vistoEn: string | null
-}
-
 interface DeliveryData {
-  items: { id: string; cantidad: number; producto: string; plan: string; duracion: string; perfiles?: string | null; credential: Credential | null }[]
+  items: { id: string; cantidad: number; producto: string; plan: string; duracion: string; perfiles?: string | null; credentials: Credential[] }[]
   canales: Record<Canal, { disponible: boolean; motivo: string | null }>
   destino: { email: string; telefono: string | null }
 }
-
-interface Draft {
-  datos: Datos
-  venceEn: string
-}
-
-const FIELDS: { key: Exclude<Campo, "notas">; label: string; placeholder: string }[] = [
-  { key: "usuario", label: "Usuario / correo", placeholder: "cuenta@correo.com" },
-  { key: "contrasena", label: "Contraseña", placeholder: "••••••••" },
-  { key: "perfil", label: "Perfil", placeholder: "Perfil 3" },
-  { key: "pin", label: "PIN", placeholder: "1234" },
-  { key: "enlace", label: "Enlace", placeholder: "https://… (activación o invitación)" },
-]
 
 const CANALES: { key: Canal; label: string; icon: typeof Globe }[] = [
   { key: "WEB", label: "Mis accesos (web)", icon: Globe },
@@ -48,40 +23,48 @@ const CANALES: { key: Canal; label: string; icon: typeof Globe }[] = [
   { key: "WHATSAPP", label: "WhatsApp Business", icon: MessageCircle },
 ]
 
-const area =
-  "w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
-const shortDate = new Intl.DateTimeFormat("es-PE", { dateStyle: "short", timeStyle: "short" })
+// El primer acceso de un producto; los siguientes (combos) son extra-2, extra-3…
+const PRINCIPAL = "principal"
 
 const omit = <T,>(record: Record<string, T>, key: string) => Object.fromEntries(Object.entries(record).filter(([k]) => k !== key))
-const toDraft = (c: Credential | null): Draft => ({ datos: { ...(c?.datos ?? {}) }, venceEn: c?.venceEn?.slice(0, 10) ?? "" })
+type Item = DeliveryData["items"][number]
+
+const draftKey = (itemId: string, clave: string) => `${itemId}|${clave}`
+const draftsOf = (drafts: Record<string, Draft>, itemId: string) => Object.entries(drafts).filter(([k]) => k.startsWith(draftKey(itemId, "")))
+
+// Primero el principal y luego por número; las claves que no son extra-N quedan como llegaron (por creación)
+const rank = (clave: string) => (clave === PRINCIPAL ? 0 : Number(/^extra-(\d+)$/.exec(clave)?.[1] ?? 0.5))
+
+/** La primera extra-N que no usa ningún acceso ni formulario del producto. */
+function freeClave(item: Item, added: string[], drafts: Record<string, Draft>) {
+  const own = draftsOf(drafts, item.id)
+  const used = new Set([...item.credentials.map((c) => c.clave), ...added, ...own.flatMap(([k, d]) => [k.slice(draftKey(item.id, "").length), d.form])])
+  let n = 2
+  while (used.has(`extra-${n}`)) n++
+  return `extra-${n}`
+}
 const errorMessage = (err: unknown, fallback: string) =>
   (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? fallback
-
-function Sent({ icon: Icon, label, at }: { icon: typeof Globe; label: string; at: string | null }) {
-  if (!at) return null
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-brand/15 px-2 py-0.5 text-[11px] font-semibold text-brand-strong dark:text-brand-bright" title={shortDate.format(new Date(at))}>
-      <Icon className="size-3" />
-      {label}
-    </span>
-  )
-}
 
 /** Carga los accesos de cada producto del pedido y los envía por la web, correo y/o WhatsApp Business. */
 export function CredentialDelivery({ orderId }: { orderId: string }) {
   const [data, setData] = React.useState<DeliveryData | null>(null)
+  // Borradores, errores y "guardando" van por acceso: `itemId|clave`
   const [drafts, setDrafts] = React.useState<Record<string, Draft>>({})
-  const [saving, setSaving] = React.useState<string | null>(null)
+  // Formularios agregados que todavía no se guardaron, por producto
+  const [added, setAdded] = React.useState<Record<string, string[]>>({})
+  const [saving, setSaving] = React.useState<string[]>([])
   const [itemError, setItemError] = React.useState<Record<string, string>>({})
   const [canales, setCanales] = React.useState<Canal[]>(["WEB"])
   const [sending, setSending] = React.useState(false)
   const [results, setResults] = React.useState<{ canal: Canal; ok: boolean; mensaje: string }[] | null>(null)
   const liveVersion = useLiveVersion("orders")
 
+  const load = React.useCallback(() => api.get<{ data: DeliveryData }>(`/credentials/admin/orders/${orderId}`), [orderId])
+
   React.useEffect(() => {
     let cancelled = false
-    api
-      .get<{ data: DeliveryData }>(`/credentials/admin/orders/${orderId}`)
+    load()
       .then((res) => {
         if (cancelled) return
         setData(res.data.data)
@@ -92,7 +75,7 @@ export function CredentialDelivery({ orderId }: { orderId: string }) {
     return () => {
       cancelled = true
     }
-  }, [orderId, liveVersion])
+  }, [load, liveVersion])
 
   if (!data) {
     return (
@@ -102,39 +85,90 @@ export function CredentialDelivery({ orderId }: { orderId: string }) {
     )
   }
 
-  const draftOf = (itemId: string, c: Credential | null) => drafts[itemId] ?? toDraft(c)
-  const edit = (itemId: string, c: Credential | null, patch: Partial<Draft> & { campo?: [Campo, string] }) => {
-    const current = draftOf(itemId, c)
-    const datos = patch.campo ? { ...current.datos, [patch.campo[0]]: patch.campo[1] } : current.datos
-    setDrafts((prev) => ({ ...prev, [itemId]: { datos, venceEn: patch.venceEn ?? current.venceEn } }))
+  // Si en vivo llega un acceso (Zerg) con la clave de uno nuevo que se está escribiendo, el borrador pasa
+  // a una clave libre: guardar agrega otro, no reemplaza el que el cliente quizá ya vio.
+  // Los que se están guardando no se mueven: el acceso que aparece puede ser el suyo.
+  let moved = drafts
+  let movedErrors = itemError
+  for (const item of data.items) {
+    for (const c of item.credentials) {
+      const key = draftKey(item.id, c.clave)
+      const draft = moved[key]
+      if (draft?.nuevo && !saving.includes(key)) {
+        const next = draftKey(item.id, freeClave(item, added[item.id] ?? [], moved))
+        moved = { ...omit(moved, key), [next]: draft }
+        // El aviso de por qué no se guardó acompaña a lo escrito
+        if (movedErrors[key]) movedErrors = { ...omit(movedErrors, key), [next]: movedErrors[key] }
+      }
+    }
+  }
+  if (moved !== drafts) setDrafts(moved)
+  if (movedErrors !== itemError) setItemError(movedErrors)
+
+  // Los guardados más los que están por guardarse. Un producto sin nada muestra el formulario principal vacío.
+  const clavesOf = (item: Item) => {
+    const prefix = draftKey(item.id, "")
+    // Con borrador también se muestra: si llega otro acceso en vivo, lo que se estaba escribiendo no se esconde
+    const drafted = draftsOf(drafts, item.id).map(([k]) => k.slice(prefix.length))
+    const claves = [...new Set([...item.credentials.map((c) => c.clave), ...(added[item.id] ?? []), ...drafted])]
+    return claves.length ? claves.sort((a, b) => rank(a) - rank(b)) : [PRINCIPAL]
   }
 
-  const save = async (itemId: string, c: Credential | null) => {
-    const draft = draftOf(itemId, c)
-    setSaving(itemId)
-    setItemError((prev) => ({ ...prev, [itemId]: "" }))
+  const addAccess = (item: Item) => {
+    const claves = clavesOf(item)
+    const next = freeClave(item, claves, drafts)
+    // Se anotan también los que ya se veían sin guardar, para que no desaparezcan al agregar otro
+    const unsavedClaves = claves.filter((k) => !item.credentials.some((c) => c.clave === k))
+    setAdded((prev) => ({ ...prev, [item.id]: [...unsavedClaves, next] }))
+  }
+
+  // Quita un formulario del panel (descartado o borrado), con su borrador
+  const forget = (itemId: string, clave: string) => {
+    const key = draftKey(itemId, clave)
+    setAdded((prev) => ({ ...prev, [itemId]: (prev[itemId] ?? []).filter((k) => k !== clave) }))
+    setDrafts((prev) => omit(prev, key))
+    setItemError((prev) => omit(prev, key))
+  }
+
+  const setCredentials = (itemId: string, change: (list: Credential[]) => Credential[]) =>
+    setData((prev) => prev && { ...prev, items: prev.items.map((i) => (i.id === itemId ? { ...i, credentials: change(i.credentials) } : i)) })
+
+  const save = async (item: Item, clave: string, draft: Draft) => {
+    const itemId = item.id
+    const key = draftKey(itemId, clave)
+    // Un acceso nuevo nunca reemplaza uno que ya está guardado
+    const target = draft.nuevo && item.credentials.some((c) => c.clave === clave) ? freeClave(item, added[itemId] ?? [], drafts) : clave
+    setSaving((prev) => [...prev, key])
+    setItemError((prev) => ({ ...prev, [key]: "" }))
     try {
-      const res = await api.put<{ data: Credential }>(`/credentials/admin/items/${itemId}`, { datos: draft.datos, venceEn: draft.venceEn || null })
-      setData((prev) => prev && { ...prev, items: prev.items.map((i) => (i.id === itemId ? { ...i, credential: res.data.data } : i)) })
-      setDrafts((prev) => omit(prev, itemId))
+      const res = await api.put<{ data: Credential }>(`/credentials/admin/items/${itemId}/${target}`, { datos: draft.datos, titulo: draft.titulo, venceEn: draft.venceEn || null, ...(draft.nuevo && { nuevo: true }) })
+      const credential = res.data.data
+      setCredentials(itemId, (list) => (list.some((c) => c.clave === target) ? list.map((c) => (c.clave === target ? credential : c)) : [...list, credential]))
+      forget(itemId, clave)
     } catch (err) {
-      setItemError((prev) => ({ ...prev, [itemId]: errorMessage(err, "No se pudo guardar") }))
+      setItemError((prev) => ({ ...prev, [key]: errorMessage(err, "No se pudo guardar") }))
+      // Ya había un acceso ahí: con la lista al día, lo escrito pasa a una clave libre
+      if ((err as { response?: { status?: number } }).response?.status === 409) {
+        await load()
+          .then((res) => setData(res.data.data))
+          .catch(() => {})
+      }
     } finally {
-      setSaving(null)
+      setSaving((prev) => prev.filter((k) => k !== key))
     }
   }
 
-  const remove = async (itemId: string) => {
-    if (!(await confirmAction({ title: "¿Borrar los accesos guardados?", description: "Se borrarán los datos de acceso guardados de este producto del pedido.", confirmText: "Borrar", destructive: true }))) return
+  const remove = async (itemId: string, clave: string, nombre: string) => {
+    if (!(await confirmAction({ title: "¿Borrar los accesos guardados?", description: `Se borrarán los datos de acceso guardados de «${nombre}» en este pedido.`, confirmText: "Borrar", destructive: true }))) return
     try {
-      await api.delete(`/credentials/admin/items/${itemId}`)
+      await api.delete(`/credentials/admin/items/${itemId}/${clave}`)
       toast.success("Accesos borrados")
     } catch {
       toast.error("No se pudieron borrar los accesos")
       return
     }
-    setData((prev) => prev && { ...prev, items: prev.items.map((i) => (i.id === itemId ? { ...i, credential: null } : i)) })
-    setDrafts((prev) => omit(prev, itemId))
+    setCredentials(itemId, (list) => list.filter((c) => c.clave !== clave))
+    forget(itemId, clave)
   }
 
   const send = async () => {
@@ -152,7 +186,7 @@ export function CredentialDelivery({ orderId }: { orderId: string }) {
     }
   }
 
-  const saved = data.items.filter((i) => i.credential).length
+  const saved = data.items.filter((i) => i.credentials.length > 0).length
   const unsaved = Object.keys(drafts).length > 0
 
   return (
@@ -166,66 +200,40 @@ export function CredentialDelivery({ orderId }: { orderId: string }) {
       </div>
 
       {data.items.map((item) => {
-        const c = item.credential
-        const draft = draftOf(item.id, c)
-        const dirty = Boolean(drafts[item.id])
+        const claves = clavesOf(item)
         return (
           <div key={item.id} className="space-y-2 rounded-lg bg-muted/40 p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-semibold">
-                {item.producto} <span className="font-normal text-muted-foreground">· {[item.plan, item.perfiles].filter(Boolean).join(" · ")}{item.cantidad > 1 ? ` ×${item.cantidad}` : ""}</span>
-              </p>
-              <span className="flex flex-wrap gap-1">
-                {c && <Sent icon={Globe} label="Web" at={c.publicadoEn} />}
-                {c && <Sent icon={Mail} label="Correo" at={c.enviadoCorreoEn} />}
-                {c && <Sent icon={MessageCircle} label="WhatsApp" at={c.enviadoWhatsappEn} />}
-                {c && <Sent icon={Eye} label="Visto" at={c.vistoEn} />}
-              </span>
-            </div>
-            {c && !c.datos && <p className="text-xs text-destructive">No se pudieron leer los datos guardados (¿cambió CREDENTIALS_KEY?). Vuelve a escribirlos.</p>}
-            <div className="grid gap-2 sm:grid-cols-2">
-              {FIELDS.map((f) => (
-                <label key={f.key} className={cn("space-y-1", f.key === "enlace" && "sm:col-span-2")}>
-                  <span className="text-[11px] font-medium text-muted-foreground">{f.label}</span>
-                  <Input
-                    value={draft.datos[f.key] ?? ""}
-                    placeholder={f.placeholder}
-                    maxLength={300}
-                    autoComplete="off"
-                    onChange={(e) => edit(item.id, c, { campo: [f.key, e.target.value] })}
-                    className="bg-background font-mono text-xs"
-                  />
-                </label>
-              ))}
-              <label className="space-y-1">
-                <span className="text-[11px] font-medium text-muted-foreground">Vence (opcional)</span>
-                <Input type="date" value={draft.venceEn} onChange={(e) => edit(item.id, c, { venceEn: e.target.value })} className="bg-background text-xs" />
-              </label>
-              <label className="space-y-1 sm:col-span-2">
-                <span className="text-[11px] font-medium text-muted-foreground">Indicaciones para el cliente</span>
-                <textarea
-                  rows={2}
-                  maxLength={1000}
-                  value={draft.datos.notas ?? ""}
-                  placeholder="Ej.: No cambies la contraseña. Usa solo tu perfil."
-                  onChange={(e) => edit(item.id, c, { campo: ["notas", e.target.value] })}
-                  className={cn(area, "bg-background")}
+            <p className="text-sm font-semibold">
+              {item.producto} <span className="font-normal text-muted-foreground">· {[item.plan, item.perfiles].filter(Boolean).join(" · ")}{item.cantidad > 1 ? ` ×${item.cantidad}` : ""}</span>
+            </p>
+            {claves.map((clave, index) => {
+              const key = draftKey(item.id, clave)
+              const c = item.credentials.find((x) => x.clave === clave) ?? null
+              const draft = drafts[key] ?? toDraft(c, clave)
+              const nombre = claves.length > 1 ? c?.titulo || `Acceso ${index + 1}` : undefined
+              // El principal vacío de siempre no se descarta; los agregados (o uno huérfano) sí
+              const discardable = !c && claves.length > 1 && (clave !== PRINCIPAL || item.credentials.length > 0)
+              return (
+                <AccessForm
+                  // Un formulario nuevo conserva su identidad si cambia de clave; el guardado que llega tiene la suya
+                  key={c && !drafts[key]?.nuevo ? c.id : `nuevo:${draft.form}`}
+                  nombre={nombre}
+                  credential={c}
+                  draft={draft}
+                  dirty={Boolean(drafts[key])}
+                  saving={saving.includes(key)}
+                  error={itemError[key]}
+                  onChange={(next) => setDrafts((prev) => ({ ...prev, [key]: next }))}
+                  onSave={() => save(item, clave, draft)}
+                  onDelete={c ? () => remove(item.id, clave, nombre ?? (c.titulo || item.producto)) : undefined}
+                  onDiscard={discardable ? () => forget(item.id, clave) : undefined}
                 />
-              </label>
-            </div>
-            {itemError[item.id] && <p className="text-xs text-destructive">{itemError[item.id]}</p>}
-            <div className="flex justify-end gap-2">
-              {c && (
-                <Button size="sm" variant="ghost" className="text-destructive" onClick={() => remove(item.id)}>
-                  <TrashIcon className="size-3.5" />
-                  Borrar
-                </Button>
-              )}
-              <Button size="sm" variant={dirty ? "default" : "outline"} disabled={!dirty || saving === item.id} onClick={() => save(item.id, c)}>
-                {saving === item.id ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
-                {c ? "Guardar cambios" : "Guardar"}
-              </Button>
-            </div>
+              )
+            })}
+            <Button size="sm" variant="ghost" onClick={() => addAccess(item)}>
+              <PlusIcon className="size-3.5" />
+              Agregar otro acceso
+            </Button>
           </div>
         )
       })}

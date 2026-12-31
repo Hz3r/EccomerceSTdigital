@@ -245,6 +245,8 @@ model Order {
   items         OrderItem[]
   notifications Notification[]
   payments      Payment[]
+  // Cuándo se le avisó al cliente que todo su pedido está listo
+  accesosAvisadosEn DateTime?
 
   @@map("orders")
 }
@@ -260,7 +262,7 @@ model OrderItem {
   planId         String
   plan           Plan        @relation(fields: [planId], references: [id])
   creadoEn       DateTime    @default(now())
-  credential     Credential?
+  credentials    Credential[]
 
   @@map("order_items")
 }
@@ -401,10 +403,16 @@ model Favorite {
 
 // ==================== CREDENCIALES (ENTREGA DEL SERVICIO) ====================
 
-// Accesos entregados por cada ítem de una orden. `datos` va cifrado (AES-256-GCM con CREDENTIALS_KEY).
+// Accesos entregados por cada ítem de una orden (un combo lleva varios: uno por cuenta). `datos` va cifrado (AES-256-GCM con CREDENTIALS_KEY).
 model Credential {
   id                String    @id @default(uuid())
-  orderItemId       String    @unique
+  orderItemId       String
+  // Distingue los accesos de un mismo ítem. "principal" es el de siempre.
+  clave             String    @default("principal")
+  // Nombre del acceso cuando no basta con el del plan (ej. "Prime Video" en un combo)
+  titulo            String?
+  // Quién lo cargó: PANEL (un admin) o ZERG (el bot)
+  origen            String    @default("PANEL")
   orderItem         OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
   datos             String
   venceEn           DateTime?
@@ -417,6 +425,7 @@ model Credential {
   creadoEn          DateTime  @default(now())
   actualizado       DateTime  @updatedAt
 
+  @@unique([orderItemId, clave])
   @@map("credentials")
 }
 

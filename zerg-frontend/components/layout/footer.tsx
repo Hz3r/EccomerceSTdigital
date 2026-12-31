@@ -114,7 +114,7 @@ export function Footer() {
             <p className="text-[11px] font-bold tracking-widest text-white/50 uppercase">Entrega</p>
             <p className="mt-3 inline-flex items-center gap-2 text-sm font-semibold">
               <Zap className="size-4 fill-brand-yellow text-brand-yellow" />
-              Digital e inmediata a tu correo
+              Digital e inmediata en Mis accesos
             </p>
           </div>
           <div className="md:text-right">

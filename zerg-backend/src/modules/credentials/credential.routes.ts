@@ -24,11 +24,12 @@ router.get("/admin/orders/:orderId", async (req: AuthRequest, res: Response) => 
 router.post("/admin/orders/:orderId/send", async (req: AuthRequest, res: Response) => {
   res.status(200).json({ success: true, data: await credentialService.send(req.params.orderId as string, req.body?.canales) });
 });
-router.put("/admin/items/:itemId", async (req: AuthRequest, res: Response) => {
-  res.status(200).json({ success: true, data: await credentialService.save(req.params.itemId as string, req.body ?? {}) });
+// Sin clave es el acceso principal; con clave, otro acceso del mismo producto
+router.put(["/admin/items/:itemId", "/admin/items/:itemId/:clave"], async (req: AuthRequest, res: Response) => {
+  res.status(200).json({ success: true, data: await credentialService.save(req.params.itemId as string, req.body ?? {}, req.params.clave as string | undefined) });
 });
-router.delete("/admin/items/:itemId", async (req: AuthRequest, res: Response) => {
-  res.status(200).json({ success: true, data: await credentialService.remove(req.params.itemId as string) });
+router.delete(["/admin/items/:itemId", "/admin/items/:itemId/:clave"], async (req: AuthRequest, res: Response) => {
+  res.status(200).json({ success: true, data: await credentialService.remove(req.params.itemId as string, req.params.clave as string | undefined) });
 });
 
 export default router;

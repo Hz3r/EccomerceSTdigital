@@ -24,6 +24,7 @@ import pageRoutes from "./modules/pages/page.routes.js";
 import credentialRoutes from "./modules/credentials/credential.routes.js";
 import newsletterRoutes from "./modules/newsletter/newsletter.routes.js";
 import whatsappRoutes from "./modules/whatsapp/whatsapp.routes.js";
+import botRoutes from "./modules/bot/bot.routes.js";
 import { AppError } from "./errors/appError.js";
 import { UPLOADS_DIR } from "./config/paths.js";
 import { databaseConnectionError } from "./errors/database.js";
@@ -114,14 +115,22 @@ app.use("/api/favorites", favoriteRoutes);
 app.use("/api/pages", pageRoutes);
 app.use("/api/credentials", credentialRoutes);
 app.use("/api/newsletter", newsletterRoutes);
+app.use("/api/bot", botRoutes);
 
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof AppError) {
     res.status(err.statusCode).json({
       success: false,
       message: err.message,
       ...(err.data && { data: err.data }),
     });
+    return;
+  }
+
+  // JSON mal escrito: el error trae el cuerpo entero, y ahí pueden viajar contraseñas. No se registra.
+  if ((err as { type?: string }).type === "entity.parse.failed") {
+    console.warn(`[api] JSON mal formado en ${req.method} ${req.path}`);
+    res.status(400).json({ success: false, message: "El cuerpo de la petición no es un JSON válido" });
     return;
   }
 

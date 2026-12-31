@@ -1,11 +1,12 @@
+import { Prisma } from "@prisma/client";
 import { getPrisma } from "../../config/database.js";
-import { BadRequestError, NotFoundError } from "../../errors/appError.js";
+import { BadRequestError, ConflictError, NotFoundError } from "../../errors/appError.js";
 import { emit } from "../../realtime/events.js";
 import { decrypt, encrypt } from "../../utils/crypto.js";
 import { emailConfigured, escapeHtml, sendEmail } from "../../utils/email.js";
-import { notifyUser } from "../notifications/notification.service.js";
 import { whatsappConfig } from "../whatsapp/whatsapp.client.js";
 import * as whatsappService from "../whatsapp/whatsapp.service.js";
+import { avisarAccesosListos } from "./aviso.js";
 
 // Datos de acceso que el admin entrega por cada producto del pedido. Se guardan cifrados.
 export const CAMPOS = [
@@ -23,8 +24,28 @@ export type CredentialData = Partial<Record<Campo, string>>;
 export const CANALES = ["WEB", "EMAIL", "WHATSAPP"] as const;
 export type Canal = (typeof CANALES)[number];
 
+// Un producto puede llevar varios accesos (un combo: uno por cuenta). Cada uno se distingue por su clave.
+export const CLAVE_PRINCIPAL = "principal";
+type Origen = "PANEL" | "ZERG";
+
 const MAX_FIELD = 300;
 const MAX_NOTES = 1000;
+const MAX_TITULO = 80;
+
+export function parseClave(clave: string) {
+  if (!/^[a-z0-9-]{1,40}$/.test(clave)) throw new BadRequestError("Clave de acceso no válida");
+  return clave;
+}
+
+// Sin el campo no se toca el título guardado (el panel anterior no lo manda); vacío lo quita.
+export function parseTitulo(value: unknown) {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (typeof value !== "string") throw new BadRequestError("Título no es válido");
+  const text = value.trim();
+  if (text.length > MAX_TITULO) throw new BadRequestError(`Título: máximo ${MAX_TITULO} caracteres`);
+  return text || null;
+}
 
 export function parseDatos(input: unknown): CredentialData {
   if (!input || typeof input !== "object") throw new BadRequestError("Escribe los datos de acceso");
@@ -42,15 +63,17 @@ export function parseDatos(input: unknown): CredentialData {
   return datos;
 }
 
-function parseVence(value: unknown) {
+export function parseVence(value: unknown) {
   if (value == null || value === "") return null;
-  const date = new Date(String(value));
+  const text = String(value);
+  // Una fecha sin hora sería medianoche de Londres, el día anterior en Perú: se guarda a mediodía de Lima.
+  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(text) ? `${text}T12:00:00-05:00` : text);
   if (Number.isNaN(date.getTime())) throw new BadRequestError("Fecha de vencimiento no válida");
   return date;
 }
 
 // Un dato que no se pueda descifrar (clave cambiada) no rompe la página: se muestra como no disponible.
-function readDatos(cipher: string): CredentialData | null {
+export function readDatos(cipher: string): CredentialData | null {
   try {
     return JSON.parse(decrypt(cipher)) as CredentialData;
   } catch (err) {
@@ -61,11 +84,14 @@ function readDatos(cipher: string): CredentialData | null {
 
 const itemInclude = {
   plan: { select: { nombre: true, duracion: true, perfiles: true, product: { select: { nombre: true, slug: true, imagenUrl: true } } } },
-  credential: true,
+  credentials: { orderBy: { creadoEn: "asc" } },
 } as const;
 
 type CredentialRow = {
   id: string;
+  clave: string;
+  titulo: string | null;
+  origen: string;
   datos: string;
   venceEn: Date | null;
   publicadoEn: Date | null;
@@ -77,6 +103,9 @@ type CredentialRow = {
 
 const present = (c: CredentialRow) => ({
   id: c.id,
+  clave: c.clave,
+  titulo: c.titulo,
+  origen: c.origen as Origen,
   datos: readDatos(c.datos),
   venceEn: c.venceEn,
   publicadoEn: c.publicadoEn,
@@ -105,7 +134,9 @@ export async function getForOrder(orderId: string) {
       plan: item.plan.nombre,
       duracion: item.plan.duracion,
       perfiles: item.plan.perfiles,
-      credential: item.credential ? present(item.credential) : null,
+      credentials: item.credentials.map(present),
+      // El panel anterior solo conoce un acceso por producto: el principal
+      credential: item.credentials.filter((c) => c.clave === CLAVE_PRINCIPAL).map(present)[0] ?? null,
     })),
     canales: {
       WEB: { disponible: Boolean(order.userId), motivo: order.userId ? null : "El pedido no está asociado a una cuenta" },
@@ -122,17 +153,32 @@ export async function getForOrder(orderId: string) {
   };
 }
 
-export async function save(itemId: string, input: Record<string, unknown>) {
+export async function save(itemId: string, input: Record<string, unknown>, clave: string = CLAVE_PRINCIPAL) {
+  parseClave(clave);
   const item = await getPrisma().orderItem.findUnique({ where: { id: itemId }, select: { id: true } });
   if (!item) throw new NotFoundError("Producto del pedido no encontrado");
-  const data = { datos: encrypt(JSON.stringify(parseDatos(input.datos))), venceEn: parseVence(input.venceEn) };
-  const credential = await getPrisma().credential.upsert({ where: { orderItemId: itemId }, create: { orderItemId: itemId, ...data }, update: data });
+  // Lo que guarda un admin queda como suyo (PANEL), aunque antes lo haya cargado Zerg
+  const origen: Origen = "PANEL";
+  const data = { datos: encrypt(JSON.stringify(parseDatos(input.datos))), venceEn: parseVence(input.venceEn), titulo: parseTitulo(input.titulo), origen };
+  const nuevo = { orderItemId: itemId, clave, ...data };
+  // `nuevo`: el panel no vio ningún acceso con esta clave, así que solo se crea y nunca se pisa lo que haya
+  const credential =
+    input.nuevo === true
+      ? await getPrisma()
+          .credential.create({ data: nuevo })
+          .catch((err: unknown) => {
+            if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+              throw new ConflictError("Zerg acaba de poner un acceso aquí. Actualizamos la lista: revisa y vuelve a guardar");
+            }
+            throw err;
+          })
+      : await getPrisma().credential.upsert({ where: { orderItemId_clave: { orderItemId: itemId, clave } }, create: nuevo, update: data });
   emit("orders");
   return present(credential);
 }
 
-export async function remove(itemId: string) {
-  await getPrisma().credential.deleteMany({ where: { orderItemId: itemId } });
+export async function remove(itemId: string, clave: string = CLAVE_PRINCIPAL) {
+  await getPrisma().credential.deleteMany({ where: { orderItemId: itemId, clave: parseClave(clave) } });
   emit("orders");
   return { orderItemId: itemId };
 }
@@ -195,16 +241,18 @@ export const parseCanales = (value: unknown): Canal[] => {
 export async function send(orderId: string, canalesInput: unknown) {
   const canales = parseCanales(canalesInput);
   const order = await findOrder(orderId);
-  const withCredential = order.items.filter((i) => i.credential);
-  if (withCredential.length === 0) throw new BadRequestError("Primero guarda los datos de acceso de al menos un producto");
+  const conAccesos = order.items.filter((i) => i.credentials.length > 0);
+  if (conAccesos.length === 0) throw new BadRequestError("Primero guarda los datos de acceso de al menos un producto");
 
   const deliveries: Delivery[] = [];
-  for (const item of withCredential) {
-    const datos = readDatos(item.credential!.datos);
-    if (!datos) throw new BadRequestError(`No se pudieron leer los accesos de ${item.plan.product.nombre}. Vuelve a guardarlos.`);
-    deliveries.push({ titulo: `${item.plan.product.nombre} · ${item.plan.nombre}`, datos, venceEn: item.credential!.venceEn });
+  for (const item of conAccesos) {
+    for (const credential of item.credentials) {
+      const datos = readDatos(credential.datos);
+      if (!datos) throw new BadRequestError(`No se pudieron leer los accesos de ${item.plan.product.nombre}. Vuelve a guardarlos.`);
+      deliveries.push({ titulo: `${item.plan.product.nombre} · ${credential.titulo ?? item.plan.nombre}`, datos, venceEn: credential.venceEn });
+    }
   }
-  const ids = withCredential.map((i) => i.credential!.id);
+  const ids = conAccesos.flatMap((i) => i.credentials.map((c) => c.id));
   const nombre = order.nombreCliente.split(" ")[0] || order.nombreCliente;
   const prisma = getPrisma();
 
@@ -222,13 +270,21 @@ export async function send(orderId: string, canalesInput: unknown) {
       await run("WEB", async () => {
         if (!order.userId) throw new BadRequestError("El pedido no está asociado a una cuenta");
         await prisma.credential.updateMany({ where: { id: { in: ids } }, data: { publicadoEn: new Date() } });
-        await notifyUser(order.userId, {
-          tipo: "PEDIDO",
-          titulo: "Tus accesos están listos",
-          mensaje: `Ya puedes ver los accesos de tu pedido ${order.numeroOrden} en "Mis accesos".`,
-          href: "/account?tab=accesos",
-          orderId: order.id,
-        });
+        // Los accesos ya están publicados: si el aviso falla, el envío vale igual
+        const avisado = await avisarAccesosListos(order).then(
+          () => true,
+          (err) => {
+            console.error("[credentials] No se pudo avisar al cliente:", (err as Error).message);
+            return false;
+          }
+        );
+        // Con todos los productos cubiertos, este fue el aviso final: Zerg no lo repite al completar
+        if (avisado && conAccesos.length === order.items.length) {
+          await prisma.order
+            .updateMany({ where: { id: order.id, accesosAvisadosEn: null }, data: { accesosAvisadosEn: new Date() } })
+            // El cliente ya fue avisado: no anotarlo no convierte el envío en un fallo
+            .catch((err: Error) => console.error("[credentials] No se pudo anotar el aviso:", err.message));
+        }
         return "Publicado en Mis accesos";
       });
     } else if (canal === "EMAIL") {
@@ -260,7 +316,7 @@ export async function send(orderId: string, canalesInput: unknown) {
     await prisma.order.update({ where: { id: order.id }, data: { status: "ENVIADO" } });
   }
   emit("orders");
-  return { results, pendientes: order.items.length - withCredential.length };
+  return { results, pendientes: order.items.length - conAccesos.length };
 }
 
 // ==================== Cliente ====================
@@ -269,7 +325,7 @@ export async function send(orderId: string, canalesInput: unknown) {
 export async function mine(userId: string) {
   const credentials = await getPrisma().credential.findMany({
     where: { publicadoEn: { not: null }, orderItem: { order: { userId } } },
-    orderBy: { publicadoEn: "desc" },
+    orderBy: [{ publicadoEn: "desc" }, { creadoEn: "asc" }],
     include: { orderItem: { include: { plan: itemInclude.plan, order: { select: { numeroOrden: true, creadoEn: true } } } } },
   });
   return credentials.map((c) => ({

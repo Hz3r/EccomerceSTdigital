@@ -78,9 +78,9 @@ export function PaymentStatus({ payment, orderStatus }: { payment: Payment; orde
 
   const title = delivered ? "¡Tus accesos están listos!" : payment.estado === "PAGADO" ? "¡Pago confirmado!" : "¡Listo! Recibimos tu pago";
   const text = delivered
-    ? "Ya puedes ver tus usuarios y contraseñas en tu cuenta. También te los enviamos por correo y WhatsApp."
+    ? "Ya puedes ver tus usuarios y contraseñas en Mi cuenta → Mis accesos. También te avisamos por WhatsApp."
     : payment.estado === "PAGADO"
-      ? "Estamos preparando tus accesos. Te avisaremos aquí, por correo y por WhatsApp en cuanto estén listos."
+      ? "Estamos preparando tus accesos. Aparecerán en Mi cuenta → Mis accesos y te avisaremos aquí y por WhatsApp en cuanto estén listos."
       : `Estamos verificando tu comprobante${payment.referencia ? ` (operación ${payment.referencia})` : ""}. Normalmente lo confirmamos en pocos minutos. No necesitas escribirnos: esta página se actualiza sola.`;
 
   return (
@@ -650,7 +650,7 @@ export function IzipayPayment({ payment, numeroOrden, onUpdated }: { payment: Pa
           {[
             listMode ? "Elige cómo pagar: tarjeta, Yape o QR" : "Ingresa los datos de tu tarjeta",
             listMode ? "Confirma el pago en tu banco o app" : "Confirma con tu banco si te lo pide",
-            "Recibe tus accesos por WhatsApp",
+            "Te avisamos y los ves en Mis accesos",
           ].map((t, i) => (
             <li key={t} className="flex items-center gap-2 rounded-xl bg-muted/40 px-3 py-2">
               <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-brand text-[11px] font-bold text-brand-ink">{i + 1}</span>

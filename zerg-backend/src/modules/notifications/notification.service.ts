@@ -14,11 +14,17 @@ export interface NotificationInput {
 
 const MAX_LIMIT = 50;
 
+type NotificationData = Parameters<ReturnType<typeof getPrisma>["notification"]["create"]>[0]["data"];
+
+async function create(data: NotificationData) {
+  await getPrisma().notification.create({ data });
+  emit("notifications", "created");
+}
+
 // Una notificación nunca debe impedir una compra o una reseña: si falla se registra y se sigue.
-async function safeCreate(data: Parameters<ReturnType<typeof getPrisma>["notification"]["create"]>[0]["data"]) {
+async function safeCreate(data: NotificationData) {
   try {
-    await getPrisma().notification.create({ data });
-    emit("notifications", "created");
+    await create(data);
   } catch (err) {
     console.error("[notifications] No se pudo crear la notificación:", err);
   }
@@ -29,6 +35,9 @@ export const notifyAdmins = (input: NotificationInput) => safeCreate({ ...input,
 
 /** Aviso para un cliente concreto. */
 export const notifyUser = (userId: string, input: NotificationInput) => safeCreate({ ...input, audiencia: "CLIENTE", userId });
+
+/** Como notifyUser, pero si falla el error sale: para quien necesita saber si el aviso quedó. */
+export const notifyUserOrFail = (userId: string, input: NotificationInput) => create({ ...input, audiencia: "CLIENTE", userId });
 
 // Cada usuario solo ve lo suyo: los admin los avisos del panel; los clientes, sus propios avisos.
 function scope(user: TokenPayload) {

@@ -150,7 +150,7 @@ export const defaultSettings = {
       // Imagen del QR de Yape/Plin (subida desde el admin)
       qrUrl: "",
       instrucciones:
-        "Paga el monto exacto y sube la captura del pago con el número de operación. Lo confirmamos en minutos y te enviamos tus accesos.",
+        "Paga el monto exacto y sube la captura del pago con el número de operación. Lo confirmamos en minutos; tus accesos aparecen en Mi cuenta → Mis accesos y te avisamos por WhatsApp.",
       cuentas: listOf(cuentaBancaria),
     },
     // Soles por 1 USDT para cobrar con Binance Pay (los precios de la tienda están en soles).

@@ -163,7 +163,7 @@ function Checkout({ user }: { user: User }) {
           <span className="rounded-md bg-muted px-2 py-0.5 font-mono font-semibold text-foreground">{orderNumber}</span>
         </p>
         <p className="mt-3 text-sm text-muted-foreground">
-          Te enviaremos las instrucciones de pago y tus accesos a tu correo y WhatsApp.
+          Te enviaremos las instrucciones de pago a tu correo y WhatsApp. Tus accesos aparecerán en Mi cuenta → Mis accesos.
         </p>
         <Button className="mt-8 h-11 rounded-xl px-6" render={<Link href="/products" />} nativeButton={false}>
           Seguir comprando
@@ -195,7 +195,7 @@ function Checkout({ user }: { user: User }) {
         <form id="checkout-form" onSubmit={handleSubmit} className="space-y-6">
           <section className="rounded-3xl border bg-card p-6">
             <h2 className="font-bold">Tus datos</h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">Te enviamos tus accesos por WhatsApp y también los ves en Mi cuenta → Mis accesos.</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">Tus accesos aparecen en Mi cuenta → Mis accesos y te avisamos por WhatsApp.</p>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <Field id="nombreCliente" label="Nombre completo">
                 <Input
@@ -226,7 +226,7 @@ function Checkout({ user }: { user: User }) {
                   title="Escribe tu número de WhatsApp, ej. 987 654 321"
                 />
                 <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                  <MessageCircle className="size-3.5 text-[#25D366]" /> Te llegan tus accesos al instante por WhatsApp.
+                  <MessageCircle className="size-3.5 text-[#25D366]" /> Te avisamos por WhatsApp apenas estén tus accesos.
                 </p>
                 {security?.phoneVerification && !phoneConfirmed && !verifyPhone && (
                   <p className="text-xs text-muted-foreground">La primera vez te pediremos confirmarlo con un código.</p>

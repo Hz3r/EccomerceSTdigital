@@ -64,14 +64,17 @@ export function isValidKrHash(krAnswer: string, krHash: string, secret: string) 
 
 export interface IzipayAnswer {
   orderStatus?: string;
-  orderDetails?: { orderId?: string; orderTotalAmount?: number; orderCurrency?: string; metadata?: Record<string, string> | null };
+  orderDetails?: { orderId?: string; orderTotalAmount?: number; orderCurrency?: string; mode?: string; metadata?: Record<string, string> | null };
   transactions?: { uuid?: string; status?: string; detailedStatus?: string; metadata?: Record<string, string> | null }[];
 }
 
 /** Lee `kr-answer` y devuelve lo necesario para conciliar el pago. */
 export function parseAnswer(krAnswer: string) {
   const answer = JSON.parse(krAnswer) as IzipayAnswer;
+  const mode = answer.orderDetails?.mode;
   return {
+    // Con una tarjeta de prueba el pedido queda pagado sin que entre dinero; otro valor cuenta como si no viniera.
+    modo: mode === "TEST" || mode === "PRODUCTION" ? mode : null,
     paid: answer.orderStatus === "PAID",
     orderId: answer.orderDetails?.orderId,
     // La metadata enviada al crear el pago puede volver en orderDetails o en la transacción, según el caso.
