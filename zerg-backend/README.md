@@ -122,7 +122,7 @@ La migración `20261130120000_account_verification` marca como verificadas las c
 - Migración: `20261231120000_loyalty_points`.
 - **Referidos:** cada cliente tiene un enlace `/register?ref=CODIGO` (Mi cuenta → Puntos). Cuando su invitado recibe su primera compra ganan puntos los dos (`bonos.referidor`, `bonos.referido`), con un tope mensual por cliente (`referidosMaxMes`). No se paga si el invitado usa el mismo WhatsApp que quien lo invitó. Migración: `20261231150000_referrals`.
 
-### Ofertas, packs y código del día
+## Ofertas, packs y código del día
 
 Se cargan en el panel (**Ofertas y packs**) y la tienda las lee de `GET /api/offers`.
 
@@ -133,7 +133,7 @@ Se cargan en el panel (**Ofertas y packs**) y la tienda las lee de `GET /api/off
 
 Rutas de administración: `GET|POST /api/offers/admin`, `PUT|DELETE /api/offers/admin/:id`, `POST /api/offers/admin/packs`, `PUT|DELETE /api/offers/admin/packs/:id`, `PUT /api/offers/admin/code`.
 
-### Novedades y estrenos de la semana
+## Novedades y estrenos de la semana
 
 Se escriben en el panel (**Novedades**) y la tienda las lee de `GET /api/articles`.
 
