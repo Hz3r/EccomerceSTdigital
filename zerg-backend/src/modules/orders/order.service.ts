@@ -214,7 +214,8 @@ export const create = async (data: {
   puntos?: number;
   /** Código de cupón */
   cupon?: string;
-  items: { planId: string; cantidad: number }[];
+  /** `renuevaItemId` solo lo pone el módulo de suscripciones (ya validado): nunca llega del cliente */
+  items: { planId: string; cantidad: number; renuevaItemId?: string }[];
 }) => {
   if (!Array.isArray(data.items) || data.items.length === 0) {
     throw new BadRequestError("La orden debe tener al menos un item");
@@ -278,6 +279,7 @@ export const create = async (data: {
       planId: item.planId,
       cantidad: item.cantidad,
       precioUnitario: plan.precio,
+      ...(item.renuevaItemId ? { renuevaItemId: item.renuevaItemId } : {}),
     });
   }
 

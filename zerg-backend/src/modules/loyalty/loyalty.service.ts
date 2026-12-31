@@ -173,7 +173,8 @@ export async function syncOrderPoints(order: OrderForPoints, options: { removed?
   }
   const first = await addBonusOnce(userId, `primera-compra:${userId}`, rules.bonos.primeraCompra, "Bono por tu primera compra");
   const invited = await rewardReferral(rules, userId, order.telefono);
-  const total = puntos + (first ? rules.bonos.primeraCompra : 0) + invited;
+  const renewal = await rewardEarlyRenewal(rules, userId, order.numeroOrden, nivel.puntosPorSol);
+  const total = puntos + (first ? rules.bonos.primeraCompra : 0) + invited + renewal;
   if (total > 0) {
     await notifyUser(userId, {
       tipo: "PEDIDO",
@@ -191,6 +192,29 @@ export async function syncOrderPointsSafe(order: OrderForPoints, options: { remo
   } catch (err) {
     console.error(`[loyalty] No se pudieron actualizar los puntos del pedido ${order.numeroOrden}:`, (err as Error).message);
   }
+}
+
+// ==================== Renovación a tiempo ====================
+
+/**
+ * Bono por renovar antes del vencimiento: un % extra de los puntos de cada producto del pedido que
+ * renueva una suscripción que aún no había vencido cuando se hizo el pedido. Una sola vez por pedido.
+ */
+async function rewardEarlyRenewal(rules: LoyaltyRules, userId: string, numeroOrden: string, puntosPorSol: number) {
+  if (rules.renovacionBonoPct <= 0) return 0;
+  const order = await getPrisma().order.findUnique({
+    where: { numeroOrden },
+    select: { creadoEn: true, items: { where: { renuevaItemId: { not: null } }, select: { cantidad: true, precioUnitario: true, renueva: { select: { credential: { select: { venceEn: true } } } } } } },
+  });
+  if (!order?.items?.length) return 0;
+  const onTime = order.items.filter((i) => {
+    const vence = i.renueva?.credential?.venceEn;
+    return vence && vence.getTime() >= order.creadoEn.getTime();
+  });
+  const base = onTime.reduce((sum, i) => sum + pointsFor(Number(i.precioUnitario) * i.cantidad, puntosPorSol), 0);
+  const bono = Math.floor((base * rules.renovacionBonoPct) / 100);
+  if (bono <= 0) return 0;
+  return (await addBonusOnce(userId, `renovacion:${numeroOrden}`, bono, `Bono por renovar a tiempo · pedido ${numeroOrden}`)) ? bono : 0;
 }
 
 // ==================== Referidos ====================

@@ -23,8 +23,15 @@ interface Credential {
   vistoEn: string | null
 }
 
+/** El producto continúa una suscripción anterior: sus accesos y la fecha que le corresponde */
+interface Renewal {
+  venceAnterior: string | null
+  venceSugerido: string
+  datos: Datos | null
+}
+
 interface DeliveryData {
-  items: { id: string; cantidad: number; producto: string; plan: string; duracion: string; perfiles?: string | null; credential: Credential | null }[]
+  items: { id: string; cantidad: number; producto: string; plan: string; duracion: string; perfiles?: string | null; credential: Credential | null; renovacion?: Renewal | null }[]
   canales: Record<Canal, { disponible: boolean; motivo: string | null }>
   destino: { email: string; telefono: string | null }
 }
@@ -53,7 +60,11 @@ const area =
 const shortDate = new Intl.DateTimeFormat("es-PE", { dateStyle: "short", timeStyle: "short" })
 
 const omit = <T,>(record: Record<string, T>, key: string) => Object.fromEntries(Object.entries(record).filter(([k]) => k !== key))
-const toDraft = (c: Credential | null): Draft => ({ datos: { ...(c?.datos ?? {}) }, venceEn: c?.venceEn?.slice(0, 10) ?? "" })
+const limaDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" })
+const dayOnly = new Intl.DateTimeFormat("es-PE", { dateStyle: "medium", timeZone: "America/Lima" })
+// Renovación aún sin accesos: se proponen los de la suscripción anterior y su nueva fecha
+const renewalDraft = (r: Renewal): Draft => ({ datos: { ...(r.datos ?? {}) }, venceEn: limaDay.format(new Date(r.venceSugerido)) })
+const toDraft = (c: Credential | null): Draft => ({ datos: { ...(c?.datos ?? {}) }, venceEn: c?.venceEn ? limaDay.format(new Date(c.venceEn)) : "" })
 const errorMessage = (err: unknown, fallback: string) =>
   (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? fallback
 
@@ -102,7 +113,11 @@ export function CredentialDelivery({ orderId }: { orderId: string }) {
     )
   }
 
-  const draftOf = (itemId: string, c: Credential | null) => drafts[itemId] ?? toDraft(c)
+  const draftOf = (itemId: string, c: Credential | null) => {
+    if (drafts[itemId]) return drafts[itemId]
+    const renewal = data?.items.find((i) => i.id === itemId)?.renovacion
+    return !c && renewal ? renewalDraft(renewal) : toDraft(c)
+  }
   const edit = (itemId: string, c: Credential | null, patch: Partial<Draft> & { campo?: [Campo, string] }) => {
     const current = draftOf(itemId, c)
     const datos = patch.campo ? { ...current.datos, [patch.campo[0]]: patch.campo[1] } : current.datos
@@ -168,7 +183,8 @@ export function CredentialDelivery({ orderId }: { orderId: string }) {
       {data.items.map((item) => {
         const c = item.credential
         const draft = draftOf(item.id, c)
-        const dirty = Boolean(drafts[item.id])
+        // Una renovación sin accesos guardados ya trae la propuesta lista para guardar
+        const dirty = Boolean(drafts[item.id]) || (!c && Boolean(item.renovacion))
         return (
           <div key={item.id} className="space-y-2 rounded-lg bg-muted/40 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -182,6 +198,13 @@ export function CredentialDelivery({ orderId }: { orderId: string }) {
                 {c && <Sent icon={Eye} label="Visto" at={c.vistoEn} />}
               </span>
             </div>
+            {item.renovacion && (
+              <p className="rounded-md bg-brand/10 px-2.5 py-1.5 text-xs">
+                <b>Renovación.</b> {item.renovacion.venceAnterior ? `La anterior vence el ${dayOnly.format(new Date(item.renovacion.venceAnterior))}; ` : ""}
+                le corresponde hasta el {dayOnly.format(new Date(item.renovacion.venceSugerido))}.
+                {!c && " Te proponemos los mismos accesos y esa fecha: revísalos y guarda."}
+              </p>
+            )}
             {c && !c.datos && <p className="text-xs text-destructive">No se pudieron leer los datos guardados (¿cambió CREDENTIALS_KEY?). Vuelve a escribirlos.</p>}
             <div className="grid gap-2 sm:grid-cols-2">
               {FIELDS.map((f) => (

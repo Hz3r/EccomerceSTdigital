@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { DEMO_PROFILES, checkInReward, type DemoProfile, type HistoryEntry, type Reward } from "./rewards-data";
 import { DEMO_SUBSCRIPTIONS, type DemoSubscription } from "./subscriptions-data";
-import { USE_MOCKS, claimCoupon, getMyCoupons, quoteCoupon } from "@/lib/api";
+import { USE_MOCKS, claimCoupon, getMyCoupons, getMySubscriptions, quoteCoupon } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/auth-redirect";
 import { useAuth } from "@/hooks/useAuth";
 import { CODE_OF_DAY, DEMO_COUPONS, SECRET_CODES, couponDiscount, couponUsable, isExpired, type Coupon } from "./offers-data";
@@ -26,8 +26,10 @@ interface DemoRewards {
   redeem: (reward: Reward, resultado?: string) => boolean;
   /** Suma Zcoins por un premio (ruleta, caja…). */
   grant: (puntos: number, titulo: string, detalle: string) => void;
-  /** Suscripciones del perfil elegido. */
+  /** Suscripciones: las de la cuenta con backend; las del perfil de ejemplo sin él. */
   subscriptions: DemoSubscription[];
+  /** Vuelve a leer las suscripciones de la cuenta. */
+  refreshSubscriptions: () => void;
   /** Renueva una suscripción: nuevo plan, nuevos días restantes y los Zcoins que da. */
   renewSubscription: (id: string, change: { planIndex: number; diasRestantes: number; zcoins: number; titulo: string }) => void;
   /** Hay una cuenta para guardar y usar cupones (la real con backend; el perfil de ejemplo sin él). */
@@ -92,6 +94,7 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
     return () => clearTimeout(timer);
   }, []);
   const profile = state[profileId] ?? DEMO_PROFILES[0];
+  const demoSubscriptions = useMemo(() => subs[profileId] ?? [], [subs, profileId]);
   const demoCoupons = useMemo(() => couponsByProfile[profileId] ?? [], [couponsByProfile, profileId]);
 
   // Cupones reales de la cuenta
@@ -119,8 +122,23 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
     hadUser.current = Boolean(userId);
   }, [userId, setApplied]);
   const coupons = USE_MOCKS ? demoCoupons : realCoupons;
+
+  // Suscripciones reales de la cuenta
+  const [realSubs, setRealSubs] = useState<DemoSubscription[]>([]);
+  const [subsVersion, setSubsVersion] = useState(0);
+  const refreshSubscriptions = useCallback(() => setSubsVersion((v) => v + 1), []);
+  useEffect(() => {
+    if (USE_MOCKS) return;
+    let cancelled = false;
+    (userId ? getMySubscriptions().catch(() => [] as DemoSubscription[]) : Promise.resolve([] as DemoSubscription[])).then((list) => {
+      if (!cancelled) setRealSubs(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, subsVersion]);
+  const subscriptions = USE_MOCKS ? demoSubscriptions : realSubs;
   const signedIn = USE_MOCKS ? Boolean(profile.nombre) : Boolean(userId);
-  const subscriptions = useMemo(() => subs[profileId] ?? [], [subs, profileId]);
 
   const update = useCallback(
     (change: (current: DemoProfile) => DemoProfile) => setState((all) => ({ ...all, [profileId]: change(all[profileId] ?? DEMO_PROFILES[0]) })),
@@ -247,8 +265,8 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
   );
 
   const value = useMemo(
-    () => ({ profile, profiles: DEMO_PROFILES, setProfile, checkIn, redeem, grant, subscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon }),
-    [profile, setProfile, checkIn, redeem, grant, subscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon]
+    () => ({ profile, profiles: DEMO_PROFILES, setProfile, checkIn, redeem, grant, subscriptions, refreshSubscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon }),
+    [profile, setProfile, checkIn, redeem, grant, subscriptions, refreshSubscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon]
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

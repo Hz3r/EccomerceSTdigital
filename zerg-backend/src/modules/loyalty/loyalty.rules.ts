@@ -36,6 +36,8 @@ export interface LoyaltyRules {
   };
   /** Máximo de referidos premiados por cliente al mes (0 = sin límite) */
   referidosMaxMes: number;
+  /** Puntos extra (%) por renovar una suscripción antes de que venza (0 = sin bono) */
+  renovacionBonoPct: number;
   niveles: LoyaltyLevel[];
 }
 
@@ -48,6 +50,7 @@ export const DEFAULT_RULES: LoyaltyRules = {
   mesesVencimiento: 6,
   bonos: { primeraCompra: 200, resena: 100, whatsapp: 100, referidor: 500, referido: 300 },
   referidosMaxMes: 10,
+  renovacionBonoPct: 50,
   niveles: [
     { clave: "bronce", nombre: "Bronce", gastoMinimo: 0, puntosPorSol: 3, beneficios: ["Puntos en cada compra", "Bonos por reseñas verificadas"] },
     { clave: "plata", nombre: "Plata", gastoMinimo: 150, puntosPorSol: 4, beneficios: ["Más puntos por cada sol", "Acceso anticipado a ofertas"] },
@@ -112,6 +115,7 @@ export function normalizeRules(raw: unknown): LoyaltyRules {
       referido: int(bonos.referido, d.bonos.referido, 0, 1_000_000),
     },
     referidosMaxMes: int(input.referidosMaxMes, d.referidosMaxMes, 0, 10_000),
+    renovacionBonoPct: int(input.renovacionBonoPct, d.renovacionBonoPct, 0, 500),
     niveles,
   };
 }

@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { CalendarClock, Check, CheckCircle2, Flame, Loader2, Lock, Sparkles, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ProductCover } from "@/components/product/product-cover";
 import { Coins } from "@/components/rewards/coin";
 import { formatPrice } from "@/lib/catalog";
+import { USE_MOCKS, renewSubscription as requestRenewal } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/auth-redirect";
 import { COIN } from "@/lib/demo/rewards-data";
 import { useDemoRewards } from "@/lib/demo/rewards-store";
 import {
@@ -32,7 +35,9 @@ export function RenewDialog({ sub, onClose }: { sub: DemoSubscription | null; on
 }
 
 function RenewForm({ sub, onClose }: { sub: DemoSubscription; onClose: () => void }) {
-  const { renewSubscription } = useDemoRewards();
+  const { renewSubscription, refreshSubscriptions } = useDemoRewards();
+  const router = useRouter();
+  const [error, setError] = useState("");
   const product = productOf(sub);
   const plans = product.plans ?? [];
   const [planIndex, setPlanIndex] = useState(Math.min(sub.planIndex, plans.length - 1));
@@ -45,8 +50,22 @@ function RenewForm({ sub, onClose }: { sub: DemoSubscription; onClose: () => voi
   const monthlyBase = plans[0].precio / Math.max(1, parseInt(plans[0].duracion, 10) || 1);
   const expired = sub.diasRestantes < 0;
 
-  const pay = () => {
+  const pay = async () => {
     setStage("paying");
+    // Con backend: se crea el pedido de renovación y se pasa a pagarlo
+    if (!USE_MOCKS) {
+      setError("");
+      try {
+        const order = await requestRenewal(sub.id, plan.id);
+        refreshSubscriptions();
+        onClose();
+        router.push(`/pago/${order.numeroOrden}`);
+      } catch (err) {
+        setError(apiErrorMessage(err, "No pudimos crear tu renovación. Inténtalo de nuevo en unos segundos."));
+        setStage("choose");
+      }
+      return;
+    }
     setTimeout(() => {
       setReceipt({ dias: quote.nuevosDias, zcoins: quote.zcoins, precio: quote.precio });
       renewSubscription(sub.id, { planIndex, diasRestantes: quote.nuevosDias, zcoins: quote.zcoins, titulo: `Renovación · ${product.nombre} ${plan.duracion}` });
@@ -152,7 +171,13 @@ function RenewForm({ sub, onClose }: { sub: DemoSubscription; onClose: () => voi
         </li>
         <li className="flex items-start gap-2">
           <Flame className="mt-0.5 size-4 shrink-0 text-orange-500" />
-          {quote.descuentoFiel > 0 ? (
+          {!USE_MOCKS ? (
+            quote.aTiempo ? (
+              <span>Será tu renovación n.º {sub.racha + 1} seguida.</span>
+            ) : (
+              <span className="text-muted-foreground">Tu racha de renovaciones empieza de nuevo.</span>
+            )
+          ) : quote.descuentoFiel > 0 ? (
             <span>
               Precio de cliente fiel: <b>−{formatPrice(quote.descuentoFiel)}</b> por tus {sub.racha} renovaciones seguidas.
             </span>
@@ -169,14 +194,26 @@ function RenewForm({ sub, onClose }: { sub: DemoSubscription; onClose: () => voi
       <div className="flex items-center justify-between rounded-xl border px-3 py-2 text-sm">
         <span className="flex items-center gap-2">
           <Zap className="size-4 text-brand-strong" />
-          <span>
-            Pagas con <b>Yape</b> <span className="text-muted-foreground">· 987 ••• 321</span>
-          </span>
+          {USE_MOCKS ? (
+            <span>
+              Pagas con <b>Yape</b> <span className="text-muted-foreground">· 987 ••• 321</span>
+            </span>
+          ) : (
+            <span>Usamos los datos de tu pedido anterior. Pagas en el siguiente paso.</span>
+          )}
         </span>
-        <button type="button" className="text-xs font-semibold text-brand-strong hover:underline">
-          Cambiar
-        </button>
+        {USE_MOCKS && (
+          <button type="button" className="text-xs font-semibold text-brand-strong hover:underline">
+            Cambiar
+          </button>
+        )}
       </div>
+
+      {error && (
+        <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm">
+          {error}
+        </p>
+      )}
 
       <Button className="h-12 rounded-xl text-base font-semibold" disabled={stage === "paying"} onClick={pay}>
         {stage === "paying" ? (
@@ -187,7 +224,7 @@ function RenewForm({ sub, onClose }: { sub: DemoSubscription; onClose: () => voi
         ) : (
           <>
             <Lock className="size-4" />
-            {expired ? "Reactivar" : "Renovar"} en 1 clic · {formatPrice(quote.precio)}
+            {USE_MOCKS ? `${expired ? "Reactivar" : "Renovar"} en 1 clic` : "Continuar al pago"} · {formatPrice(quote.precio)}
           </>
         )}
       </Button>

@@ -27,6 +27,7 @@ interface Rules {
   mesesVencimiento: number;
   bonos: { primeraCompra: number; resena: number; whatsapp: number; referidor: number; referido: number };
   referidosMaxMes: number;
+  renovacionBonoPct?: number;
   niveles: Level[];
 }
 
@@ -229,6 +230,13 @@ export default function LoyaltyPage() {
               hint="Por cliente. 0 = sin límite."
               value={draft.referidosMaxMes}
               onChange={(referidosMaxMes) => set({ referidosMaxMes })}
+            />
+            <NumberField
+              id="renewal-bonus"
+              label="Bono por renovar a tiempo (%)"
+              hint="Puntos extra al renovar una suscripción antes de que venza. 0 = sin bono."
+              value={draft.renovacionBonoPct ?? 50}
+              onChange={(renovacionBonoPct) => set({ renovacionBonoPct })}
             />
           </div>
         </Section>

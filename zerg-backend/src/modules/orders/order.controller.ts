@@ -59,7 +59,8 @@ export const create = async (req: AuthRequest, res: Response) => {
     whatsappLink,
     notas,
     userId,
-    items,
+    // Del cliente solo se aceptan el plan y la cantidad de cada producto
+    items: Array.isArray(items) ? items.map((i: { planId?: unknown; cantidad?: unknown }) => ({ planId: i?.planId as string, cantidad: i?.cantidad as number })) : items,
     puntos: typeof puntos === "number" ? puntos : undefined,
     cupon: typeof cupon === "string" ? cupon : undefined,
     metodoPago: parseMetodo(metodoPago),

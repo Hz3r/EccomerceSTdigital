@@ -88,6 +88,16 @@ La migración `20261130120000_account_verification` marca como verificadas las c
 - Endpoints (con sesión): `GET /api/coupons/mine`, `POST /api/coupons/quote`, `POST /api/coupons/claim`; para el admin `GET/POST /api/coupons/admin` y `PUT/DELETE /api/coupons/admin/:id`. `POST /api/orders` acepta `cupon`.
 - Migración: `20270102120000_coupons`.
 
+## Suscripciones y renovación
+
+- Una suscripción es un acceso entregado con fecha de vencimiento (`credentials.venceEn`). `GET /api/subscriptions/mine` las lista con los días que faltan.
+- Renovar (`POST /api/subscriptions/:itemId/renew` con `planId`) crea un pedido con los datos del pedido original, enlazado al anterior (`order_items.renuevaItemId`). El cliente pasa a pagarlo como cualquier pedido.
+- En el panel, el pedido de renovación propone los accesos anteriores y la nueva fecha (vencimiento anterior + duración del plan; si ya venció, desde hoy). Guardar sin fecha usa esa.
+- Una fecha de vencimiento sin hora es el final de ese día en Perú.
+- Renovar antes de vencer da un bono de puntos (`renovacionBonoPct`, 50 % por defecto; panel → Puntos y niveles).
+- Avisos de vencimiento a 7 y 3 días y el último día, una vez por tramo, por notificación web y correo (cada hora desde `server.ts`).
+- Migración: `20270103120000_renewals`.
+
 ## Puntos y niveles (fidelización)
 
 - Los clientes ganan puntos cuando su pedido pasa a `ENVIADO` o `COMPLETADO` (según su nivel) y los canjean como descuento en el checkout.

@@ -186,3 +186,17 @@ export async function quoteCoupon(codigo: string, subtotal: number): Promise<{ c
 export async function claimCoupon(codigo: string): Promise<Coupon> {
   return (await api.post("/coupons/claim", { codigo })).data.data;
 }
+
+// ==================== Suscripciones ====================
+import type { DemoSubscription } from "@/lib/demo/subscriptions-data";
+
+/** Suscripciones de la cuenta, con el mismo formato que las de ejemplo. */
+export async function getMySubscriptions(): Promise<DemoSubscription[]> {
+  const rows: (DemoSubscription & { product: Product })[] = (await api.get("/subscriptions/mine")).data.data;
+  return rows.map((row) => ({ ...row, product: normalizeProduct(row.product) }));
+}
+
+/** Crea el pedido de renovación. Devuelve su número para ir a pagarlo. */
+export async function renewSubscription(itemId: string, planId: string): Promise<{ numeroOrden: string; total: number }> {
+  return (await api.post(`/subscriptions/${itemId}/renew`, { planId })).data.data;
+}

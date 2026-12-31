@@ -57,7 +57,11 @@ export function SubscriptionCard({ sub, onRenew }: { sub: DemoSubscription; onRe
           <div className={cn("h-full rounded-full", tone.bar)} style={{ width: `${left}%` }} />
         </div>
         <p className="mt-1.5 text-xs text-muted-foreground">
-          {expired ? (
+          {sub.renovacion ? (
+            <>
+              <b className="text-foreground">Renovación en proceso</b> · pedido {sub.renovacion}. Tu nueva fecha aparece aquí cuando la confirmemos.
+            </>
+          ) : expired ? (
             <>Venció el {formatDate(dateIn(sub.diasRestantes))}. Reactívala y vuelve a disfrutarla hoy mismo.</>
           ) : (
             <>
@@ -70,13 +74,21 @@ export function SubscriptionCard({ sub, onRenew }: { sub: DemoSubscription; onRe
       </div>
 
       <div className="flex shrink-0 flex-row gap-2 sm:w-40 sm:flex-col">
-        <Button
-          className={cn("h-10 flex-1 rounded-xl font-semibold sm:flex-none", status === "activo" && "bg-secondary text-secondary-foreground hover:bg-secondary/80")}
-          onClick={() => onRenew(sub)}
-        >
-          <RefreshCw className="size-4" />
-          {expired ? "Reactivar" : status === "activo" ? "Extender" : "Renovar"}
-        </Button>
+        {sub.renovacion ? (
+          // La renovación ya está pedida: falta pagarla o que la entreguemos
+          <Button className="h-10 flex-1 rounded-xl font-semibold sm:flex-none" render={<Link href={`/pago/${sub.renovacion}`} />} nativeButton={false}>
+            <RefreshCw className="size-4" />
+            Ver renovación
+          </Button>
+        ) : (
+          <Button
+            className={cn("h-10 flex-1 rounded-xl font-semibold sm:flex-none", status === "activo" && "bg-secondary text-secondary-foreground hover:bg-secondary/80")}
+            onClick={() => onRenew(sub)}
+          >
+            <RefreshCw className="size-4" />
+            {expired ? "Reactivar" : status === "activo" ? "Extender" : "Renovar"}
+          </Button>
+        )}
         {!expired && (
           <Button variant="outline" className="h-10 flex-1 rounded-xl sm:flex-none" render={<Link href="/account?tab=suscripciones" />} nativeButton={false}>
             <KeyRound className="size-4" />

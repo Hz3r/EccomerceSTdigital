@@ -8,13 +8,19 @@ import { SubscriptionCard } from "@/components/renewal/subscription-card";
 import { RenewDialog } from "@/components/renewal/renew-dialog";
 import { formatPrice } from "@/lib/catalog";
 import { useDemoRewards } from "@/lib/demo/rewards-store";
-import { EARLY_BONUS, REMINDERS, monthsOf, needsAttention, planOf, productOf, type DemoSubscription } from "@/lib/demo/subscriptions-data";
+import { EARLY_BONUS, LIVE_REMINDERS, REMINDERS, monthsOf, needsAttention, planOf, productOf, type DemoSubscription } from "@/lib/demo/subscriptions-data";
+import { USE_MOCKS } from "@/lib/api";
+import { useAuth } from "@/hooks/useAuth";
 
 const CHANNEL_ICON: Record<string, typeof Mail> = { Correo: Mail, WhatsApp: MessageCircle, "WhatsApp y web": Bell };
 
 // Mis suscripciones: qué tiene activo el cliente, cuánto le queda a cada una y la renovación en 1 clic.
 export default function SubscriptionsPage() {
-  const { profile, subscriptions } = useDemoRewards();
+  const { profile, subscriptions, signedIn } = useDemoRewards();
+  const { user } = useAuth();
+  // Con backend: los avisos que se envían de verdad y el nombre de la cuenta
+  const reminders = USE_MOCKS ? REMINDERS : LIVE_REMINDERS;
+  const firstName = USE_MOCKS ? profile.nombre : (user?.nombre.split(" ")[0] ?? "");
   const [renewing, setRenewing] = useState<DemoSubscription | null>(null);
 
   const attention = subscriptions.filter(needsAttention).sort((a, b) => a.diasRestantes - b.diasRestantes);
@@ -34,12 +40,12 @@ export default function SubscriptionsPage() {
           <span className="flex size-14 items-center justify-center rounded-full bg-brand/15 text-brand-strong">
             <KeyRound className="size-6" />
           </span>
-          <p className="mt-4 font-bold">{profile.nombre ? "Aún no tienes suscripciones" : "Inicia sesión para ver tus suscripciones"}</p>
+          <p className="mt-4 font-bold">{signedIn ? "Aún no tienes suscripciones" : "Inicia sesión para ver tus suscripciones"}</p>
           <p className="mt-1 max-w-sm text-sm text-muted-foreground">
             Cuando compres un plan aparecerá aquí con su fecha de vencimiento y te avisaremos antes de que se acabe.
           </p>
-          <Button className="mt-5 rounded-xl" render={<Link href={profile.nombre ? "/products" : "/login?redirect=%2Fsuscripciones"} />} nativeButton={false}>
-            {profile.nombre ? "Ver productos" : "Ingresar"}
+          <Button className="mt-5 rounded-xl" render={<Link href={signedIn ? "/products" : "/login?redirect=%2Fsuscripciones"} />} nativeButton={false}>
+            {signedIn ? "Ver productos" : "Ingresar"}
           </Button>
         </div>
       ) : (
@@ -99,7 +105,7 @@ export default function SubscriptionsPage() {
               </h2>
               <p className="text-sm text-muted-foreground">No tienes que estar pendiente de las fechas: te escribimos nosotros.</p>
               <ol className="mt-4 space-y-3">
-                {REMINDERS.map((reminder) => {
+                {reminders.map((reminder) => {
                   const Icon = CHANNEL_ICON[reminder.canal] ?? Bell;
                   return (
                     <li key={reminder.cuando} className="flex gap-3">
@@ -118,14 +124,14 @@ export default function SubscriptionsPage() {
 
             {sample && (
               <figure className="mt-5">
-                <figcaption className="mb-2 text-xs font-semibold text-muted-foreground">Así se ve el aviso por WhatsApp</figcaption>
+                <figcaption className="mb-2 text-xs font-semibold text-muted-foreground">{USE_MOCKS ? "Así se ve el aviso por WhatsApp" : "Así dice el aviso"}</figcaption>
                 <div className="rounded-2xl bg-[#0b141a] p-3">
                   <div className="rounded-xl rounded-tl-none bg-[#1f2c34] p-3 text-sm leading-snug text-[#e9edef]">
                     <p>
-                      Hola {profile.nombre} 👋 Tu <b>{productOf(sample).nombre}</b> {sample.diasRestantes === 0 ? "vence hoy" : `vence en ${sample.diasRestantes} días`}.
+                      Hola {firstName} 👋 Tu <b>{productOf(sample).nombre}</b> {sample.diasRestantes === 0 ? "vence hoy" : `vence en ${sample.diasRestantes} días`}.
                     </p>
                     <p className="mt-2">Renueva en 1 clic y conserva tu perfil. Si lo haces a tiempo ganas +{EARLY_BONUS * 100}% de Zcoins.</p>
-                    <p className="mt-2 text-[#53bdeb] underline">zerg.store/renovar/{sample.id}</p>
+                    {USE_MOCKS && <p className="mt-2 text-[#53bdeb] underline">zerg.store/renovar/{sample.id}</p>}
                     <p className="mt-1 text-right text-[10px] text-[#8696a0]">9:41 a. m.</p>
                   </div>
                 </div>

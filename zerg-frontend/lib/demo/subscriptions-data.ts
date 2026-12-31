@@ -12,6 +12,13 @@ export interface DemoSubscription {
   diasRestantes: number;
   /** Renovaciones seguidas sin dejarla vencer */
   racha: number;
+  // ---- Solo con backend (suscripciones reales de la cuenta) ----
+  /** El producto con sus planes, tal como está en la tienda */
+  product?: Product;
+  /** Pedido de renovación ya hecho y aún sin entregar */
+  renovacion?: string | null;
+  /** Zcoins que da renovar con cada plan (id del plan → base y bono por hacerlo a tiempo) */
+  opciones?: Record<string, { base: number; bono: number }>;
 }
 
 export const DEMO_SUBSCRIPTIONS: Record<string, DemoSubscription[]> = {
@@ -31,7 +38,7 @@ export const DEMO_SUBSCRIPTIONS: Record<string, DemoSubscription[]> = {
   ],
 };
 
-export const productOf = (sub: DemoSubscription): Product => mockProducts.find((p) => p.slug === sub.productSlug) ?? mockProducts[0];
+export const productOf = (sub: DemoSubscription): Product => sub.product ?? mockProducts.find((p) => p.slug === sub.productSlug) ?? mockProducts[0];
 export const planOf = (sub: DemoSubscription): Plan => {
   const plans = productOf(sub).plans ?? [];
   return plans[sub.planIndex] ?? plans[0];
@@ -51,7 +58,8 @@ export function statusOf(dias: number): SubStatus {
   return "activo";
 }
 
-export const needsAttention = (sub: DemoSubscription) => statusOf(sub.diasRestantes) !== "activo";
+// Con la renovación ya pedida no hay nada que recordarle al cliente
+export const needsAttention = (sub: DemoSubscription) => !sub.renovacion && statusOf(sub.diasRestantes) !== "activo";
 
 export function statusText(dias: number) {
   if (dias < -1) return `Venció hace ${-dias} días`;
@@ -75,6 +83,12 @@ export const LOYAL_DISCOUNT = 0.05;
 
 /** Lo que cuesta y lo que da renovar con un plan. */
 export function renewalQuote(sub: DemoSubscription, plan: Plan) {
+  const meses0 = monthsOf(plan);
+  // Suscripción real: el precio es el del plan y los Zcoins los calcula el backend
+  if (sub.opciones) {
+    const { base = 0, bono = 0 } = sub.opciones[plan.id] ?? {};
+    return { precio: plan.precio, descuentoFiel: 0, meses: meses0, aTiempo: sub.diasRestantes >= 0, base, bono, zcoins: base + bono, nuevosDias: Math.max(0, sub.diasRestantes) + meses0 * DAYS_PER_MONTH, mensual: plan.precio / meses0 };
+  }
   const fiel = sub.racha >= LOYAL_STREAK;
   const precio = Math.round(plan.precio * (fiel ? 1 - LOYAL_DISCOUNT : 1) * 100) / 100;
   const meses = monthsOf(plan);
@@ -86,6 +100,13 @@ export function renewalQuote(sub: DemoSubscription, plan: Plan) {
   const mensual = plan.precio / meses;
   return { precio, descuentoFiel: fiel ? Math.round((plan.precio - precio) * 100) / 100 : 0, meses, aTiempo, base, bono, zcoins: base + bono, nuevosDias, mensual };
 }
+
+/** Avisos que el backend envía de verdad hoy (web y correo). */
+export const LIVE_REMINDERS = [
+  { cuando: "7 días antes", canal: "Correo", texto: "Un aviso con el botón para renovar, también en tus notificaciones de la tienda." },
+  { cuando: "3 días antes", canal: "Correo", texto: "El recordatorio con tu bono por renovar a tiempo." },
+  { cuando: "El último día", canal: "Correo", texto: "El último aviso antes de que venza." },
+];
 
 // Cómo avisamos antes del vencimiento (para explicarlo en la página)
 export const REMINDERS = [

@@ -5,6 +5,7 @@ import { emit } from "../../realtime/events.js";
 import { decrypt, encrypt } from "../../utils/crypto.js";
 import { emailConfigured, escapeHtml, sendEmail } from "../../utils/email.js";
 import { notifyUser } from "../notifications/notification.service.js";
+import { renewedExpiry } from "../subscriptions/subscription.dates.js";
 import { whatsappConfig } from "../whatsapp/whatsapp.client.js";
 import * as whatsappService from "../whatsapp/whatsapp.service.js";
 
@@ -45,7 +46,9 @@ export function parseDatos(input: unknown): CredentialData {
 
 function parseVence(value: unknown) {
   if (value == null || value === "") return null;
-  const date = new Date(String(value));
+  // Una fecha sin hora es el final de ese día en Perú (el acceso vale todo el día que vence)
+  const text = String(value);
+  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(text) ? `${text}T23:59:59-05:00` : text);
   if (Number.isNaN(date.getTime())) throw new BadRequestError("Fecha de vencimiento no válida");
   return date;
 }
@@ -63,6 +66,7 @@ function readDatos(cipher: string): CredentialData | null {
 const itemInclude = {
   plan: { select: { nombre: true, duracion: true, perfiles: true, product: { select: { nombre: true, slug: true, imagenUrl: true } } } },
   credential: true,
+  renueva: { select: { credential: { select: { venceEn: true, datos: true } } } },
 } as const;
 
 type CredentialRow = {
@@ -107,6 +111,10 @@ export async function getForOrder(orderId: string) {
       duracion: item.plan.duracion,
       perfiles: item.plan.perfiles,
       credential: item.credential ? present(item.credential) : null,
+      // Renovación: los accesos y la fecha de la suscripción que continúa, para no volver a escribirlos
+      renovacion: item.renueva?.credential
+        ? { venceAnterior: item.renueva.credential.venceEn, venceSugerido: renewedExpiry(item.renueva.credential.venceEn, item.plan.duracion), datos: readDatos(item.renueva.credential.datos) }
+        : null,
     })),
     canales: {
       WEB: { disponible: Boolean(order.userId), motivo: order.userId ? null : "El pedido no está asociado a una cuenta" },
@@ -124,9 +132,14 @@ export async function getForOrder(orderId: string) {
 }
 
 export async function save(itemId: string, input: Record<string, unknown>) {
-  const item = await getPrisma().orderItem.findUnique({ where: { id: itemId }, select: { id: true } });
+  const item = await getPrisma().orderItem.findUnique({
+    where: { id: itemId },
+    select: { id: true, plan: { select: { duracion: true } }, renueva: { select: { credential: { select: { venceEn: true } } } } },
+  });
   if (!item) throw new NotFoundError("Producto del pedido no encontrado");
-  const data = { datos: encrypt(JSON.stringify(parseDatos(input.datos))), venceEn: parseVence(input.venceEn) };
+  // Renovación sin fecha escrita: continúa desde el vencimiento anterior (no se pierden días)
+  const venceEn = parseVence(input.venceEn) ?? (item.renueva ? renewedExpiry(item.renueva.credential?.venceEn ?? null, item.plan.duracion) : null);
+  const data = { datos: encrypt(JSON.stringify(parseDatos(input.datos))), venceEn, avisoVencimiento: null };
   const credential = await getPrisma().credential.upsert({ where: { orderItemId: itemId }, create: { orderItemId: itemId, ...data }, update: data });
   emit("orders");
   return present(credential);

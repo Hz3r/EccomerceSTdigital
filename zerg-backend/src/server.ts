@@ -8,6 +8,7 @@ import { expireUnpaidOrders } from "./modules/orders/order.service.js";
 import { unpaidOrderHours } from "./config/security.js";
 import { expirePoints } from "./modules/loyalty/loyalty.service.js";
 import { purgePendingSignups } from "./modules/auth/signup.service.js";
+import { sendExpiryReminders } from "./modules/subscriptions/subscription.service.js";
 
 // Vencimiento de puntos: al arrancar y luego una vez al día.
 function schedulePointsExpiry() {
@@ -17,6 +18,16 @@ function schedulePointsExpiry() {
       .catch((err: unknown) => console.error("[loyalty] Falló el vencimiento de puntos:", (err as Error).message));
   void run();
   setInterval(run, 24 * 60 * 60 * 1000).unref();
+}
+
+// Avisos de vencimiento de suscripciones (7 y 3 días antes y el último día): poco después de arrancar y cada hora.
+function scheduleExpiryReminders() {
+  const run = () =>
+    sendExpiryReminders()
+      .then((count) => count > 0 && console.log(`[subscriptions] ${count} aviso(s) de vencimiento enviados`))
+      .catch((err: unknown) => console.error("[subscriptions] Fallaron los avisos de vencimiento:", (err as Error).message));
+  setTimeout(run, 60_000).unref();
+  setInterval(run, 60 * 60 * 1000).unref();
 }
 
 // Registros que nadie confirmó con el código: se borran al arrancar y cada 30 minutos.
@@ -49,5 +60,6 @@ app.listen(PORT,()=>{
     scheduleOrderExpiry();
     schedulePointsExpiry();
     schedulePendingSignupPurge();
+  scheduleExpiryReminders();
 })
 
