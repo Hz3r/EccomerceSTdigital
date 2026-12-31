@@ -43,8 +43,9 @@ export default function ReferralsPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-8 md:px-6 md:py-12">
-      <header className="rounded-3xl bg-surface-ink p-6 text-white md:p-10">
+    <div className="mx-auto w-full max-w-7xl px-4 py-8 md:px-6 md:py-12">
+      <header className="grid gap-8 rounded-3xl bg-surface-ink p-6 text-white md:p-10 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-center">
+        <div className="min-w-0">
         <p className="inline-flex items-center gap-1.5 rounded-full bg-brand-yellow/20 px-3 py-1 text-xs font-bold tracking-widest text-brand-yellow uppercase">
           <Gift className="size-3.5" />
           Invita y gana
@@ -62,8 +63,8 @@ export default function ReferralsPage() {
           <div className="mt-6 max-w-2xl">
             <p className="text-[11px] font-semibold tracking-widest text-white/60 uppercase">Tu enlace</p>
             <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
-              <span className="flex h-11 min-w-0 flex-1 items-center truncate rounded-xl bg-white/10 px-3 font-mono text-sm ring-1 ring-white/15">{link}</span>
-              <Button type="button" className="h-11 rounded-xl font-semibold" onClick={copy}>
+              <span className="flex h-11 min-w-0 shrink-0 items-center overflow-hidden rounded-xl bg-white/10 px-3 font-mono text-sm ring-1 ring-white/15 sm:flex-1 sm:shrink"><span className="truncate">{link}</span></span>
+              <Button type="button" className="h-11 rounded-xl bg-brand font-semibold text-brand-ink hover:bg-brand/85" onClick={copy}>
                 {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
                 {copied ? "Copiado" : "Copiar enlace"}
               </Button>
@@ -82,37 +83,43 @@ export default function ReferralsPage() {
             </p>
           </div>
         )}
+        </div>
+
+        {!guest && (
+          <dl className="grid grid-cols-3 gap-2 lg:grid-cols-1 lg:gap-3">
+            {[
+              ["Invitados", formatCoins(state.amigos.length)],
+              ["Ya compraron", formatCoins(bought)],
+              [`${COIN} ganados`, formatCoins(earned)],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-2xl bg-white/[0.07] px-3 py-3 text-center ring-1 ring-white/10 lg:flex lg:items-baseline lg:justify-between lg:px-5 lg:py-4 lg:text-left">
+                <dt className="order-first text-xs text-white/65 lg:text-sm">{label}</dt>
+                <dd className="text-xl font-black tracking-tight tabular-nums lg:text-2xl">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </header>
 
-      {!guest && (
-        <dl className="mt-4 grid grid-cols-3 gap-3">
-          {[
-            ["Invitados", formatCoins(state.amigos.length)],
-            ["Ya compraron", formatCoins(bought)],
-            [`${COIN} ganados`, formatCoins(earned)],
-          ].map(([label, value]) => (
-            <div key={label} className="rounded-2xl border bg-card px-3 py-4 text-center">
-              <dd className="text-2xl font-black tracking-tight tabular-nums">{value}</dd>
-              <dt className="text-xs text-muted-foreground">{label}</dt>
-            </div>
-          ))}
-        </dl>
-      )}
+      <div className={cn("mt-10 grid gap-10 lg:gap-8", !guest && "lg:grid-cols-[minmax(0,1fr)_380px]")}>
+      <div className="min-w-0">
 
-      <section aria-labelledby="pasos-ref-title" className="mt-10">
+      <section aria-labelledby="pasos-ref-title">
         <h2 id="pasos-ref-title" className="text-2xl font-extrabold tracking-tight">
           Cómo funciona
         </h2>
-        <ol className="mt-5 grid gap-4 md:grid-cols-3">
+        <ol className="mt-5 grid gap-3 md:grid-cols-3 md:gap-4">
           {STEPS.map(({ icon: Icon, title, text }, i) => (
-            <li key={title} className="rounded-2xl border bg-card p-5">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-brand/15 text-brand-strong">
+            <li key={title} className="flex gap-4 rounded-2xl border bg-card p-4 md:block md:p-5">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand/15 text-brand-strong">
                 <Icon className="size-5" />
               </span>
-              <p className="mt-4 font-semibold">
-                {i + 1}. {title}
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">{text}</p>
+              <div>
+                <p className="font-semibold md:mt-4">
+                  {i + 1}. {title}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">{text}</p>
+              </div>
             </li>
           ))}
         </ol>
@@ -159,9 +166,11 @@ export default function ReferralsPage() {
         </ol>
       </section>
 
-      {/* Mis invitados */}
+      </div>
+
+      {/* Mis invitados: columna lateral en escritorio */}
       {!guest && (
-        <section aria-labelledby="invitados-title" className="mt-10">
+        <section aria-labelledby="invitados-title" className="self-start lg:sticky lg:top-36">
           <h2 id="invitados-title" className="text-xl font-extrabold tracking-tight">
             Tus invitados
           </h2>
@@ -189,6 +198,8 @@ export default function ReferralsPage() {
           )}
         </section>
       )}
+
+      </div>
 
       {/* Embajadores */}
       <section aria-labelledby="embajadores-title" className="mt-10 rounded-3xl bg-brand-mint p-6 ring-1 ring-brand/15 md:p-8">
