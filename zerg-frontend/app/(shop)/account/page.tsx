@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Coins as CoinsIcon, Heart, KeyRound, LayoutDashboard, Loader2, Package, Settings, TicketPercent, User, UserPlus } from "lucide-react";
@@ -61,10 +61,19 @@ function AccountBody({ real, onLogout }: { real: boolean; onLogout?: () => void 
 
   const [title, subtitle] = TITLES[section];
 
+  // En móvil las secciones van en una fila que se desliza: la activa se trae a la vista
+  const strip = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const list = strip.current;
+    const active = list?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!list || !active || list.scrollWidth <= list.clientWidth) return;
+    list.scrollTo({ left: active.offsetLeft - (list.clientWidth - active.offsetWidth) / 2 });
+  }, [section]);
+
   return (
     <div className="mt-6 grid gap-6 lg:grid-cols-[220px_1fr]">
       <nav aria-label="Secciones de tu cuenta" className="min-w-0 lg:sticky lg:top-36 lg:self-start">
-        <ul className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
+        <ul ref={strip} className="relative -mx-4 flex gap-1 overflow-x-auto px-4 pb-1 scrollbar-none lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
           {SECTIONS.map(({ id, label, icon: Icon }) => (
             <li key={id} className="shrink-0">
               <Link
@@ -153,19 +162,19 @@ export default function AccountPage() {
   const rank = rankInfo.actual;
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-6 md:py-12">
-      <header className="flex flex-col gap-4 rounded-3xl bg-surface-ink p-5 text-white sm:flex-row sm:items-center md:p-6">
-        <span className="flex size-16 shrink-0 items-center justify-center rounded-full bg-brand text-2xl font-black text-brand-ink">
+    <div className="mx-auto w-full max-w-7xl px-4 py-8 md:px-6 md:py-12">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-3xl bg-surface-ink p-4 text-white sm:flex-nowrap sm:p-5 md:p-6">
+        <span className="flex size-12 shrink-0 text-xl sm:size-16 sm:text-2xl items-center justify-center rounded-full bg-brand font-black text-brand-ink">
           {user?.avatarUrl ? <img src={assetUrl(user.avatarUrl)} alt="" className="size-full rounded-full object-cover" /> : nombre ? nombre.charAt(0).toUpperCase() : <User className="size-7" />}
         </span>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-2xl font-extrabold tracking-tight">{nombre}</h1>
+          <h1 className="truncate text-xl font-extrabold tracking-tight sm:text-2xl">{nombre}</h1>
           <p className="truncate text-sm text-white/70">
             {email}
-            {since && <> · Cliente desde {new Date(since).toLocaleDateString("es-PE", { month: "long", year: "numeric" })}</>}
+            {since && <span className="hidden sm:inline"> · Cliente desde {new Date(since).toLocaleDateString("es-PE", { month: "long", year: "numeric" })}</span>}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
           {rank && (
             <Link href="/recompensas" className="flex items-center gap-1.5 rounded-full py-0.5 pr-3 pl-1 text-xs font-black tracking-wide uppercase focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none" style={{ backgroundColor: `${rank.color}26`, color: rank.color, boxShadow: `inset 0 0 0 1px ${rank.color}` }}>
               <RankBadge rank={rankInfo.index} size={30} />

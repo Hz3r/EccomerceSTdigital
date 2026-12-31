@@ -273,12 +273,12 @@ export function AccountCoupons() {
   const { coupons } = useDemoRewards();
   const sorted = [...coupons].sort((a, b) => Number(couponUsable(b)) - Number(couponUsable(a)) || a.dias - b.dias);
   return (
-    <div className="space-y-3">
-      {sorted.length === 0 && <p className="rounded-3xl border border-dashed px-6 py-10 text-center text-sm text-muted-foreground">Aún no tienes cupones. Gánalos en la ruleta, las cajas y las misiones.</p>}
+    <div className="grid gap-3 xl:grid-cols-2">
+      {sorted.length === 0 && <p className="rounded-3xl border border-dashed px-6 py-10 text-center text-sm text-muted-foreground xl:col-span-2">Aún no tienes cupones. Gánalos en la ruleta, las cajas y las misiones.</p>}
       {sorted.map((coupon) => (
         <CouponTicket key={coupon.id} coupon={coupon} />
       ))}
-      <Button variant="outline" className="rounded-xl" render={<Link href="/cupones" />} nativeButton={false}>
+      <Button variant="outline" className="justify-self-start rounded-xl xl:col-span-2" render={<Link href="/cupones" />} nativeButton={false}>
         <Gift className="size-4" />
         Canjear un código
       </Button>
@@ -359,15 +359,15 @@ export function AccountSettings({ onLogout }: { onLogout?: () => void }) {
         </h3>
         <p className="text-sm text-muted-foreground">Elige qué quieres recibir y por dónde.</p>
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[420px] text-sm">
+          <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-muted-foreground">
                 <th scope="col" className="pb-2 font-semibold">
                   Tema
                 </th>
                 {NOTIFICATION_CHANNELS.map((channel) => (
-                  <th key={channel} scope="col" className="w-20 pb-2 text-center font-semibold">
-                    {channel}
+                  <th key={channel} scope="col" className="w-12 pb-2 text-center text-[11px] font-semibold sm:w-20 sm:text-xs">
+                    {channel === "WhatsApp" ? <><span className="sm:hidden">WApp</span><span className="hidden sm:inline">WhatsApp</span></> : channel}
                   </th>
                 ))}
               </tr>
