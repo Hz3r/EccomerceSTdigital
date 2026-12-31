@@ -29,13 +29,14 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
   const plan = article.producto ? cheapestPlan(article.producto) : null;
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-6 md:py-12">
+    <div className="mx-auto w-full max-w-7xl px-4 py-8 md:px-6 md:py-12">
       <Link href="/novedades" className="inline-flex items-center gap-1.5 text-sm font-medium hover:text-brand-strong">
         <ArrowLeft className="size-4" />
         Novedades
       </Link>
 
-      <article className="mx-auto mt-6 max-w-3xl">
+      <div className="mt-6 grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12">
+      <article className="min-w-0 max-w-3xl">
         <p className="text-xs font-bold tracking-widest text-brand-strong uppercase">{article.categoria}</p>
         <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-balance md:text-5xl">{article.titulo}</h1>
         <p className="mt-3 flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -59,32 +60,38 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
           )}
         </div>
 
+      </article>
+
+      {/* Columna lateral: el servicio del que habla el artículo y más lecturas */}
+      <aside className="space-y-6 self-start lg:sticky lg:top-36">
         {article.producto && (
-          <aside className="mt-10 flex flex-col items-start gap-4 rounded-3xl bg-brand-mint p-5 ring-1 ring-brand/15 sm:flex-row sm:items-center">
-            <ProductCover product={article.producto} variant="tarjeta" size="sm" className="size-16 shrink-0 rounded-2xl" />
+          <div className="rounded-3xl bg-brand-mint p-5 ring-1 ring-brand/15">
+            <div className="flex items-center gap-4">
+            <ProductCover product={article.producto} variant="tarjeta" size="sm" className="size-20 shrink-0 rounded-2xl" />
             <div className="flex-1">
               <p className="font-bold">Velo con {article.producto.nombre}</p>
               <p className="text-sm text-muted-foreground">{plan ? `Desde ${formatPrice(plan.precio)}, con entrega inmediata y garantía.` : "Entrega inmediata y garantía."}</p>
             </div>
-            <Button className="h-10 rounded-xl" render={<Link href={`/product/${article.producto.slug}`} />} nativeButton={false}>
+            </div>
+            <Button className="mt-4 h-10 w-full rounded-xl" render={<Link href={`/product/${article.producto.slug}`} />} nativeButton={false}>
               Ver planes
             </Button>
-          </aside>
+          </div>
         )}
-      </article>
-
-      <section aria-labelledby="mas-title" className="mt-14">
-        <h2 id="mas-title" className="text-2xl font-extrabold tracking-tight">
-          Sigue leyendo
-        </h2>
-        <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {others.map((other) => (
-            <li key={other.slug}>
-              <ArticleCard article={other} />
-            </li>
-          ))}
-        </ul>
-      </section>
+        <section aria-labelledby="mas-title">
+          <h2 id="mas-title" className="text-lg font-extrabold tracking-tight">
+            Sigue leyendo
+          </h2>
+          <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+            {others.map((other) => (
+              <li key={other.slug}>
+                <ArticleCard article={other} compact />
+              </li>
+            ))}
+          </ul>
+        </section>
+      </aside>
+      </div>
     </div>
   );
 }

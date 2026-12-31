@@ -12,7 +12,7 @@ export default function NewsPage() {
   const [first, ...rest] = list;
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-6 md:py-12">
+    <div className="mx-auto w-full max-w-7xl px-4 py-8 md:px-6 md:py-12">
       <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">Novedades</h1>
       <p className="mt-1 text-sm text-muted-foreground">Estrenos de la semana, guías para sacarle más a tus servicios y lo nuevo de la tienda.</p>
 
@@ -39,7 +39,7 @@ export default function NewsPage() {
             <ArticleCard article={first} featured />
           </div>
           {rest.length > 0 && (
-            <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="mt-4 grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
               {rest.map((article) => (
                 <li key={article.slug}>
                   <ArticleCard article={article} />
