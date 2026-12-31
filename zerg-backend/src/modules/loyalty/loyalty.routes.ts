@@ -4,6 +4,7 @@ import { authMiddleware } from "../../middlewares/auth.middleware.js";
 import { roleMiddleware } from "../../middlewares/role.middleware.js";
 import { getRules, updateRules } from "./loyalty.rules.js";
 import * as loyalty from "./loyalty.service.js";
+import * as games from "./games.service.js";
 import { assertTrustedAccount } from "../auth/verification.service.js";
 
 const router: RouterType = Router();
@@ -28,6 +29,21 @@ router.post("/checkin", async (req: AuthRequest, res: Response) => {
 router.post("/redeem-coupon", async (req: AuthRequest, res: Response) => {
   await assertTrustedAccount(req.user!);
   res.status(201).json({ success: true, message: "Cupón canjeado", data: await loyalty.redeemCoupon(req.user!.userId, req.body?.clave) });
+});
+
+// Juegos y sorteos con Zcoins: el servidor cobra, sortea y entrega
+router.post("/games/:clave/play", async (req: AuthRequest, res: Response) => {
+  await assertTrustedAccount(req.user!);
+  res.status(200).json({ success: true, message: "Partida jugada", data: await games.play(req.user!.userId, req.params.clave) });
+});
+
+router.get("/raffles", async (req: AuthRequest, res: Response) => {
+  res.status(200).json({ success: true, message: "Sorteos", data: await games.raffles(req.user!.userId) });
+});
+
+router.post("/raffles/:clave/tickets", async (req: AuthRequest, res: Response) => {
+  await assertTrustedAccount(req.user!);
+  res.status(201).json({ success: true, message: "Tickets comprados", data: await games.buyTickets(req.user!.userId, req.params.clave, req.body?.cantidad) });
 });
 
 router.get("/referrals", async (req: AuthRequest, res: Response) => {

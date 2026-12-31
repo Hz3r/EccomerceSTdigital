@@ -3,7 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { DEMO_PROFILES, applyLiveRules, checkInReward, type DemoProfile, type HistoryEntry, type Reward } from "./rewards-data";
 import { DEMO_SUBSCRIPTIONS, type DemoSubscription } from "./subscriptions-data";
-import { USE_MOCKS, claimCoupon, getMyCoupons, getMySubscriptions, loyaltyCheckIn, quoteCoupon, redeemCouponReward } from "@/lib/api";
+import { USE_MOCKS, claimCoupon, getMyCoupons, getMySubscriptions, buyRaffleTickets, getRaffles, loyaltyCheckIn, playGame as playGameApi, quoteCoupon, redeemCouponReward, type GameResult } from "@/lib/api";
+import { applyLiveGames, applyLiveRaffles } from "./games-data";
 import { getLoyaltyRules, useLoyalty } from "@/lib/loyalty";
 import { toast } from "@/components/ui/toast";
 import { apiErrorMessage } from "@/lib/auth-redirect";
@@ -19,6 +20,8 @@ const KEY = "zerg:demo-perfil";
 const COUPON_KEY = "zerg:cupon";
 
 interface DemoRewards {
+  /** Cambia cuando llegan del servidor las reglas o los sorteos */
+  liveVersion: string;
   profile: DemoProfile;
   profiles: DemoProfile[];
   setProfile: (id: string) => void;
@@ -28,6 +31,12 @@ interface DemoRewards {
   redeem: (reward: Reward, resultado?: string) => boolean;
   /** Con backend: cambia Zcoins por un cupón real. Devuelve el motivo si no se puede. */
   redeemCoupon: (reward: Reward) => Promise<string | null>;
+  /** Con backend: juega una partida. El servidor decide el premio; devuelve el motivo si no se puede. */
+  playGame: (reward: Reward) => Promise<GameResult | string>;
+  /** Con backend: tras revelar el premio, muestra el saldo y los cupones reales. */
+  settleGame: () => void;
+  /** Con backend: compra tickets de un sorteo. Devuelve el motivo si no se puede. */
+  buyTickets: (reward: Reward, cantidad: number) => Promise<string | null>;
   /** Suma Zcoins por un premio (ruleta, caja…). */
   grant: (puntos: number, titulo: string, detalle: string) => void;
   /** Suscripciones: las de la cuenta con backend; las del perfil de ejemplo sin él. */
@@ -139,19 +148,38 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
 
   // Zcoins, rango, racha e historial reales de la cuenta
   const { summary, refresh: refreshLoyalty } = useLoyalty();
-  const [, setRulesLoaded] = useState(false);
+  const [rulesLoaded, setRulesLoaded] = useState(false);
   useEffect(() => {
     if (USE_MOCKS) return;
     let cancelled = false;
     getLoyaltyRules().then((rules) => {
       if (cancelled || !rules) return;
       applyLiveRules(rules);
+      applyLiveGames((rules as unknown as { juegos?: Parameters<typeof applyLiveGames>[0] }).juegos ?? []);
       setRulesLoaded(true);
     });
     return () => {
       cancelled = true;
     };
   }, []);
+  // Sorteos: pozo, cierre y tickets del cliente
+  const [rafflesVersion, setRafflesVersion] = useState(0);
+  const [rafflesLoaded, setRafflesLoaded] = useState(0);
+  useEffect(() => {
+    if (USE_MOCKS || !userId) return;
+    let cancelled = false;
+    getRaffles()
+      .then((list) => {
+        if (cancelled) return;
+        applyLiveRaffles(list);
+        setRafflesLoaded((n) => n + 1);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, rafflesVersion]);
+
   // Lo que ya se reclamó en esta pantalla y el servidor aún no devolvió
   const [pending, setPending] = useState<{ puntos: number; checkIn: boolean } | null>(null);
   const nombre = user?.nombre?.trim().split(/\s+/)[0] || null;
@@ -256,6 +284,38 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
     [refreshLoyalty, refreshCoupons]
   );
 
+  const playGame = useCallback<DemoRewards["playGame"]>(async (reward) => {
+    if (!reward.clave) return "Este juego todavía no está disponible.";
+    try {
+      const result = await playGameApi(reward.clave);
+      // El saldo real ya incluye el premio: hasta revelarlo solo se muestra lo cobrado
+      setPending({ puntos: -reward.costo, checkIn: false });
+      return result;
+    } catch (err) {
+      return apiErrorMessage(err, "No pudimos iniciar la partida. Inténtalo de nuevo.");
+    }
+  }, []);
+  const settleGame = useCallback(() => {
+    refreshLoyalty();
+    refreshCoupons();
+    setTimeout(() => setPending(null), 600);
+  }, [refreshLoyalty, refreshCoupons]);
+  const buyTickets = useCallback<DemoRewards["buyTickets"]>(
+    async (reward, cantidad) => {
+      if (!reward.clave) return "Este sorteo todavía no está disponible.";
+      try {
+        await buyRaffleTickets(reward.clave, cantidad);
+        return null;
+      } catch (err) {
+        return apiErrorMessage(err, "No pudimos comprar los tickets. Inténtalo de nuevo.");
+      } finally {
+        refreshLoyalty();
+        setRafflesVersion((v) => v + 1);
+      }
+    },
+    [refreshLoyalty]
+  );
+
   const redeem = useCallback(
     (reward: Reward, resultado?: string) => {
       // Con backend solo se canjea lo que existe de verdad (redeemCoupon)
@@ -351,8 +411,8 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
   );
 
   const value = useMemo(
-    () => ({ profile, profiles: DEMO_PROFILES, setProfile, checkIn, redeem, redeemCoupon, grant, subscriptions, refreshSubscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon }),
-    [profile, setProfile, checkIn, redeem, redeemCoupon, grant, subscriptions, refreshSubscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon]
+    () => ({ liveVersion: `${rulesLoaded}:${rafflesLoaded}`, profile, profiles: DEMO_PROFILES, setProfile, checkIn, redeem, redeemCoupon, playGame, settleGame, buyTickets, grant, subscriptions, refreshSubscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon }),
+    [rulesLoaded, rafflesLoaded, profile, setProfile, checkIn, redeem, redeemCoupon, playGame, settleGame, buyTickets, grant, subscriptions, refreshSubscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon]
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

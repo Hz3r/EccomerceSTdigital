@@ -120,6 +120,19 @@ const mockPrisma = {
     update: vi.fn(),
     delete: vi.fn(),
   },
+  raffleTicket: {
+    aggregate: vi.fn().mockResolvedValue({ _sum: { costo: 0 }, _count: 0 }),
+    findMany: vi.fn().mockResolvedValue([]),
+    groupBy: vi.fn().mockResolvedValue([]),
+    count: vi.fn().mockResolvedValue(0),
+    create: vi.fn().mockResolvedValue({}),
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+  },
+  raffleDraw: {
+    findUnique: vi.fn().mockResolvedValue(null),
+    findFirst: vi.fn().mockResolvedValue(null),
+    create: vi.fn().mockResolvedValue({}),
+  },
   coupon: {
     findUnique: vi.fn().mockResolvedValue(null),
     findMany: vi.fn().mockResolvedValue([]),

@@ -102,6 +102,7 @@ model User {
 
   verificationCodes VerificationCode[]
   pointMovements    PointMovement[]
+  raffleTickets RaffleTicket[]
   coupons           UserCoupon[]
   personalCoupons   Coupon[]
   orders        Order[]
@@ -192,6 +193,41 @@ model PointMovement {
   @@index([userId, creadoEn])
   @@index([referencia])
   @@map("point_movements")
+}
+
+// ==================== SORTEOS ====================
+
+// Ticket de un sorteo. El periodo es la fecha (Perú) en que cierra: "2027-01-15".
+model RaffleTicket {
+  id       String   @id @default(uuid())
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sorteo   String
+  periodo  String
+  numero   Int
+  // Zcoins pagados por el ticket (suman al pozo)
+  costo    Int
+  creadoEn DateTime @default(now())
+
+  @@unique([sorteo, periodo, numero])
+  @@index([userId, sorteo, periodo])
+  @@map("raffle_tickets")
+}
+
+// Resultado de un sorteo ya cerrado (uno por sorteo y periodo).
+model RaffleDraw {
+  id            String   @id @default(uuid())
+  sorteo        String
+  periodo       String
+  ganadorId     String?
+  ganadorNombre String
+  numero        Int
+  pozo          Int
+  tickets       Int
+  creadoEn      DateTime @default(now())
+
+  @@unique([sorteo, periodo])
+  @@map("raffle_draws")
 }
 
 // ==================== CUPONES ====================

@@ -73,7 +73,7 @@ export function RafflePanel({ raffle, costo, saldo, tickets, onBuy, onClose }: {
       {tickets.length > 0 && (
         <div role="status" aria-live="polite">
           <p className="text-sm font-semibold">
-            Tus tickets ({tickets.length}) · tienes {((tickets.length / (raffle.ticketsVendidos + tickets.length)) * 100).toFixed(2)}% de opciones
+            Tus tickets ({tickets.length}) · tienes {((tickets.length / Math.max(1, raffle.misTickets ? raffle.ticketsVendidos : raffle.ticketsVendidos + tickets.length)) * 100).toFixed(2)}% de opciones
           </p>
           {/* Con muchos tickets la lista se desplaza por dentro: el diálogo no crece y el botón sigue a la vista */}
           <ul tabIndex={tickets.length > 12 ? 0 : undefined} aria-label="Tus números" className="mt-2 grid max-h-[6.75rem] grid-cols-3 gap-1.5 overflow-y-auto overscroll-contain rounded-lg pr-1 sm:grid-cols-4">

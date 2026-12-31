@@ -9,7 +9,7 @@ import { toast } from "@/components/ui/toast";
 import { CoinIcon, Coins, formatCoins } from "@/components/rewards/coin";
 import { COIN, RANKS, REWARDS, rankProgress, type Reward } from "@/lib/demo/rewards-data";
 import { useDemoRewards } from "@/lib/demo/rewards-store";
-import { BOX_PRIZES, RAFFLES, ROULETTE_PRIZES, SCRATCH_CONSOLATION, pickPrize, pickScratch, type Prize } from "@/lib/demo/games-data";
+import { BOX_PRIZES, RAFFLES, ROULETTE_PRIZES, SCRATCH_CONSOLATION, SCRATCH_PRIZES, pickPrize, pickScratch, type Prize } from "@/lib/demo/games-data";
 import { Roulette } from "@/components/rewards/games/roulette";
 import { MysteryBox } from "@/components/rewards/games/mystery-box";
 import { ScratchCard } from "@/components/rewards/games/scratch-card";
@@ -62,7 +62,7 @@ const newTicket = () => String(Math.floor(10000 + Math.random() * 90000));
 const couponValue = (text: string) => Number(/^Cupón (?:de )?S\/ (\d+)/.exec(text)?.[1] ?? 0);
 
 export function RewardShop() {
-  const { profile, redeem, redeemCoupon, grant, addCoupon } = useDemoRewards();
+  const { profile, redeem, redeemCoupon, playGame, settleGame, buyTickets: buyLiveTickets, grant, addCoupon } = useDemoRewards();
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<Reward | null>(null);
   const [stage, setStage] = useState<Stage>("detail");
@@ -87,6 +87,19 @@ export function RewardShop() {
   const close = () => setSelected(null);
 
   const confirm = async (reward: Reward) => {
+    if (reward.clave && isGame(reward)) {
+      // Partida real: el servidor ya cobró y entregó el premio; aquí solo se anima
+      setBusy(true);
+      const result = await playGame(reward);
+      setBusy(false);
+      if (typeof result === "string") return toast.info("No se pudo jugar", result);
+      const list = reward.tipo === "ruleta" ? ROULETTE_PRIZES : reward.tipo === "raspa" ? SCRATCH_PRIZES : (BOX_PRIZES[reward.id] ?? []);
+      const byId = (id: string) => list.find((p) => p.id === id) ?? list[0];
+      setOutcome({ prize: result.premio ? byId(result.premio.id) : null, cells: result.casillas?.map(byId) });
+      setRound((n) => n + 1);
+      setStage("play");
+      return;
+    }
     if (reward.clave) {
       // Canje real: el servidor descuenta los Zcoins y crea el cupón
       setBusy(true);
@@ -122,6 +135,11 @@ export function RewardShop() {
 
   const reveal = () => {
     if (!selected || !outcome) return;
+    if (selected.clave) {
+      settleGame();
+      setStage("result");
+      return;
+    }
     if (outcome.prize && outcome.prize.zcoins > 0) grant(outcome.prize.zcoins, `Premio · ${selected.nombre}`, outcome.prize.nombre);
     if (!outcome.prize) grant(SCRATCH_CONSOLATION, `Consuelo · ${selected.nombre}`, "Las casillas no coincidieron");
     // Un cupón ganado queda guardado en "Mis cupones"
@@ -130,7 +148,12 @@ export function RewardShop() {
     setStage("result");
   };
 
-  const buyTickets = (reward: Reward, cantidad: number) => {
+  const buyTickets = async (reward: Reward, cantidad: number) => {
+    if (reward.clave) {
+      const error = await buyLiveTickets(reward, cantidad);
+      if (error) toast.info("No se pudieron comprar los tickets", error);
+      return;
+    }
     if (!redeem({ ...reward, costo: reward.costo * cantidad }, `${cantidad} ${cantidad === 1 ? "ticket" : "tickets"} · sorteo pendiente`)) return;
     setTickets((all) => ({ ...all, [reward.id]: [...(all[reward.id] ?? []), ...Array.from({ length: cantidad }, newTicket)] }));
   };
@@ -236,7 +259,7 @@ export function RewardShop() {
                   prize={outcome.prize}
                   consolation={SCRATCH_CONSOLATION}
                   onClose={close}
-                  onAgain={profile.zcoins >= selected.costo ? () => confirm(selected) : undefined}
+                  onAgain={profile.zcoins >= selected.costo && !busy ? () => confirm(selected) : undefined}
                   againLabel={`Otra vez · ${formatCoins(selected.costo)}`}
                 />
               ) : raffle ? (
@@ -245,7 +268,7 @@ export function RewardShop() {
                   raffle={raffle}
                   costo={selected.costo}
                   saldo={profile.zcoins}
-                  tickets={tickets[selected.id] ?? []}
+                  tickets={raffle.misTickets ?? tickets[selected.id] ?? []}
                   onBuy={(cantidad) => buyTickets(selected, cantidad)}
                   onClose={close}
                 />
@@ -274,7 +297,11 @@ export function RewardShop() {
                             {p.nombre}
                           </li>
                         ))}
-                        {selected.tipo === "raspa" && <li className="text-xs text-muted-foreground">Cupones de S/ 10, S/ 20 o S/ 50. Si no coinciden, te llevas {SCRATCH_CONSOLATION} {COIN}.</li>}
+                        {selected.tipo === "raspa" && (
+                          <li className="text-xs text-muted-foreground">
+                            {SCRATCH_PRIZES.map((p) => p.nombre).join(", ")}. Si no coinciden, te llevas {SCRATCH_CONSOLATION} {COIN}.
+                          </li>
+                        )}
                       </ul>
                     </div>
                   )}

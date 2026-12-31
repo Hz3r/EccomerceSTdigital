@@ -25,7 +25,7 @@ export async function seasonSpend(userId: string, now = Date.now()) {
   return Number(result?._sum?.total ?? 0);
 }
 
-async function addMovement(data: { userId: string; tipo: TipoMovimientoPuntos; puntos: number; descripcion: string; referencia?: string; clave?: string }) {
+export async function addMovement(data: { userId: string; tipo: TipoMovimientoPuntos; puntos: number; descripcion: string; referencia?: string; clave?: string }) {
   if (data.puntos === 0) return null;
   return getPrisma().pointMovement.create({ data });
 }

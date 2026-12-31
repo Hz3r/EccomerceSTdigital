@@ -108,6 +108,13 @@ La migración `20261130120000_account_verification` marca como verificadas las c
 - Ambos piden cuenta con correo confirmado. `GET /api/loyalty/me` devuelve además `gastoTemporada`, `temporada`, `racha` y `checkInHoy`.
 - No hay migración: todo se guarda como movimientos de puntos y reglas.
 
+**Juegos y sorteos.** El servidor cobra, sortea y entrega; la tienda solo anima el resultado.
+
+- `POST /api/loyalty/games/:clave/play`: ruleta, cajas y raspa y gana (`juegos` en las reglas). Los premios son Zcoins o cupones personales de un solo uso; en promedio cada juego entrega menos de lo que cuesta (hay una prueba que lo comprueba).
+- `GET /api/loyalty/raffles` y `POST /api/loyalty/raffles/:clave/tickets` (`cantidad` de 1 a 10, máximo 100 por sorteo): el premio es el pozo, `pozoBase` más `pozoPorcentaje` de lo pagado en tickets.
+- El diario cierra a las 9:00 p. m. y el semanal los domingos a las 8:00 p. m. (hora de Perú). Los periodos cerrados se sortean cada 5 minutos desde `server.ts`; sin tickets no hay sorteo.
+- Migración: `20270104120000_raffles`.
+
 - Los clientes ganan puntos cuando su pedido pasa a `ENVIADO` o `COMPLETADO` (según su nivel) y los canjean como descuento en el checkout.
 - El saldo es la suma de `point_movements`; nunca se edita un número. Cancelar o borrar un pedido devuelve los puntos canjeados y retira los ganados.
 - Las reglas (valor del punto, mínimo y tope de canje, vencimiento, bonos y niveles) se editan en el panel → **Puntos y niveles** y se guardan en `site_settings` (clave `loyalty`). Ahí también se ajusta a mano el saldo de un cliente.

@@ -51,7 +51,8 @@ export const SCRATCH_PRIZES: Prize[] = [
   { id: "c20", etiqueta: "S/ 20", nombre: "Cupón de S/ 20", zcoins: 0, peso: 12, color: "#8a1c7c" },
   { id: "c50", etiqueta: "S/ 50", nombre: "Cupón de S/ 50", zcoins: 0, peso: 4, color: "#b3122b", mayor: true },
 ];
-export const SCRATCH_CONSOLATION = 150;
+// Con backend lo fija el servidor (applyLiveGames)
+export let SCRATCH_CONSOLATION = 150;
 /** Probabilidad (0 a 1) de que las tres casillas coincidan */
 export const SCRATCH_WIN_RATE = 0.4;
 
@@ -90,6 +91,8 @@ export interface Raffle {
   participantes: number;
   ticketsVendidos: number;
   ultimoGanador: string;
+  /** Con backend: números del cliente en este sorteo (ya contados en ticketsVendidos) */
+  misTickets?: string[];
 }
 
 const tonight = () => {
@@ -111,3 +114,52 @@ export const RAFFLES: Record<string, Raffle> = {
 };
 
 export const TICKET_PACKS = [1, 3, 5, 10];
+
+// ==================== Juegos y sorteos reales ====================
+// Con backend, los premios y los sorteos salen del servidor: se cambian estas mismas listas.
+
+interface LiveGame {
+  clave: string;
+  tipo: "ruleta" | "caja" | "raspa";
+  premios: Prize[];
+  consuelo?: number;
+}
+
+export function applyLiveGames(games: LiveGame[]) {
+  for (const key of Object.keys(BOX_PRIZES)) delete BOX_PRIZES[key];
+  for (const game of games) {
+    if (game.tipo === "caja") BOX_PRIZES[game.clave] = game.premios;
+    if (game.tipo === "ruleta") ROULETTE_PRIZES.splice(0, ROULETTE_PRIZES.length, ...game.premios);
+    if (game.tipo === "raspa") {
+      SCRATCH_PRIZES.splice(0, SCRATCH_PRIZES.length, ...game.premios);
+      SCRATCH_CONSOLATION = game.consuelo ?? 0;
+    }
+  }
+}
+
+export interface LiveRaffle {
+  clave: string;
+  cierra: string;
+  pozo: number;
+  ticketsVendidos: number;
+  participantes: number;
+  misTickets: number[];
+  ultimoGanador: { nombre: string; pozo: number; soyYo: boolean } | null;
+}
+
+const coins = (n: number) => new Intl.NumberFormat("es-PE").format(n);
+
+export function applyLiveRaffles(list: LiveRaffle[]) {
+  for (const key of Object.keys(RAFFLES)) delete RAFFLES[key];
+  for (const raffle of list) {
+    const closes = new Date(raffle.cierra);
+    RAFFLES[raffle.clave] = {
+      premio: `Pozo de ${coins(raffle.pozo)} Zcoins`,
+      cierra: () => closes,
+      participantes: raffle.participantes,
+      ticketsVendidos: raffle.ticketsVendidos,
+      ultimoGanador: raffle.ultimoGanador ? `${raffle.ultimoGanador.soyYo ? "¡tú!" : raffle.ultimoGanador.nombre} · ${coins(raffle.ultimoGanador.pozo)} Zcoins` : "aún no hay",
+      misTickets: raffle.misTickets.map(String),
+    };
+  }
+}

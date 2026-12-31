@@ -196,6 +196,26 @@ export async function loyaltyCheckIn(): Promise<{ puntos: number; premioRacha: n
   return (await api.post("/loyalty/checkin")).data.data;
 }
 
+export interface GameResult {
+  premio: { id: string; nombre: string; zcoins: number; cupon: number } | null;
+  casillas?: string[];
+  consuelo?: number;
+  saldo: number;
+}
+
+/** Juega una partida: el servidor cobra, sortea y entrega el premio. */
+export async function playGame(clave: string): Promise<GameResult> {
+  return (await api.post(`/loyalty/games/${encodeURIComponent(clave)}/play`)).data.data;
+}
+
+export async function getRaffles() {
+  return (await api.get("/loyalty/raffles")).data.data;
+}
+
+export async function buyRaffleTickets(clave: string, cantidad: number): Promise<{ numeros: number[]; saldo: number }> {
+  return (await api.post(`/loyalty/raffles/${encodeURIComponent(clave)}/tickets`, { cantidad })).data.data;
+}
+
 /** Cambia Zcoins por un cupón de descuento. */
 export async function redeemCouponReward(clave: string): Promise<{ codigo: string; saldo: number }> {
   return (await api.post("/loyalty/redeem-coupon", { clave })).data.data;

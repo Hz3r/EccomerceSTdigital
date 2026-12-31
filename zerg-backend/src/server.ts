@@ -1,3 +1,4 @@
+import { drawRaffles } from "./modules/loyalty/games.service.js";
 import dotenv from "dotenv";
 dotenv.config();
 
@@ -18,6 +19,16 @@ function schedulePointsExpiry() {
       .catch((err: unknown) => console.error("[loyalty] Falló el vencimiento de puntos:", (err as Error).message));
   void run();
   setInterval(run, 24 * 60 * 60 * 1000).unref();
+}
+
+// Sorteos: se sortean los periodos cerrados poco después de arrancar y cada 5 minutos.
+function scheduleRaffleDraws() {
+  const run = () =>
+    drawRaffles()
+      .then((count) => count > 0 && console.log(`[loyalty] ${count} sorteo(s) con ganador`))
+      .catch((err: unknown) => console.error("[loyalty] Falló un sorteo:", (err as Error).message));
+  setTimeout(run, 30_000).unref();
+  setInterval(run, 5 * 60 * 1000).unref();
 }
 
 // Avisos de vencimiento de suscripciones (7 y 3 días antes y el último día): poco después de arrancar y cada hora.
@@ -61,5 +72,6 @@ app.listen(PORT,()=>{
     schedulePointsExpiry();
     schedulePendingSignupPurge();
   scheduleExpiryReminders();
+    scheduleRaffleDraws();
 })
 

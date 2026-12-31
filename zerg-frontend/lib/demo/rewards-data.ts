@@ -135,10 +135,12 @@ interface LiveRules {
   checkin?: number[];
   rachaMetas?: StreakGoal[];
   canjesCupon?: { clave: string; nombre: string; costo: number; valor: number; minimo: number; dias: number }[];
+  juegos?: { clave: string; nombre: string; tipo: "ruleta" | "caja" | "raspa"; detalle: string; descripcion: string; costo: number; rangoMinimo?: string }[];
+  sorteos?: { clave: string; nombre: string; frecuencia: "diario" | "semanal"; costo: number }[];
 }
 
 const RANK_COLORS = RANKS.map((r) => r.color);
-const DEMO_GAMES = REWARDS.filter((r) => r.tipo !== "cupon");
+const DEMO_PRODUCTS = REWARDS.filter((r) => r.tipo === "producto");
 
 export function applyLiveRules(rules: LiveRules) {
   RANKS.splice(
@@ -165,6 +167,16 @@ export function applyLiveRules(rules: LiveRules) {
   REWARDS.splice(
     0,
     REWARDS.length,
+    ...(rules.sorteos ?? []).map<Reward>((r) => ({
+      id: r.clave,
+      clave: r.clave,
+      nombre: r.nombre,
+      detalle: `Pozo de ${COIN}`,
+      descripcion: r.frecuencia === "diario" ? "Cada ticket es una opción en el sorteo de hoy. Se sortea a las 9:00 p. m. y el ganador se lleva el pozo." : "Un ganador cada domingo a las 8:00 p. m. Más tickets, más opciones de llevarte el pozo.",
+      costo: r.costo,
+      tipo: "sorteo",
+    })),
+    ...(rules.juegos ?? []).map<Reward>((g) => ({ id: g.clave, clave: g.clave, nombre: g.nombre, detalle: g.detalle, descripcion: g.descripcion, costo: g.costo, tipo: g.tipo, rangoMinimo: g.rangoMinimo })),
     ...(rules.canjesCupon ?? []).map<Reward>((c) => ({
       id: c.clave,
       clave: c.clave,
@@ -174,8 +186,8 @@ export function applyLiveRules(rules: LiveRules) {
       costo: c.costo,
       tipo: "cupon",
     })),
-    // Juegos, sorteos y productos: aún no se pueden canjear de verdad
-    ...DEMO_GAMES.map((r) => ({ ...r, pronto: true, rangoMinimo: undefined, stock: undefined }))
+    // Productos por canje: aún no se pueden canjear de verdad
+    ...DEMO_PRODUCTS.map((r) => ({ ...r, pronto: true, stock: undefined }))
   );
 }
 
