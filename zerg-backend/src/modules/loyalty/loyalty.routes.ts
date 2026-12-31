@@ -5,6 +5,7 @@ import { roleMiddleware } from "../../middlewares/role.middleware.js";
 import { getRules, updateRules } from "./loyalty.rules.js";
 import * as loyalty from "./loyalty.service.js";
 import * as games from "./games.service.js";
+import * as community from "./community.service.js";
 import { assertTrustedAccount } from "../auth/verification.service.js";
 
 const router: RouterType = Router();
@@ -14,7 +15,19 @@ router.get("/rules", async (_req: AuthRequest, res: Response) => {
   res.status(200).json({ success: true, data: await getRules() });
 });
 
+// Ranking del mes: lo ve cualquiera (solo primer nombre e inicial)
+router.get("/ranking", async (_req: AuthRequest, res: Response) => {
+  res.status(200).json({ success: true, data: await community.ranking(null) });
+});
+
 router.use(authMiddleware);
+
+// Ranking con mi posición, mis insignias y mi antigüedad (paga los premios recién conseguidos)
+router.get("/community", async (req: AuthRequest, res: Response) => {
+  const userId = req.user!.userId;
+  const progress = await community.progress(userId);
+  res.status(200).json({ success: true, data: { ranking: await community.ranking(userId), ...progress } });
+});
 
 router.get("/me", async (req: AuthRequest, res: Response) => {
   res.status(200).json({ success: true, data: await loyalty.summary(req.user!.userId) });

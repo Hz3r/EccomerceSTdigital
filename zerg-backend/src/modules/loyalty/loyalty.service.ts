@@ -31,7 +31,7 @@ export async function addMovement(data: { userId: string; tipo: TipoMovimientoPu
 }
 
 /** Bono que se paga una sola vez (la clave única lo garantiza aunque se llame dos veces). */
-async function addBonusOnce(userId: string, clave: string, puntos: number, descripcion: string) {
+export async function addBonusOnce(userId: string, clave: string, puntos: number, descripcion: string) {
   if (puntos <= 0) return false;
   try {
     await getPrisma().pointMovement.create({ data: { userId, tipo: "BONO", puntos, descripcion, clave } });

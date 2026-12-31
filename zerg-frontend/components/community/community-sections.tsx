@@ -2,7 +2,7 @@
 
 import { Award, Cake, Clapperboard, Crown, Flame, Gift, Heart, Lock, Medal, Star, Trophy, Users, type LucideIcon } from "lucide-react";
 import { Coins, formatCoins } from "@/components/rewards/coin";
-import { BADGES, DEMO_BADGES, DEMO_RANKING, DEMO_TENURE, MILESTONES, RANKING, RANKING_PRIZES, type Badge } from "@/lib/demo/community-data";
+import { BADGES, MILESTONES, RANKING_PRIZES, type Badge } from "@/lib/demo/community-data";
 import { useDemoRewards } from "@/lib/demo/rewards-store";
 import { cn } from "@/lib/utils";
 
@@ -11,9 +11,11 @@ const PODIUM = ["#f2b90c", "#a9b6c4", "#c98a4b"];
 
 /** Ranking de la temporada: los que más Zcoins ganaron este mes y la posición del cliente. */
 export function SeasonRanking() {
-  const { profile } = useDemoRewards();
-  const mine = DEMO_RANKING[profile.id] ?? null;
+  const { profile, community } = useDemoRewards();
+  const RANKING = community.ranking.top;
+  const mine = community.ranking.mio;
   const inTop = mine !== null && mine.posicion <= RANKING.length;
+  const prizes = RANKING_PRIZES.filter(Boolean);
 
   return (
     <section aria-labelledby="ranking-title" className="rounded-3xl border bg-card p-5 md:p-6">
@@ -21,12 +23,15 @@ export function SeasonRanking() {
         <Trophy className="size-5 text-brand-yellow" />
         Ranking de la temporada
       </h2>
-      <p className="text-sm text-muted-foreground">Los tres primeros al cierre del mes se llevan: {RANKING_PRIZES.join(", ")}.</p>
+      <p className="text-sm text-muted-foreground">
+        Cuentan los Zcoins que ganas con tus compras del mes. Los tres primeros al cierre se llevan: {prizes.join(", ")}.
+      </p>
+      {RANKING.length === 0 && <p className="mt-4 rounded-2xl border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">Aún nadie suma este mes. La primera compra entregada abre el ranking.</p>}
       <ol className="mt-4 space-y-1.5">
         {RANKING.map((row, i) => {
-          const me = inTop && mine.posicion === i + 1;
+          const me = Boolean(row.yo);
           return (
-            <li key={row.nombre} className={cn("flex items-center gap-3 rounded-xl px-3 py-2", me ? "bg-brand/15 ring-1 ring-brand/40" : "bg-muted/50")}>
+            <li key={`${i}-${row.nombre}`} className={cn("flex items-center gap-3 rounded-xl px-3 py-2", me ? "bg-brand/15 ring-1 ring-brand/40" : "bg-muted/50")}>
               <span
                 className="flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-black"
                 style={i < 3 ? { backgroundColor: PODIUM[i], color: "#071512" } : undefined}
@@ -57,9 +62,9 @@ export function SeasonRanking() {
       <p className="mt-3 text-xs text-muted-foreground">
         {mine
           ? inTop
-            ? "¡Vas en zona de premio! Mantén tu ritmo hasta el cierre."
-            : `Te faltan ${formatCoins(RANKING[RANKING.length - 1].puntos - mine.puntos)} Zcoins ganados este mes para entrar al top 5.`
-          : "Gana Zcoins este mes para aparecer en el ranking."}
+            ? "¡Vas en el top! Los tres primeros al cierre se llevan premio."
+            : `Te faltan ${formatCoins(Math.max(1, RANKING[RANKING.length - 1].puntos - mine.puntos + 1))} $Zcoins de compras este mes para entrar al top ${RANKING.length}.`
+          : "Compra este mes para aparecer en el ranking."}
       </p>
     </section>
   );
@@ -67,8 +72,8 @@ export function SeasonRanking() {
 
 /** Insignias: logros que se desbloquean solos y dan Zcoins. */
 export function BadgesGrid() {
-  const { profile } = useDemoRewards();
-  const unlocked = new Set(DEMO_BADGES[profile.id] ?? []);
+  const { community } = useDemoRewards();
+  const unlocked = new Set(community.insignias);
 
   return (
     <section aria-labelledby="insignias-title" className="rounded-3xl border bg-card p-5 md:p-6">
@@ -115,8 +120,8 @@ export function BadgesGrid() {
 
 /** Regalos por antigüedad: lo que el cliente recibe por seguir con la tienda. */
 export function TenureGifts() {
-  const { profile } = useDemoRewards();
-  const months = DEMO_TENURE[profile.id] ?? 0;
+  const { profile, community } = useDemoRewards();
+  const months = community.meses;
   const next = MILESTONES.find((m) => m.meses > months);
   const last = MILESTONES[MILESTONES.length - 1].meses;
 

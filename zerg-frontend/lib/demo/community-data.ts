@@ -355,3 +355,43 @@ export const toReferralState = (data: LiveReferrals): ReferralState => ({
   compraronMes: data.completadosMes,
   ganado: data.puntosGanados,
 });
+
+// ==================== Ranking, insignias y antigüedad reales ====================
+
+export interface CommunityState {
+  ranking: { top: (RankingRow & { yo?: boolean })[]; mio: { posicion: number; puntos: number } | null };
+  insignias: string[];
+  meses: number;
+}
+
+/** Sin backend: lo del perfil de ejemplo. */
+export const demoCommunity = (profileId: string): CommunityState => {
+  const mio = DEMO_RANKING[profileId] ?? null;
+  return { ranking: { top: RANKING.map((row, i) => ({ ...row, yo: mio?.posicion === i + 1 })), mio }, insignias: DEMO_BADGES[profileId] ?? [], meses: DEMO_TENURE[profileId] ?? 0 };
+};
+export const EMPTY_COMMUNITY: CommunityState = { ranking: { top: [], mio: null }, insignias: [], meses: 0 };
+
+const zcoins = (n: number) => `${n.toLocaleString("es-PE")} Zcoins`;
+
+/** Con backend: premios del ranking, de las insignias y de la antigüedad según las reglas del programa. */
+export function applyLiveCommunityRules(rules: { rankingPremios?: number[]; insignias?: Record<string, number>; antiguedad?: { meses: number; premio: number }[] }) {
+  if (rules.rankingPremios) RANKING_PRIZES.splice(0, RANKING_PRIZES.length, ...rules.rankingPremios.map(zcoins));
+  if (rules.insignias) for (const badge of BADGES) badge.premio = rules.insignias[badge.id] ?? 0;
+  if (rules.antiguedad) MILESTONES.splice(0, MILESTONES.length, ...rules.antiguedad.map((m) => ({ meses: m.meses, regalo: zcoins(m.premio) })));
+}
+
+export interface LiveCommunity {
+  ranking?: { top: { nombre: string; puntos: number; yo: boolean }[]; mio: { posicion: number; puntos: number } | null };
+  top?: { nombre: string; puntos: number; yo: boolean }[];
+  mio?: { posicion: number; puntos: number } | null;
+  insignias?: string[];
+  meses?: number;
+  ganado?: number;
+}
+
+/** Acepta la respuesta de la cuenta (/loyalty/community) o la pública (/loyalty/ranking). */
+export const toCommunityState = (data: LiveCommunity): CommunityState => ({
+  ranking: { top: data.ranking?.top ?? data.top ?? [], mio: data.ranking?.mio ?? data.mio ?? null },
+  insignias: data.insignias ?? [],
+  meses: data.meses ?? 0,
+});

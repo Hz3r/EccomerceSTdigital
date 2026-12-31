@@ -151,3 +151,12 @@ Rutas de administración: `GET|POST /api/articles/admin`, `PUT|DELETE /api/artic
 - No se paga si el invitado comparte WhatsApp con quien invitó, ni por encima de `referidosMaxMes`.
 - `GET /api/loyalty/referrals` devuelve el código, los invitados, lo ganado y el estado de las metas; la tienda lo muestra en `/referidos` y en Mi cuenta.
 
+## Ranking, insignias y antigüedad
+
+Se calculan con lo ya guardado (pedidos, reseñas y movimientos de puntos); no tienen tablas propias. Todos los premios son Zcoins y cada uno se paga una sola vez (clave única del movimiento).
+
+- **Ranking del mes** (`GET /api/loyalty/ranking`, público): suma los Zcoins ganados por compras en la temporada; los pedidos anulados restan. Muestra el top 5 con primer nombre e inicial. Al empezar un mes, el servidor paga `rankingPremios` (2 000, 1 000 y 500) a los tres primeros del mes anterior.
+- **Insignias** (`insignias`): primera compra, 3 servicios de streaming activos, racha de 7 días, 3 reseñas publicadas, 5 amigos premiados, 1 año de cliente, 5 premios en juegos y rango máximo en una temporada.
+- **Antigüedad** (`antiguedad`): meses desde la primera compra recibida → 100, 150, 300, 600 y 1 000 Zcoins a los 1, 3, 6, 12 y 24 meses.
+- `GET /api/loyalty/community` (con sesión) devuelve el ranking con la posición de la cuenta, sus insignias y su antigüedad, y paga en ese momento lo recién conseguido.
+

@@ -196,6 +196,11 @@ export async function getReferrals() {
   return (await api.get("/loyalty/referrals")).data.data;
 }
 
+/** Ranking del mes y, con sesión, insignias y antigüedad de la cuenta. */
+export async function getCommunity(signedIn: boolean) {
+  return (await api.get(signedIn ? "/loyalty/community" : "/loyalty/ranking")).data.data;
+}
+
 /** Novedades publicadas y estrenos de la semana. */
 export async function getContent() {
   const data = (await api.get("/articles")).data.data;

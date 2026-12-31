@@ -100,6 +100,12 @@ export interface LoyaltyRules {
   checkin: number[];
   /** Premios por mantener la racha de check-in */
   rachaMetas: { dias: number; premio: number }[];
+  /** Zcoins para el 1.º, 2.º y 3.º del ranking al cerrar cada mes */
+  rankingPremios: number[];
+  /** Zcoins que da cada insignia la primera vez que se consigue (0 = sin premio) */
+  insignias: Record<string, number>;
+  /** Regalos por antigüedad: meses desde la primera compra recibida → Zcoins */
+  antiguedad: { meses: number; premio: number }[];
   /** Metas de invitados del mes: al llegar a `amigos` con su primera compra recibida, `premio` extra */
   referidosMetas: { amigos: number; premio: number }[];
   /** Cupones que se canjean con puntos */
@@ -125,6 +131,15 @@ export const DEFAULT_RULES: LoyaltyRules = {
     { dias: 14, premio: 120 },
     { dias: 21, premio: 200 },
     { dias: 30, premio: 400 },
+  ],
+  rankingPremios: [2000, 1000, 500],
+  insignias: { primera: 50, cinefilo: 100, racha7: 60, critico: 100, embajador: 300, fiel: 500, coleccionista: 100, cima: 400 },
+  antiguedad: [
+    { meses: 1, premio: 100 },
+    { meses: 3, premio: 150 },
+    { meses: 6, premio: 300 },
+    { meses: 12, premio: 600 },
+    { meses: 24, premio: 1000 },
   ],
   referidosMetas: [
     { amigos: 3, premio: 300 },
@@ -318,6 +333,17 @@ export function normalizeRules(raw: unknown): LoyaltyRules {
       const m = v as { dias?: unknown; premio?: unknown } | null;
       return m && typeof m.dias === "number" && typeof m.premio === "number" && m.dias >= 2 && m.dias <= 365 && m.premio >= 0 ? { dias: Math.round(m.dias), premio: Math.min(1_000_000, Math.round(m.premio)) } : null;
     }).sort((a, b) => a.dias - b.dias),
+    rankingPremios: list(input.rankingPremios, d.rankingPremios, 3, (v) => (typeof v === "number" && Number.isFinite(v) ? Math.min(1_000_000, Math.max(0, Math.round(v))) : null), 3),
+    insignias: Object.fromEntries(
+      Object.entries(d.insignias).map(([id, premio]) => {
+        const v = (input.insignias as Record<string, unknown> | undefined)?.[id];
+        return [id, typeof v === "number" && Number.isFinite(v) ? Math.min(1_000_000, Math.max(0, Math.round(v))) : premio];
+      }),
+    ),
+    antiguedad: list(input.antiguedad, d.antiguedad, 5, (v) => {
+      const m = v as { meses?: unknown; premio?: unknown } | null;
+      return m && typeof m.meses === "number" && typeof m.premio === "number" && m.meses >= 1 && m.meses <= 240 && m.premio >= 0 ? { meses: Math.round(m.meses), premio: Math.min(1_000_000, Math.round(m.premio)) } : null;
+    }, 5).sort((a, b) => a.meses - b.meses),
     referidosMetas: list(input.referidosMetas, d.referidosMetas, 6, (v) => {
       const m = v as { amigos?: unknown; premio?: unknown } | null;
       return m && typeof m.amigos === "number" && typeof m.premio === "number" && m.amigos >= 1 && m.amigos <= 1000 && m.premio >= 1 ? { amigos: Math.round(m.amigos), premio: Math.min(1_000_000, Math.round(m.premio)) } : null;

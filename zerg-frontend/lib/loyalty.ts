@@ -38,6 +38,10 @@ export interface LoyaltyRules {
   referidosMaxMes: number;
   checkin?: number[];
   rachaMetas?: { dias: number; premio: number }[];
+  referidosMetas?: { amigos: number; premio: number }[];
+  rankingPremios?: number[];
+  insignias?: Record<string, number>;
+  antiguedad?: { meses: number; premio: number }[];
   canjesCupon?: CouponReward[];
   niveles: LoyaltyLevel[];
 }

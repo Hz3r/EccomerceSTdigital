@@ -1,4 +1,5 @@
 import { drawRaffles } from "./modules/loyalty/games.service.js";
+import { closeRanking } from "./modules/loyalty/community.service.js";
 import dotenv from "dotenv";
 dotenv.config();
 
@@ -26,7 +27,11 @@ function scheduleRaffleDraws() {
   const run = () =>
     drawRaffles()
       .then((count) => count > 0 && console.log(`[loyalty] ${count} sorteo(s) con ganador`))
-      .catch((err: unknown) => console.error("[loyalty] Falló un sorteo:", (err as Error).message));
+      .catch((err: unknown) => console.error("[loyalty] Falló un sorteo:", (err as Error).message))
+      // Al empezar un mes, premia el ranking del anterior
+      .then(() => closeRanking())
+      .then((count) => count && console.log(`[loyalty] Ranking cerrado: ${count} premio(s)`))
+      .catch((err: unknown) => console.error("[loyalty] Falló el cierre del ranking:", (err as Error).message));
   setTimeout(run, 30_000).unref();
   setInterval(run, 5 * 60 * 1000).unref();
 }
