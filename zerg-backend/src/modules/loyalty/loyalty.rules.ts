@@ -100,6 +100,8 @@ export interface LoyaltyRules {
   checkin: number[];
   /** Premios por mantener la racha de check-in */
   rachaMetas: { dias: number; premio: number }[];
+  /** Metas de invitados del mes: al llegar a `amigos` con su primera compra recibida, `premio` extra */
+  referidosMetas: { amigos: number; premio: number }[];
   /** Cupones que se canjean con puntos */
   canjesCupon: CouponReward[];
   juegos: GameRule[];
@@ -123,6 +125,11 @@ export const DEFAULT_RULES: LoyaltyRules = {
     { dias: 14, premio: 120 },
     { dias: 21, premio: 200 },
     { dias: 30, premio: 400 },
+  ],
+  referidosMetas: [
+    { amigos: 3, premio: 300 },
+    { amigos: 5, premio: 700 },
+    { amigos: 10, premio: 1500 },
   ],
   canjesCupon: [
     { clave: "cupon-5", nombre: "Cupón S/ 5", costo: 500, valor: 5, minimo: 20, dias: 30 },
@@ -311,6 +318,10 @@ export function normalizeRules(raw: unknown): LoyaltyRules {
       const m = v as { dias?: unknown; premio?: unknown } | null;
       return m && typeof m.dias === "number" && typeof m.premio === "number" && m.dias >= 2 && m.dias <= 365 && m.premio >= 0 ? { dias: Math.round(m.dias), premio: Math.min(1_000_000, Math.round(m.premio)) } : null;
     }).sort((a, b) => a.dias - b.dias),
+    referidosMetas: list(input.referidosMetas, d.referidosMetas, 6, (v) => {
+      const m = v as { amigos?: unknown; premio?: unknown } | null;
+      return m && typeof m.amigos === "number" && typeof m.premio === "number" && m.amigos >= 1 && m.amigos <= 1000 && m.premio >= 1 ? { amigos: Math.round(m.amigos), premio: Math.min(1_000_000, Math.round(m.premio)) } : null;
+    }).sort((a, b) => a.amigos - b.amigos),
     juegos: list(input.juegos, d.juegos, 12, parseGame),
     sorteos: list(input.sorteos, d.sorteos, 6, (v) => {
       const r = v as Record<string, unknown> | null;

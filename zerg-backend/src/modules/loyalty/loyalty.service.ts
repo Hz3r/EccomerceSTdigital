@@ -344,12 +344,9 @@ async function rewardReferral(rules: LoyaltyRules, userId: string, telefono: str
 
   const gotInvitee = await addBonusOnce(userId, `referido:${userId}`, rules.bonos.referido, "Bono de bienvenida por invitación");
 
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  monthStart.setHours(0, 0, 0, 0);
-  const thisMonth = rules.referidosMaxMes
-    ? await prisma.pointMovement.count({ where: { userId: referrerId, clave: { startsWith: "referidor:" }, creadoEn: { gte: monthStart } } })
-    : 0;
+  // El mes es el de la temporada (hora de Perú), igual que los rangos
+  const temporada = season();
+  const thisMonth = await prisma.pointMovement.count({ where: { userId: referrerId, clave: { startsWith: "referidor:" }, creadoEn: { gte: temporada.inicio } } });
   if (!rules.referidosMaxMes || thisMonth < rules.referidosMaxMes) {
     const nombre = user.nombre.split(" ")[0] || "Tu invitado";
     const paid = await addReferrerBonus(referrerId, `referidor:${userId}`, rules.bonos.referidor, `Invitaste a ${nombre}`);
@@ -358,8 +355,16 @@ async function rewardReferral(rules: LoyaltyRules, userId: string, telefono: str
         tipo: "PEDIDO",
         titulo: `Ganaste ${rules.bonos.referidor} ${rules.nombreMoneda}`,
         mensaje: `${nombre} recibió su primera compra con tu invitación.`,
-        href: "/account?tab=puntos",
+        href: "/referidos",
       });
+      // Metas del mes: premio extra al llegar a cada una, una sola vez por temporada
+      for (const meta of rules.referidosMetas) {
+        if (thisMonth + 1 < meta.amigos) continue;
+        const extra = await addBonusOnce(referrerId, `refmeta:${referrerId}:${temporada.clave}:${meta.amigos}`, meta.premio, `Meta de invitados: ${meta.amigos} amigos este mes`);
+        if (extra) {
+          await notifyUser(referrerId, { tipo: "PEDIDO", titulo: `Meta cumplida: +${meta.premio} ${rules.nombreMoneda}`, mensaje: `Llegaste a ${meta.amigos} amigos con su primera compra este mes.`, href: "/referidos" });
+        }
+      }
     }
   }
   return gotInvitee ? rules.bonos.referido : 0;
@@ -402,11 +407,14 @@ export async function resolveReferrer(code: unknown) {
 export async function referralSummary(userId: string) {
   const rules = await getRules();
   const prisma = getPrisma();
-  const [codigo, invitados, premios] = await Promise.all([
+  const temporada = season();
+  const [codigo, invitados, premios, metasPagadas] = await Promise.all([
     getReferralCode(userId),
     prisma.user.findMany({ where: { referidoPorId: userId }, select: { id: true, nombre: true, creadoEn: true }, orderBy: { creadoEn: "desc" }, take: 50 }),
-    prisma.pointMovement.findMany({ where: { userId, clave: { startsWith: "referidor:" } }, select: { clave: true, puntos: true } }),
+    prisma.pointMovement.findMany({ where: { userId, clave: { startsWith: "referidor:" } }, select: { clave: true, puntos: true, creadoEn: true } }),
+    prisma.pointMovement.findMany({ where: { userId, clave: { startsWith: `refmeta:${userId}:` } }, select: { clave: true, puntos: true } }),
   ]);
+  const cobradas = new Set(metasPagadas.filter((m) => m.clave?.startsWith(`refmeta:${userId}:${temporada.clave}:`)).map((m) => Number(m.clave?.split(":").pop())));
   const paid = new Map(premios.map((p) => [p.clave?.slice("referidor:".length), p.puntos]));
   return {
     activo: rules.activo && (rules.bonos.referidor > 0 || rules.bonos.referido > 0),
@@ -416,7 +424,10 @@ export async function referralSummary(userId: string) {
     maxMes: rules.referidosMaxMes,
     invitados: invitados.length,
     completados: premios.length,
-    puntosGanados: premios.reduce((sum, p) => sum + p.puntos, 0),
+    puntosGanados: premios.reduce((sum, p) => sum + p.puntos, 0) + metasPagadas.reduce((sum, p) => sum + p.puntos, 0),
+    // Invitados premiados en la temporada: lo que cuenta para las metas
+    completadosMes: premios.filter((p) => p.creadoEn >= temporada.inicio).length,
+    metas: rules.referidosMetas.map((m) => ({ ...m, cobrada: cobradas.has(m.amigos) })),
     // Solo el primer nombre: quien invita no necesita más datos de su invitado
     lista: invitados.map((u) => ({ nombre: u.nombre.split(" ")[0] || "Invitado", desde: u.creadoEn, puntos: paid.get(u.id) ?? 0 })),
   };

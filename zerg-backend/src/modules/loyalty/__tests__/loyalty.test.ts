@@ -231,6 +231,15 @@ describe("referidos", () => {
     ]);
   });
 
+  it("al tercer amigo del mes paga la meta de 3, una sola vez", async () => {
+    users({ nombre: "Carla Ríos", referidoPorId: "amigo", telefonoVerificado: null }, { isActive: true, telefonoVerificado: null });
+    // Ya tenía 2 invitados premiados esta temporada
+    mockPrisma.pointMovement.count.mockResolvedValue(2);
+    await loyalty.syncOrderPoints(order);
+    const goals = created().filter((m) => String(m.clave).startsWith("refmeta:"));
+    expect(goals).toEqual([expect.objectContaining({ userId: "amigo", puntos: 300, clave: expect.stringMatching(/^refmeta:amigo:\d{4}-\d{2}:3$/) })]);
+  });
+
   it("no paga si el invitado usa el mismo WhatsApp que quien lo invitó", async () => {
     users({ nombre: "Carla", referidoPorId: "amigo", telefonoVerificado: null }, { isActive: true, telefonoVerificado: "51987654321" });
     await loyalty.syncOrderPoints(order);

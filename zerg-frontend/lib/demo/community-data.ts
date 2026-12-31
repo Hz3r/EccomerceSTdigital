@@ -26,6 +26,9 @@ export interface Friend {
 export interface ReferralState {
   codigo: string;
   amigos: Friend[];
+  /** Con backend: amigos premiados este mes (lo que cuenta para las metas) y total ganado, metas incluidas */
+  compraronMes?: number;
+  ganado?: number;
 }
 
 export const DEMO_REFERRALS: Record<string, ReferralState> = {
@@ -324,3 +327,31 @@ export function applyLiveArticles(list: LiveArticle[]) {
   );
   LIVE_ARTICLES.ready = true;
 }
+
+// ==================== Referidos reales ====================
+
+/** Con backend: premios y metas de invitados según las reglas del programa. */
+export function applyLiveReferralRules(rules: { bonos?: { referidor: number; referido: number }; referidosMetas?: { amigos: number; premio: number }[] }) {
+  if (rules.bonos) {
+    REFERRAL_REWARD.tu = rules.bonos.referidor;
+    REFERRAL_REWARD.amigo = rules.bonos.referido;
+  }
+  if (rules.referidosMetas) {
+    REFERRAL_GOALS.splice(0, REFERRAL_GOALS.length, ...rules.referidosMetas.map((m) => ({ amigos: m.amigos, premio: `${m.premio.toLocaleString("es-PE")} Zcoins extra`, zcoins: m.premio })));
+  }
+}
+
+export interface LiveReferrals {
+  activo: boolean;
+  codigo: string;
+  completadosMes: number;
+  puntosGanados: number;
+  lista: { nombre: string; desde: string; puntos: number }[];
+}
+
+export const toReferralState = (data: LiveReferrals): ReferralState => ({
+  codigo: data.codigo,
+  amigos: data.lista.map((f) => ({ nombre: f.nombre, estado: f.puntos > 0 ? "compró" : "registrado", fecha: f.desde, zcoins: f.puntos })),
+  compraronMes: data.completadosMes,
+  ganado: data.puntosGanados,
+});

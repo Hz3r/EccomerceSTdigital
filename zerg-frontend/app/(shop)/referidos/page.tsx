@@ -6,35 +6,42 @@ import { Check, Copy, Gift, Megaphone, MessageCircle, Share2, ShoppingBag, UserP
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { Coins, formatCoins } from "@/components/rewards/coin";
-import { AMBASSADOR_TIERS, DEMO_REFERRALS, REFERRAL_GOALS, REFERRAL_REWARD } from "@/lib/demo/community-data";
+import { USE_MOCKS } from "@/lib/api";
+import { referralLink } from "@/lib/referral";
+import { AMBASSADOR_TIERS, REFERRAL_GOALS, REFERRAL_REWARD } from "@/lib/demo/community-data";
 import { COIN } from "@/lib/demo/rewards-data";
 import { useDemoRewards } from "@/lib/demo/rewards-store";
 import { cn } from "@/lib/utils";
 
-const STEPS = [
-  { icon: Share2, title: "Comparte tu enlace", text: "Por WhatsApp, redes o como prefieras." },
-  { icon: UserPlus, title: "Tu amigo se registra", text: `Recibe ${REFERRAL_REWARD.amigo} ${COIN} de bienvenida con su primera compra.` },
-  { icon: ShoppingBag, title: "Hace su primera compra", text: `Cuando recibe su pedido, tú ganas ${REFERRAL_REWARD.tu} ${COIN}.` },
-];
+
 
 const when = (iso: string) => new Date(iso).toLocaleDateString("es-PE", { day: "numeric", month: "short" });
 
 // Invita y gana: enlace del cliente, avance de sus invitados, metas de la temporada y programa de embajadores.
 export default function ReferralsPage() {
-  const { profile } = useDemoRewards();
-  const state = DEMO_REFERRALS[profile.id] ?? DEMO_REFERRALS.visitante;
+  const { profile, referrals: state } = useDemoRewards();
+  // Los premios salen de las reglas del programa, que con backend llegan después de pintar
+  const STEPS = [
+    { icon: Share2, title: "Comparte tu enlace", text: "Por WhatsApp, redes o como prefieras." },
+    { icon: UserPlus, title: "Tu amigo se registra", text: `Recibe ${REFERRAL_REWARD.amigo} ${COIN} de bienvenida con su primera compra.` },
+    { icon: ShoppingBag, title: "Hace su primera compra", text: `Cuando recibe su pedido, tú ganas ${REFERRAL_REWARD.tu} ${COIN}.` },
+  ];
   const [copied, setCopied] = useState(false);
   const [applied, setApplied] = useState(false);
   const guest = !profile.nombre;
-  const link = `zerg.store/register?ref=${state.codigo}`;
+  // Con backend el enlace es el real de esta tienda
+  const link = USE_MOCKS ? `zerg.store/register?ref=${state.codigo}` : referralLink(state.codigo).replace(/^https?:\/\//, "");
+  const fullLink = USE_MOCKS ? `https://${link}` : referralLink(state.codigo);
   const bought = state.amigos.filter((a) => a.estado === "compró").length;
-  const earned = state.amigos.reduce((sum, a) => sum + a.zcoins, 0);
-  const nextGoal = REFERRAL_GOALS.find((g) => g.amigos > bought);
-  const share = `Te invito a ZERG: streaming, música e IA al mejor precio. Regístrate con mi enlace y gana ${REFERRAL_REWARD.amigo} ${COIN} en tu primera compra: https://${link}`;
+  const earned = state.ganado ?? state.amigos.reduce((sum, a) => sum + a.zcoins, 0);
+  // Las metas cuentan los amigos premiados este mes
+  const boughtMonth = state.compraronMes ?? bought;
+  const nextGoal = REFERRAL_GOALS.find((g) => g.amigos > boughtMonth);
+  const share = `Te invito a ZERG: streaming, música e IA al mejor precio. Regístrate con mi enlace y gana ${REFERRAL_REWARD.amigo} ${COIN} en tu primera compra: ${fullLink}`;
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(`https://${link}`);
+      await navigator.clipboard.writeText(fullLink);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -135,27 +142,27 @@ export default function ReferralsPage() {
           {guest
             ? "Además de los Zcoins por cada amigo, hay premios extra al llegar a cada meta."
             : nextGoal
-              ? `Llevas ${bought} ${bought === 1 ? "amigo" : "amigos"} este mes. Te ${nextGoal.amigos - bought === 1 ? "falta 1" : `faltan ${nextGoal.amigos - bought}`} para: ${nextGoal.premio}.`
+              ? `Llevas ${boughtMonth} ${boughtMonth === 1 ? "amigo" : "amigos"} este mes. Te ${nextGoal.amigos - boughtMonth === 1 ? "falta 1" : `faltan ${nextGoal.amigos - boughtMonth}`} para: ${nextGoal.premio}.`
               : "¡Completaste todas las metas de este mes!"}
         </p>
         <ol className="mt-4 grid gap-3 sm:grid-cols-3">
           {REFERRAL_GOALS.map((goal) => {
-            const done = bought >= goal.amigos;
+            const done = boughtMonth >= goal.amigos;
             return (
               <li key={goal.amigos} className={cn("rounded-2xl border p-4", done && "border-brand/40 bg-brand/10")}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-bold">{goal.amigos} amigos</span>
-                  {done ? <Check className="size-4 text-brand-strong" /> : <span className="text-xs text-muted-foreground tabular-nums">{Math.min(bought, goal.amigos)}/{goal.amigos}</span>}
+                  {done ? <Check className="size-4 text-brand-strong" /> : <span className="text-xs text-muted-foreground tabular-nums">{Math.min(boughtMonth, goal.amigos)}/{goal.amigos}</span>}
                 </div>
                 <div
                   role="progressbar"
                   aria-label={`Meta de ${goal.amigos} amigos`}
                   aria-valuemin={0}
                   aria-valuemax={goal.amigos}
-                  aria-valuenow={Math.min(bought, goal.amigos)}
+                  aria-valuenow={Math.min(boughtMonth, goal.amigos)}
                   className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
                 >
-                  <div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(100, (bought / goal.amigos) * 100)}%` }} />
+                  <div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(100, (boughtMonth / goal.amigos) * 100)}%` }} />
                 </div>
                 <p className="mt-2 text-sm text-muted-foreground">
                   Premio: <b className="text-foreground">{goal.premio}</b>
@@ -187,7 +194,7 @@ export default function ReferralsPage() {
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{friend.nombre}</span>
                       <span className="text-xs text-muted-foreground">
-                        {friend.estado === "compró" ? "Hizo su primera compra" : "Se registró, aún sin comprar"} · {when(friend.fecha)}
+                        {friend.estado === "compró" ? "Hizo su primera compra" : USE_MOCKS ? "Se registró, aún sin comprar" : "Se registró, aún sin premio"} · {when(friend.fecha)}
                       </span>
                     </span>
                   </span>
@@ -201,8 +208,8 @@ export default function ReferralsPage() {
 
       </div>
 
-      {/* Embajadores */}
-      <section aria-labelledby="embajadores-title" className="mt-10 rounded-3xl bg-brand-mint p-6 ring-1 ring-brand/15 md:p-8">
+      {/* Embajadores: el programa aún no existe con datos reales */}
+      <section hidden={!USE_MOCKS} aria-labelledby="embajadores-title" className="mt-10 rounded-3xl bg-brand-mint p-6 ring-1 ring-brand/15 md:p-8">
         <h2 id="embajadores-title" className="flex items-center gap-2 text-2xl font-extrabold tracking-tight">
           <Megaphone className="size-6 text-brand-strong" />
           ¿Creas contenido? Sé embajador

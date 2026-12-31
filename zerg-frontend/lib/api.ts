@@ -191,6 +191,11 @@ export async function claimCoupon(codigo: string): Promise<Coupon> {
 import type { DemoSubscription } from "@/lib/demo/subscriptions-data";
 
 /** Suscripciones de la cuenta, con el mismo formato que las de ejemplo. */
+/** "Invita y gana" de la cuenta: código, invitados y lo ganado. */
+export async function getReferrals() {
+  return (await api.get("/loyalty/referrals")).data.data;
+}
+
 /** Novedades publicadas y estrenos de la semana. */
 export async function getContent() {
   const data = (await api.get("/articles")).data.data;

@@ -13,7 +13,7 @@ import { SubscriptionCard } from "@/components/renewal/subscription-card";
 import { RenewDialog } from "@/components/renewal/renew-dialog";
 import { formatPrice } from "@/lib/catalog";
 import { DEMO_ACCOUNTS, DEMO_ORDERS, NOTIFICATION_CHANNELS, NOTIFICATION_TOPICS, type DemoOrder } from "@/lib/demo/account-data";
-import { DEMO_BADGES, DEMO_REFERRALS, BADGES } from "@/lib/demo/community-data";
+import { DEMO_BADGES, REFERRAL_REWARD, BADGES } from "@/lib/demo/community-data";
 import { couponUsable } from "@/lib/demo/offers-data";
 import { COIN, WEEKLY_MISSIONS, checkInReward, rankProgress } from "@/lib/demo/rewards-data";
 import { useDemoRewards } from "@/lib/demo/rewards-store";
@@ -90,12 +90,11 @@ export function DemoOrders({ limit }: { limit?: number }) {
 
 /** Resumen de la cuenta: lo urgente primero (renovaciones), luego recompensas, cupones, invitados y pedidos. */
 export function AccountOverview() {
-  const { profile, subscriptions, coupons, checkIn } = useDemoRewards();
+  const { profile, subscriptions, coupons, checkIn, referrals } = useDemoRewards();
   const [renewing, setRenewing] = useState<DemoSubscription | null>(null);
   const progress = rankProgress(profile.gastoMes);
   const urgent = subscriptions.filter(needsAttention).sort((a, b) => a.diasRestantes - b.diasRestantes);
   const usable = coupons.filter(couponUsable).sort((a, b) => a.dias - b.dias);
-  const referrals = DEMO_REFERRALS[profile.id];
   const missions = WEEKLY_MISSIONS.filter((m) => (profile.misiones[m.id] ?? 0) >= m.meta).length;
   const badges = DEMO_BADGES[profile.id]?.length ?? 0;
 
@@ -227,7 +226,7 @@ export function AccountOverview() {
               ) : (
                 "Aún no invitas a nadie."
               )}{" "}
-              Ganas 500 {COIN} por cada amigo.
+              Ganas {formatCoins(REFERRAL_REWARD.tu)} {COIN} por cada amigo.
             </span>
           </p>
           {referrals?.codigo && (

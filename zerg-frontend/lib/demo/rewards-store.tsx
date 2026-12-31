@@ -3,13 +3,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { DEMO_PROFILES, applyLiveRules, checkInReward, type DemoProfile, type HistoryEntry, type Reward } from "./rewards-data";
 import { DEMO_SUBSCRIPTIONS, type DemoSubscription } from "./subscriptions-data";
-import { USE_MOCKS, claimCoupon, getMyCoupons, getMySubscriptions, buyRaffleTickets, getContent, getOffers, getRaffles, loyaltyCheckIn, playGame as playGameApi, quoteCoupon, redeemCouponReward, type GameResult } from "@/lib/api";
+import { USE_MOCKS, claimCoupon, getMyCoupons, getMySubscriptions, buyRaffleTickets, getContent, getReferrals, getOffers, getRaffles, loyaltyCheckIn, playGame as playGameApi, quoteCoupon, redeemCouponReward, type GameResult } from "@/lib/api";
 import { applyLiveGames, applyLiveRaffles } from "./games-data";
 import { getLoyaltyRules, useLoyalty } from "@/lib/loyalty";
 import { toast } from "@/components/ui/toast";
 import { apiErrorMessage } from "@/lib/auth-redirect";
 import { useAuth } from "@/hooks/useAuth";
-import { applyLiveArticles } from "./community-data";
+import { DEMO_REFERRALS, applyLiveArticles, applyLiveReferralRules, toReferralState, type ReferralState } from "./community-data";
 import { applyLiveReleases } from "./content-data";
 import { CODE_OF_DAY, applyLiveOffers, DEMO_COUPONS, SECRET_CODES, couponDiscount, couponUsable, isExpired, type Coupon } from "./offers-data";
 
@@ -41,6 +41,8 @@ interface DemoRewards {
   buyTickets: (reward: Reward, cantidad: number) => Promise<string | null>;
   /** Suma Zcoins por un premio (ruleta, caja…). */
   grant: (puntos: number, titulo: string, detalle: string) => void;
+  /** "Invita y gana": los invitados de la cuenta con backend; los del perfil de ejemplo sin él. */
+  referrals: ReferralState;
   /** Suscripciones: las de la cuenta con backend; las del perfil de ejemplo sin él. */
   subscriptions: DemoSubscription[];
   /** Vuelve a leer las suscripciones de la cuenta. */
@@ -157,6 +159,7 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
     getLoyaltyRules().then((rules) => {
       if (cancelled || !rules) return;
       applyLiveRules(rules);
+      applyLiveReferralRules(rules);
       applyLiveGames((rules as unknown as { juegos?: Parameters<typeof applyLiveGames>[0] }).juegos ?? []);
       setRulesLoaded(true);
     });
@@ -203,6 +206,19 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
       cancelled = true;
     };
   }, []);
+
+  // Invitados reales de la cuenta
+  const [liveReferrals, setLiveReferrals] = useState<ReferralState | null>(null);
+  useEffect(() => {
+    if (USE_MOCKS || !userId) return;
+    let cancelled = false;
+    getReferrals()
+      .then((data) => !cancelled && setLiveReferrals(toReferralState(data)))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
 
   // Sorteos: pozo, cierre y tickets del cliente
   const [rafflesVersion, setRafflesVersion] = useState(0);
@@ -452,9 +468,14 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
     [profileId]
   );
 
+  const referrals = useMemo<ReferralState>(
+    () => (USE_MOCKS ? (DEMO_REFERRALS[profileId] ?? DEMO_REFERRALS.visitante) : userId && liveReferrals ? liveReferrals : { codigo: "", amigos: [] }),
+    [profileId, userId, liveReferrals]
+  );
+
   const value = useMemo(
-    () => ({ liveVersion: `${rulesLoaded}:${rafflesLoaded}:${offersLoaded}:${contentLoaded}`, profile, profiles: DEMO_PROFILES, setProfile, checkIn, redeem, redeemCoupon, playGame, settleGame, buyTickets, grant, subscriptions, refreshSubscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon }),
-    [rulesLoaded, rafflesLoaded, offersLoaded, contentLoaded, profile, setProfile, checkIn, redeem, redeemCoupon, playGame, settleGame, buyTickets, grant, subscriptions, refreshSubscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon]
+    () => ({ referrals, liveVersion: `${rulesLoaded}:${rafflesLoaded}:${offersLoaded}:${contentLoaded}`, profile, profiles: DEMO_PROFILES, setProfile, checkIn, redeem, redeemCoupon, playGame, settleGame, buyTickets, grant, subscriptions, refreshSubscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon }),
+    [referrals, rulesLoaded, rafflesLoaded, offersLoaded, contentLoaded, profile, setProfile, checkIn, redeem, redeemCoupon, playGame, settleGame, buyTickets, grant, subscriptions, refreshSubscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon]
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

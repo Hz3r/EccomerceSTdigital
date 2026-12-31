@@ -144,3 +144,10 @@ Se escriben en el panel (**Novedades**) y la tienda las lee de `GET /api/article
 
 Rutas de administración: `GET|POST /api/articles/admin`, `PUT|DELETE /api/articles/admin/:id`, `PUT /api/articles/admin/releases`.
 
+## Invita y gana (referidos)
+
+- Cada cliente tiene su enlace (`/register?ref=CODIGO`). Cuando el invitado recibe su primera compra, quien invitó gana `bonos.referidor` y el invitado `bonos.referido`.
+- **Metas del mes** (`referidosMetas`, por defecto 3, 5 y 10 amigos → 300, 700 y 1 500 Zcoins): premio extra al llegar a cada una, una vez por temporada. Cuentan los invitados premiados en el mes, en hora de Perú.
+- No se paga si el invitado comparte WhatsApp con quien invitó, ni por encima de `referidosMaxMes`.
+- `GET /api/loyalty/referrals` devuelve el código, los invitados, lo ganado y el estado de las metas; la tienda lo muestra en `/referidos` y en Mi cuenta.
+
