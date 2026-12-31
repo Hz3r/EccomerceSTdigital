@@ -15,13 +15,14 @@ export function CouponField({ subtotal }: { subtotal: number }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
+  const [checking, setChecking] = useState(false);
   const fromLink = useSearchParams().get("cupon");
 
   // "Usar ahora" desde Mis cupones llega con ?cupon=CODIGO
   useEffect(() => {
     if (!fromLink || appliedCoupon || subtotal <= 0) return;
-    const timer = setTimeout(() => {
-      const problem = applyCoupon(fromLink, subtotal);
+    const timer = setTimeout(async () => {
+      const problem = await applyCoupon(fromLink, subtotal);
       if (problem) {
         setOpen(true);
         setCode(fromLink.toUpperCase());
@@ -52,8 +53,11 @@ export function CouponField({ subtotal }: { subtotal: number }) {
   }
 
   const usable = coupons.filter(couponUsable);
-  const submit = (value: string) => {
-    const problem = applyCoupon(value, subtotal);
+  const submit = async (value: string) => {
+    if (checking) return;
+    setChecking(true);
+    const problem = await applyCoupon(value, subtotal);
+    setChecking(false);
     setError(problem ?? "");
     if (!problem) setCode("");
   };
@@ -89,7 +93,7 @@ export function CouponField({ subtotal }: { subtotal: number }) {
             submit(code);
           }}
         />
-        <Button type="button" variant="outline" className="h-10 rounded-xl" onClick={() => submit(code)}>
+        <Button type="button" variant="outline" className="h-10 rounded-xl" disabled={checking} onClick={() => submit(code)}>
           Aplicar
         </Button>
       </div>

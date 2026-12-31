@@ -22,7 +22,7 @@ import { useCaptcha } from "@/components/security/captcha";
 import { PhoneVerify } from "@/components/security/phone-verify";
 import { apiErrorCode, useSecurityConfig, verifyHref } from "@/lib/security";
 import { formatPoints, maxRedeem, useLoyalty, useLoyaltyRules } from "@/lib/loyalty";
-import { useCouponDiscount } from "@/lib/demo/rewards-store";
+import { useCouponDiscount, useDemoRewards } from "@/lib/demo/rewards-store";
 import { OrderCelebration } from "@/components/checkout/order-celebration";
 
 
@@ -65,10 +65,11 @@ function Checkout({ user }: { user: User }) {
   const rules = useLoyaltyRules();
   const { summary: loyalty, refresh: refreshLoyalty } = useLoyalty();
   const [usePoints, setUsePoints] = useState(false);
-  const redeem = rules && loyalty ? maxRedeem(rules, loyalty.saldo, totalPrice) : { puntos: 0, descuento: 0 };
-  const applied = usePoints && redeem.puntos > 0 ? redeem : { puntos: 0, descuento: 0 };
-  // Cupón puesto en el carrito (etapa visual: aún no se envía al backend)
+  // Cupón puesto en el carrito: se descuenta primero y los puntos se canjean sobre lo que queda
+  const { appliedCoupon, removeCoupon, refreshCoupons } = useDemoRewards();
   const couponOff = useCouponDiscount(totalPrice);
+  const redeem = rules && loyalty ? maxRedeem(rules, loyalty.saldo, Math.max(0, totalPrice - couponOff)) : { puntos: 0, descuento: 0 };
+  const applied = usePoints && redeem.puntos > 0 ? redeem : { puntos: 0, descuento: 0 };
   // El backend pidió confirmar el WhatsApp del pedido con un código
   const [verifyPhone, setVerifyPhone] = useState(false);
   const [phoneConfirmed, setPhoneConfirmed] = useState(false);
@@ -114,6 +115,7 @@ function Checkout({ user }: { user: User }) {
         ...form,
         captchaToken: captcha.token,
         puntos: applied.puntos || undefined,
+        cupon: couponOff > 0 ? appliedCoupon?.codigo : undefined,
         metodoPago: payment,
         items: items.map((i) => ({
           planId: i.planId,
@@ -131,6 +133,8 @@ function Checkout({ user }: { user: User }) {
         items: purchased,
       });
       clearCart();
+      removeCoupon();
+      refreshCoupons();
       // Con el pedido creado se pasa a pagarlo (instrucciones, comprobante, tarjeta o Binance)
       if (USE_MOCKS) {
         setOrderNumber(order.numeroOrden);

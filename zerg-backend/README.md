@@ -80,6 +80,14 @@ Cada protección se enciende cuando su servicio está configurado en el `.env` (
 
 La migración `20261130120000_account_verification` marca como verificadas las cuentas de administradores, las de Google y las que ya tienen un pedido entregado.
 
+## Cupones
+
+- Códigos de descuento (monto o porcentaje con tope) con compra mínima, vencimiento y máximo de usos. Se crean en el panel → **Cupones**.
+- Cada cliente usa un cupón una vez. El uso se cuenta por pedidos no cancelados, así que cancelar o borrar un pedido lo libera.
+- En el pedido el cupón se descuenta primero y los puntos se canjean sobre lo que queda (`orders.cuponCodigo`, `orders.descuentoCupon`).
+- Endpoints (con sesión): `GET /api/coupons/mine`, `POST /api/coupons/quote`, `POST /api/coupons/claim`; para el admin `GET/POST /api/coupons/admin` y `PUT/DELETE /api/coupons/admin/:id`. `POST /api/orders` acepta `cupon`.
+- Migración: `20270102120000_coupons`.
+
 ## Puntos y niveles (fidelización)
 
 - Los clientes ganan puntos cuando su pedido pasa a `ENVIADO` o `COMPLETADO` (según su nivel) y los canjean como descuento en el checkout.

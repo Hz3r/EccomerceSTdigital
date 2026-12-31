@@ -10,6 +10,7 @@ import { assertAvailable, createPending } from "../payments/payment.service.js";
 import { DISPOSABLE_MESSAGE, isDisposableEmail } from "../../utils/disposableEmail.js";
 import { unpaidOrderHours } from "../../config/security.js";
 import { releaseRedeem, reserveRedeem, syncOrderPointsSafe } from "../loyalty/loyalty.service.js";
+import { applyToOrder, overused } from "../coupons/coupon.service.js";
 
 const MAX_ITEMS = 50;
 const MAX_QUANTITY = 100;
@@ -211,6 +212,8 @@ export const create = async (data: {
   metodoPago?: MetodoPago;
   /** Puntos que el cliente quiere canjear como descuento */
   puntos?: number;
+  /** Código de cupón */
+  cupon?: string;
   items: { planId: string; cantidad: number }[];
 }) => {
   if (!Array.isArray(data.items) || data.items.length === 0) {
@@ -280,6 +283,10 @@ export const create = async (data: {
 
   const numeroOrden = `ORD-${Date.now()}`;
 
+  // Cupón: se descuenta primero; los puntos se canjean sobre lo que queda
+  const cupon = await applyToOrder(data.userId, data.cupon, total);
+  total = Math.round((total - cupon.descuento) * 100) / 100;
+
   // Canje de puntos: se reservan antes de crear la orden y se liberan si la orden no llega a crearse
   const canje = data.userId ? await reserveRedeem(data.userId, numeroOrden, total, data.puntos) : { puntos: 0, descuento: 0 };
   total = Math.round((total - canje.descuento) * 100) / 100;
@@ -289,6 +296,7 @@ export const create = async (data: {
       numeroOrden,
       puntosUsados: canje.puntos,
       descuentoPuntos: canje.descuento,
+      ...(cupon.couponId ? { couponId: cupon.couponId, cuponCodigo: cupon.cuponCodigo, descuentoCupon: cupon.descuento } : {}),
       nombreCliente,
       email,
       telefono,
@@ -312,6 +320,14 @@ export const create = async (data: {
     if (canje.puntos > 0) await releaseRedeem(numeroOrden).catch(() => {});
     throw err;
   });
+
+  // Dos pedidos simultáneos con el mismo cupón: el segundo se deshace
+  if (cupon.couponId && data.userId && (await overused(cupon.couponId, data.userId))) {
+    await getPrisma().orderItem.deleteMany({ where: { orderId: order.id } });
+    await getPrisma().order.delete({ where: { id: order.id } });
+    if (canje.puntos > 0) await releaseRedeem(numeroOrden).catch(() => {});
+    throw new BadRequestError("Ese cupón ya no está disponible. Quítalo e inténtalo de nuevo.");
+  }
 
   await createPending(order.id, metodoPago, order.total);
   // Sin avisos al crearla: una orden sin pagar es solo una reserva del cliente. El admin recibe el

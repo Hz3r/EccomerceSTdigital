@@ -94,6 +94,8 @@ export async function createOrder(order: {
   captchaToken?: string;
   /** Puntos a canjear como descuento */
   puntos?: number;
+  /** Código de cupón */
+  cupon?: string;
   items: { planId: string; cantidad: number }[];
 }): Promise<Order> {
   if (USE_MOCKS) {
@@ -165,4 +167,22 @@ export async function cancelMyOrder(numeroOrden: string): Promise<{ planId: stri
 export function pendingOrderFromError(err: unknown): { numeroOrden: string; total: number } | null {
   const data = (err as { response?: { data?: { data?: { code?: string; numeroOrden?: string; total?: number } } } })?.response?.data?.data;
   return data?.code === "PENDING_ORDER" && data.numeroOrden ? { numeroOrden: data.numeroOrden, total: Number(data.total ?? 0) } : null;
+}
+
+// ==================== Cupones ====================
+// Mismo formato que los cupones de ejemplo (lib/demo/offers-data), así las pantallas no cambian.
+import type { Coupon } from "@/lib/demo/offers-data";
+
+export async function getMyCoupons(): Promise<Coupon[]> {
+  return (await api.get("/coupons/mine")).data.data;
+}
+
+/** Cuánto descuenta un código sobre un subtotal. Rechaza con el motivo si no se puede usar. */
+export async function quoteCoupon(codigo: string, subtotal: number): Promise<{ cupon: Coupon; descuento: number }> {
+  return (await api.post("/coupons/quote", { codigo, subtotal })).data.data;
+}
+
+/** Guarda un código en "Mis cupones". */
+export async function claimCoupon(codigo: string): Promise<Coupon> {
+  return (await api.post("/coupons/claim", { codigo })).data.data;
 }

@@ -19,7 +19,7 @@ const TABS = [
 
 // Mis cupones: los que el cliente ganó o recibió, y dónde canjear un código secreto.
 export default function CouponsPage() {
-  const { profile, coupons, claimCode } = useDemoRewards();
+  const { signedIn, coupons, claimCode } = useDemoRewards();
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("disponibles");
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
@@ -31,9 +31,9 @@ export default function CouponsPage() {
   };
   const rows = groups[tab];
 
-  const claim = (e: React.FormEvent) => {
+  const claim = async (e: React.FormEvent) => {
     e.preventDefault();
-    const problem = claimCode(code);
+    const problem = await claimCode(code);
     setError(problem ?? "");
     if (!problem) {
       toast.success("Cupón guardado", `${code.trim().toUpperCase()} ya está en tus cupones disponibles.`);
@@ -73,13 +73,13 @@ export default function CouponsPage() {
             <TicketPercent className="size-6" />
           </span>
           <p className="mt-4 font-bold">
-            {!profile.nombre ? "Inicia sesión para ver tus cupones" : tab === "disponibles" ? "No tienes cupones disponibles" : tab === "usados" ? "Aún no usaste ningún cupón" : "No tienes cupones vencidos"}
+            {!signedIn ? "Inicia sesión para ver tus cupones" : tab === "disponibles" ? "No tienes cupones disponibles" : tab === "usados" ? "Aún no usaste ningún cupón" : "No tienes cupones vencidos"}
           </p>
           {tab === "disponibles" && (
             <>
               <p className="mt-1 max-w-sm text-sm text-muted-foreground">Gánalos en la caja de cupones, la ruleta y las misiones de la temporada.</p>
-              <Button className="mt-5 rounded-xl" render={<Link href={profile.nombre ? "/recompensas" : "/login?redirect=%2Fcupones"} />} nativeButton={false}>
-                {profile.nombre ? "Ir a recompensas" : "Ingresar"}
+              <Button className="mt-5 rounded-xl" render={<Link href={signedIn ? "/recompensas" : "/login?redirect=%2Fcupones"} />} nativeButton={false}>
+                {signedIn ? "Ir a recompensas" : "Ingresar"}
               </Button>
             </>
           )}

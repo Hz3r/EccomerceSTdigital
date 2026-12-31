@@ -102,6 +102,8 @@ model User {
 
   verificationCodes VerificationCode[]
   pointMovements    PointMovement[]
+  coupons           UserCoupon[]
+  personalCoupons   Coupon[]
   orders        Order[]
   reviews       Review[]
   notifications Notification[]
@@ -190,6 +192,52 @@ model PointMovement {
   @@index([userId, creadoEn])
   @@index([referencia])
   @@map("point_movements")
+}
+
+// ==================== CUPONES ====================
+
+enum TipoCupon {
+  MONTO
+  PORCENTAJE
+}
+
+model Coupon {
+  id       String    @id @default(uuid())
+  codigo   String    @unique
+  titulo   String
+  tipo     TipoCupon
+  valor    Decimal   @db.Decimal(10, 2)
+  // Tope del descuento cuando es porcentaje
+  tope     Decimal?  @db.Decimal(10, 2)
+  minimo   Decimal   @default(0) @db.Decimal(10, 2)
+  venceEn  DateTime?
+  // Veces que puede usarse en total (null = sin límite). Cada cliente lo usa una sola vez.
+  maxUsos  Int?
+  // De dónde sale ("Campaña de Navidad", "Ruleta"…): se muestra al cliente
+  origen   String    @default("Promoción")
+  isActivo Boolean   @default(true)
+  // Cupón personal: solo lo puede usar este cliente
+  userId   String?
+  user     User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  creadoEn DateTime  @default(now())
+  holders  UserCoupon[]
+  orders   Order[]
+
+  @@index([userId])
+  @@map("coupons")
+}
+
+// "Mis cupones": los códigos que un cliente guardó en su cuenta
+model UserCoupon {
+  id       String   @id @default(uuid())
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  couponId String
+  coupon   Coupon   @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  creadoEn DateTime @default(now())
+
+  @@unique([userId, couponId])
+  @@map("user_coupons")
 }
 
 // ==================== CATEGORÍAS ====================
@@ -288,10 +336,16 @@ model Order {
   // Puntos canjeados en este pedido y el descuento que dieron (ya restado de `total`)
   puntosUsados     Int       @default(0)
   descuentoPuntos  Decimal   @default(0) @db.Decimal(10, 2)
+  // Cupón aplicado (el código se guarda aparte: el cupón puede borrarse y el pedido conserva el dato)
+  couponId         String?
+  coupon           Coupon?   @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  cuponCodigo      String?
+  descuentoCupon   Decimal   @default(0) @db.Decimal(10, 2)
   items         OrderItem[]
   notifications Notification[]
   payments      Payment[]
 
+  @@index([couponId])
   @@map("orders")
 }
 

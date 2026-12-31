@@ -1,14 +1,20 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { DEMO_PROFILES, checkInReward, type DemoProfile, type HistoryEntry, type Reward } from "./rewards-data";
 import { DEMO_SUBSCRIPTIONS, type DemoSubscription } from "./subscriptions-data";
+import { USE_MOCKS, claimCoupon, getMyCoupons, quoteCoupon } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/auth-redirect";
+import { useAuth } from "@/hooks/useAuth";
 import { CODE_OF_DAY, DEMO_COUPONS, SECRET_CODES, couponDiscount, couponUsable, isExpired, type Coupon } from "./offers-data";
 
+// Cupones: con backend (sin NEXT_PUBLIC_USE_MOCKS) son los reales de la cuenta; el resto sigue de ejemplo.
 // Estado de demostración de recompensas: el perfil elegido y lo que el visitante "hace" (check-in, canjes).
 // Vive solo en este navegador; al cambiar de perfil o recargar vuelve a los datos de ejemplo.
 
 const KEY = "zerg:demo-perfil";
+// El cupón del carrito se recuerda en esta pestaña: recargar o ir directo al checkout no lo pierde
+const COUPON_KEY = "zerg:cupon";
 
 interface DemoRewards {
   profile: DemoProfile;
@@ -24,15 +30,19 @@ interface DemoRewards {
   subscriptions: DemoSubscription[];
   /** Renueva una suscripción: nuevo plan, nuevos días restantes y los Zcoins que da. */
   renewSubscription: (id: string, change: { planIndex: number; diasRestantes: number; zcoins: number; titulo: string }) => void;
-  /** Cupones del perfil elegido ("Mis cupones"). */
+  /** Hay una cuenta para guardar y usar cupones (la real con backend; el perfil de ejemplo sin él). */
+  signedIn: boolean;
+  /** "Mis cupones": los de la cuenta con backend; los del perfil de ejemplo sin él. */
   coupons: Coupon[];
+  /** Vuelve a leer los cupones de la cuenta (tras un pedido). */
+  refreshCoupons: () => void;
   /** Cupón puesto en el carrito (null si no hay). */
   appliedCoupon: Coupon | null;
   /** Aplica un código al carrito. Devuelve el motivo si no se puede. */
-  applyCoupon: (codigo: string, subtotal: number) => string | null;
+  applyCoupon: (codigo: string, subtotal: number) => Promise<string | null>;
   removeCoupon: () => void;
   /** Canjea un código secreto y lo guarda en "Mis cupones". Devuelve el motivo si no se puede. */
-  claimCode: (codigo: string) => string | null;
+  claimCode: (codigo: string) => Promise<string | null>;
   /** Guarda en "Mis cupones" un cupón ganado en un juego o canjeado con Zcoins. */
   addCoupon: (valor: number, origen: string, minimo?: number) => void;
 }
@@ -60,9 +70,56 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
 
   const [subs, setSubs] = useState<Record<string, DemoSubscription[]>>(DEMO_SUBSCRIPTIONS);
   const [couponsByProfile, setCoupons] = useState<Record<string, Coupon[]>>(DEMO_COUPONS);
-  const [appliedCoupon, setApplied] = useState<Coupon | null>(null);
+  const [appliedCoupon, setAppliedState] = useState<Coupon | null>(null);
+  const setApplied = useCallback((coupon: Coupon | null) => {
+    setAppliedState(coupon);
+    try {
+      if (coupon) sessionStorage.setItem(COUPON_KEY, JSON.stringify(coupon));
+      else sessionStorage.removeItem(COUPON_KEY);
+    } catch {
+      // sin almacenamiento: el cupón dura mientras no se recargue
+    }
+  }, []);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        const saved = sessionStorage.getItem(COUPON_KEY);
+        if (saved) setAppliedState(JSON.parse(saved) as Coupon);
+      } catch {
+        // dato ilegible: se ignora
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
   const profile = state[profileId] ?? DEMO_PROFILES[0];
-  const coupons = useMemo(() => couponsByProfile[profileId] ?? [], [couponsByProfile, profileId]);
+  const demoCoupons = useMemo(() => couponsByProfile[profileId] ?? [], [couponsByProfile, profileId]);
+
+  // Cupones reales de la cuenta
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
+  const [realCoupons, setRealCoupons] = useState<Coupon[]>([]);
+  const [couponsVersion, setCouponsVersion] = useState(0);
+  const refreshCoupons = useCallback(() => setCouponsVersion((v) => v + 1), []);
+  useEffect(() => {
+    if (USE_MOCKS) return;
+    let cancelled = false;
+    (userId ? getMyCoupons().catch(() => [] as Coupon[]) : Promise.resolve([] as Coupon[])).then((list) => {
+      if (cancelled) return;
+      setRealCoupons(list);
+
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, couponsVersion]);
+  // Al cerrar sesión el cupón del carrito deja de valer (no al cargar la página, cuando la sesión aún se está leyendo)
+  const hadUser = useRef(false);
+  useEffect(() => {
+    if (!USE_MOCKS && hadUser.current && !userId) setApplied(null);
+    hadUser.current = Boolean(userId);
+  }, [userId, setApplied]);
+  const coupons = USE_MOCKS ? demoCoupons : realCoupons;
+  const signedIn = USE_MOCKS ? Boolean(profile.nombre) : Boolean(userId);
   const subscriptions = useMemo(() => subs[profileId] ?? [], [subs, profileId]);
 
   const update = useCallback(
@@ -82,7 +139,7 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
     } catch {
       // sin almacenamiento
     }
-  }, []);
+  }, [setApplied]);
 
   const checkIn = useCallback(() => {
     if (!profile.nombre || profile.checkInHoy) return 0;
@@ -131,9 +188,18 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
   );
 
   const applyCoupon = useCallback<DemoRewards["applyCoupon"]>(
-    (codigo, subtotal) => {
+    async (codigo, subtotal) => {
       const code = codigo.trim().toUpperCase();
       if (!code) return "Escribe un código.";
+      if (!USE_MOCKS) {
+        if (!userId) return "Inicia sesión para usar un cupón.";
+        try {
+          setApplied((await quoteCoupon(code, subtotal)).cupon);
+          return null;
+        } catch (err) {
+          return apiErrorMessage(err, "No pudimos comprobar ese código. Inténtalo de nuevo.");
+        }
+      }
       const coupon = coupons.find((c) => c.codigo === code) ?? (code === CODE_OF_DAY.codigo ? CODE_OF_DAY : (SECRET_CODES[code] ?? null));
       if (!coupon) return "Ese código no existe. Revisa que esté bien escrito.";
       if (coupon.estado === "usado") return "Ese cupón ya fue usado.";
@@ -142,26 +208,37 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
       setApplied(coupon);
       return null;
     },
-    [coupons]
+    [coupons, userId, setApplied]
   );
-  const removeCoupon = useCallback(() => setApplied(null), []);
+  const removeCoupon = useCallback(() => setApplied(null), [setApplied]);
 
   const claimCode = useCallback<DemoRewards["claimCode"]>(
-    (codigo) => {
+    async (codigo) => {
       const code = codigo.trim().toUpperCase();
-      if (!profile.nombre) return "Inicia sesión para guardar cupones.";
+      if (!signedIn) return "Inicia sesión para guardar cupones.";
       if (!code) return "Escribe un código.";
+      if (!USE_MOCKS) {
+        try {
+          await claimCoupon(code);
+          refreshCoupons();
+          return null;
+        } catch (err) {
+          return apiErrorMessage(err, "No pudimos guardar ese código. Inténtalo de nuevo.");
+        }
+      }
       if (coupons.some((c) => c.codigo === code)) return "Ya tienes ese cupón.";
       const coupon = SECRET_CODES[code];
       if (!coupon) return "Ese código no existe o ya no está disponible.";
       setCoupons((all) => ({ ...all, [profileId]: [coupon, ...(all[profileId] ?? [])] }));
       return null;
     },
-    [coupons, profile.nombre, profileId]
+    [coupons, signedIn, profileId, refreshCoupons]
   );
 
   const addCoupon = useCallback<DemoRewards["addCoupon"]>(
     (valor, origen, minimo = Math.max(15, valor * 3)) => {
+      // Con backend los juegos aún son de ejemplo: su premio no crea un cupón real
+      if (!USE_MOCKS) return;
       const sufijo = Math.random().toString(36).slice(2, 5).toUpperCase();
       const coupon: Coupon = { id: `ganado-${Date.now()}-${sufijo}`, codigo: `PREMIO-${valor}${sufijo}`, titulo: `S/ ${valor} de descuento`, tipo: "monto", valor, minimo, dias: 30, origen, estado: "disponible" };
       setCoupons((all) => ({ ...all, [profileId]: [coupon, ...(all[profileId] ?? [])] }));
@@ -170,8 +247,8 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
   );
 
   const value = useMemo(
-    () => ({ profile, profiles: DEMO_PROFILES, setProfile, checkIn, redeem, grant, subscriptions, renewSubscription, coupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon }),
-    [profile, setProfile, checkIn, redeem, grant, subscriptions, renewSubscription, coupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon]
+    () => ({ profile, profiles: DEMO_PROFILES, setProfile, checkIn, redeem, grant, subscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon }),
+    [profile, setProfile, checkIn, redeem, grant, subscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon]
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
