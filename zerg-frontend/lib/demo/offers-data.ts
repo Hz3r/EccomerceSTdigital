@@ -16,6 +16,8 @@ export interface FlashSale {
   horas: number;
   unidades: number;
   vendidas: number;
+  /** Con backend: instante exacto en que termina */
+  termina?: string;
 }
 
 const flash = (id: string, slug: string, planIndex: number, precio: number, horas: number, unidades: number, vendidas: number): FlashSale => {
@@ -41,7 +43,9 @@ export const endOfToday = () => {
   return date;
 };
 
-export const DEAL_OF_DAY = { ...flash("dia", "max-hbo", 1, 79.9, 0, 50, 36), titulo: "Oferta del día", motivo: "Estreno de temporada: 6 meses de Max al precio más bajo del mes." };
+export type Deal = FlashSale & { titulo: string; motivo: string };
+// Con backend la fija el servidor (applyLiveOffers); null = hoy no hay oferta del día
+export let DEAL_OF_DAY: Deal | null = { ...flash("dia", "max-hbo", 1, 79.9, 0, 50, 36), titulo: "Oferta del día", motivo: "Estreno de temporada: 6 meses de Max al precio más bajo del mes." };
 
 export const percentOff = (precio: number, antes: number) => Math.max(0, Math.round((1 - precio / antes) * 100));
 
@@ -92,7 +96,7 @@ export interface Coupon {
 }
 
 /** Código público del día: lo puede usar cualquiera, aunque no lo tenga en "Mis cupones". */
-export const CODE_OF_DAY: Coupon = { id: "dia", codigo: "ZERG10", titulo: "10% de descuento", tipo: "porcentaje", valor: 10, tope: 15, minimo: 30, dias: 0, origen: "Código del día", estado: "disponible" };
+export let CODE_OF_DAY: Coupon | null = { id: "dia", codigo: "ZERG10", titulo: "10% de descuento", tipo: "porcentaje", valor: 10, tope: 15, minimo: 30, dias: 0, origen: "Código del día", estado: "disponible" };
 
 /** Códigos secretos que se pueden canjear en "Mis cupones" (se publican en redes). */
 export const SECRET_CODES: Record<string, Coupon> = {
@@ -144,3 +148,62 @@ export function couponExpiry(coupon: Coupon) {
 // ==================== Precio de miembro ====================
 /** Descuento (%) en todos los planes según el rango de la temporada */
 export const MEMBER_DISCOUNT: Record<string, number> = { plata: 2, oro: 5, platino: 7, diamante: 10 };
+
+// ==================== Ofertas reales ====================
+// Con backend, las ofertas, los packs y el código del día salen del panel: se cambian estas mismas listas.
+
+/** Fin de una oferta: el real si viene del servidor; si no, contado desde que se abrió la página. */
+export const saleEnd = (sale: FlashSale, desde: number) => (sale.termina ? new Date(sale.termina) : endsAt(sale.horas, desde));
+export const dealEnd = () => (DEAL_OF_DAY?.termina ? new Date(DEAL_OF_DAY.termina) : endOfToday());
+
+interface LiveOffer {
+  id: string;
+  titulo: string | null;
+  motivo: string | null;
+  destacada: boolean;
+  precio: number;
+  terminaEn: string;
+  unidades: number;
+  vendidas: number;
+  plan: Plan;
+  product: Product;
+}
+export interface LiveOffers {
+  ofertas: LiveOffer[];
+  packs: { id: string; nombre: string; descripcion: string; etiqueta: string | null; precio: number; items: { plan: Plan; product: Product }[] }[];
+  codigoDia: { codigo: string; titulo: string; tipo: "MONTO" | "PORCENTAJE"; valor: number; tope: number | null; minimo: number; venceEn: string | null } | null;
+}
+
+/** Sin datos de ejemplo: lo que se ve mientras llegan las ofertas reales. */
+function clearOffers() {
+  FLASH_SALES.splice(0, FLASH_SALES.length);
+  PACKS.splice(0, PACKS.length);
+  DEAL_OF_DAY = null;
+  CODE_OF_DAY = null;
+}
+
+// Con backend no se enseñan ofertas de ejemplo mientras llegan las reales (igual en el servidor y en el navegador)
+if (process.env.NEXT_PUBLIC_USE_MOCKS !== "true" && process.env.NEXT_PUBLIC_API_URL) clearOffers();
+
+export function applyLiveOffers(data: LiveOffers, now = Date.now()) {
+  const toSale = (o: LiveOffer): FlashSale => ({ id: o.id, product: o.product, plan: o.plan, precio: o.precio, horas: Math.max(0, (new Date(o.terminaEn).getTime() - now) / HOUR), unidades: o.unidades, vendidas: o.vendidas, termina: o.terminaEn });
+  const featured = data.ofertas.find((o) => o.destacada);
+  DEAL_OF_DAY = featured ? { ...toSale(featured), titulo: featured.titulo || "Oferta del día", motivo: featured.motivo ?? "" } : null;
+  FLASH_SALES.splice(0, FLASH_SALES.length, ...data.ofertas.filter((o) => o !== featured).map(toSale));
+  PACKS.splice(0, PACKS.length, ...data.packs.map((p) => ({ id: p.id, nombre: p.nombre, descripcion: p.descripcion, items: p.items, precio: p.precio, etiqueta: p.etiqueta ?? undefined })));
+  const code = data.codigoDia;
+  CODE_OF_DAY = code
+    ? {
+        id: code.codigo,
+        codigo: code.codigo,
+        titulo: code.titulo,
+        tipo: code.tipo === "MONTO" ? "monto" : "porcentaje",
+        valor: code.valor,
+        tope: code.tope ?? undefined,
+        minimo: code.minimo,
+        dias: code.venceEn ? Math.floor((new Date(code.venceEn).getTime() - now) / (24 * HOUR)) : 365,
+        origen: "Código del día",
+        estado: "disponible",
+      }
+    : null;
+}

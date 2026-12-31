@@ -3,13 +3,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { DEMO_PROFILES, applyLiveRules, checkInReward, type DemoProfile, type HistoryEntry, type Reward } from "./rewards-data";
 import { DEMO_SUBSCRIPTIONS, type DemoSubscription } from "./subscriptions-data";
-import { USE_MOCKS, claimCoupon, getMyCoupons, getMySubscriptions, buyRaffleTickets, getRaffles, loyaltyCheckIn, playGame as playGameApi, quoteCoupon, redeemCouponReward, type GameResult } from "@/lib/api";
+import { USE_MOCKS, claimCoupon, getMyCoupons, getMySubscriptions, buyRaffleTickets, getOffers, getRaffles, loyaltyCheckIn, playGame as playGameApi, quoteCoupon, redeemCouponReward, type GameResult } from "@/lib/api";
 import { applyLiveGames, applyLiveRaffles } from "./games-data";
 import { getLoyaltyRules, useLoyalty } from "@/lib/loyalty";
 import { toast } from "@/components/ui/toast";
 import { apiErrorMessage } from "@/lib/auth-redirect";
 import { useAuth } from "@/hooks/useAuth";
-import { CODE_OF_DAY, DEMO_COUPONS, SECRET_CODES, couponDiscount, couponUsable, isExpired, type Coupon } from "./offers-data";
+import { CODE_OF_DAY, applyLiveOffers, DEMO_COUPONS, SECRET_CODES, couponDiscount, couponUsable, isExpired, type Coupon } from "./offers-data";
 
 // Cupones: con backend (sin NEXT_PUBLIC_USE_MOCKS) son los reales de la cuenta; el resto sigue de ejemplo.
 // Estado de demostración de recompensas: el perfil elegido y lo que el visitante "hace" (check-in, canjes).
@@ -162,6 +162,27 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
       cancelled = true;
     };
   }, []);
+  // Ofertas, packs y código del día reales (se vuelven a leer cada 2 minutos: las unidades bajan)
+  const [offersLoaded, setOffersLoaded] = useState(0);
+  useEffect(() => {
+    if (USE_MOCKS) return;
+    let cancelled = false;
+    const load = () =>
+      getOffers()
+        .then((data) => {
+          if (cancelled) return;
+          applyLiveOffers(data);
+          setOffersLoaded((n) => n + 1);
+        })
+        .catch(() => {});
+    void load();
+    const timer = setInterval(load, 120_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, []);
+
   // Sorteos: pozo, cierre y tickets del cliente
   const [rafflesVersion, setRafflesVersion] = useState(0);
   const [rafflesLoaded, setRafflesLoaded] = useState(0);
@@ -364,7 +385,7 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
           return apiErrorMessage(err, "No pudimos comprobar ese código. Inténtalo de nuevo.");
         }
       }
-      const coupon = coupons.find((c) => c.codigo === code) ?? (code === CODE_OF_DAY.codigo ? CODE_OF_DAY : (SECRET_CODES[code] ?? null));
+      const coupon = coupons.find((c) => c.codigo === code) ?? (CODE_OF_DAY && code === CODE_OF_DAY.codigo ? CODE_OF_DAY : (SECRET_CODES[code] ?? null));
       if (!coupon) return "Ese código no existe. Revisa que esté bien escrito.";
       if (coupon.estado === "usado") return "Ese cupón ya fue usado.";
       if (isExpired(coupon)) return "Ese cupón ya venció.";
@@ -411,8 +432,8 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
   );
 
   const value = useMemo(
-    () => ({ liveVersion: `${rulesLoaded}:${rafflesLoaded}`, profile, profiles: DEMO_PROFILES, setProfile, checkIn, redeem, redeemCoupon, playGame, settleGame, buyTickets, grant, subscriptions, refreshSubscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon }),
-    [rulesLoaded, rafflesLoaded, profile, setProfile, checkIn, redeem, redeemCoupon, playGame, settleGame, buyTickets, grant, subscriptions, refreshSubscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon]
+    () => ({ liveVersion: `${rulesLoaded}:${rafflesLoaded}:${offersLoaded}`, profile, profiles: DEMO_PROFILES, setProfile, checkIn, redeem, redeemCoupon, playGame, settleGame, buyTickets, grant, subscriptions, refreshSubscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon }),
+    [rulesLoaded, rafflesLoaded, offersLoaded, profile, setProfile, checkIn, redeem, redeemCoupon, playGame, settleGame, buyTickets, grant, subscriptions, refreshSubscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon]
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

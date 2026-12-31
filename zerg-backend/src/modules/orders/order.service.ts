@@ -1,3 +1,4 @@
+import { offersByPlan, packsForOrder } from "../offers/offer.service.js";
 import { getPrisma } from "../../config/database.js";
 import { unlink } from "fs/promises";
 import { NotFoundError, BadRequestError, ConflictError } from "../../errors/appError.js";
@@ -248,6 +249,8 @@ export const create = async (data: {
 
   let total = 0;
   const orderItems = [];
+  // Ofertas vigentes de los planes del pedido: el precio lo decide el servidor
+  const offers = await offersByPlan(data.items.map((i) => i.planId));
 
   for (const item of data.items) {
     const plan = await getPrisma().plan.findUnique({
@@ -272,18 +275,28 @@ export const create = async (data: {
       throw new BadRequestError(`Solo quedan ${product.stock} disponibles de ${product.nombre}`);
     }
 
-    const subtotal = Number(plan.precio) * item.cantidad;
-    total += subtotal;
+    const offer = offers.get(item.planId);
+    if (offer && offer.vendidas + item.cantidad > offer.unidades) {
+      const left = offer.unidades - offer.vendidas;
+      throw new BadRequestError(`Solo ${left === 1 ? "queda 1 unidad" : `quedan ${left} unidades`} en oferta de ${product?.nombre ?? plan.nombre}. Baja la cantidad para continuar.`);
+    }
+    const precioUnitario = offer ? offer.precio : Number(plan.precio);
+    total += precioUnitario * item.cantidad;
 
     orderItems.push({
       planId: item.planId,
       cantidad: item.cantidad,
-      precioUnitario: plan.precio,
+      precioUnitario,
+      ...(offer ? { offerId: offer.id } : {}),
       ...(item.renuevaItemId ? { renuevaItemId: item.renuevaItemId } : {}),
     });
   }
 
   const numeroOrden = `ORD-${Date.now()}`;
+
+  // Packs: si el pedido trae todos los planes de un pack, ese grupo cuesta el precio del pack
+  const packs = await packsForOrder(orderItems.map((i) => ({ planId: i.planId, cantidad: i.cantidad, precioUnitario: i.precioUnitario })));
+  total = Math.round((total - packs.descuento) * 100) / 100;
 
   // Cupón: se descuenta primero; los puntos se canjean sobre lo que queda
   const cupon = await applyToOrder(data.userId, data.cupon, total);
@@ -298,6 +311,7 @@ export const create = async (data: {
       numeroOrden,
       puntosUsados: canje.puntos,
       descuentoPuntos: canje.descuento,
+      ...(packs.descuento > 0 ? { descuentoPacks: packs.descuento, packs: packs.packs.map((p) => (p.veces > 1 ? `${p.nombre} ×${p.veces}` : p.nombre)).join(", ").slice(0, 300) } : {}),
       ...(cupon.couponId ? { couponId: cupon.couponId, cuponCodigo: cupon.cuponCodigo, descuentoCupon: cupon.descuento } : {}),
       nombreCliente,
       email,

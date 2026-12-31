@@ -6,10 +6,12 @@ import { toast } from "@/components/ui/toast";
 import { useCart } from "@/hooks/useCart";
 import { formatPrice } from "@/lib/catalog";
 import { PACKS, packFullPrice } from "@/lib/demo/offers-data";
+import { useDemoRewards } from "@/lib/demo/rewards-store";
 
 /** En la ficha: si el producto está en un pack, la sugerencia de llevarlo junto a otros por menos. */
 export function PackUpsell({ productSlug }: { productSlug: string }) {
   const { addItem } = useCart();
+  useDemoRewards();
   const pack = PACKS.find((p) => p.items.some((i) => i.product.slug === productSlug));
   if (!pack) return null;
   const full = packFullPrice(pack);

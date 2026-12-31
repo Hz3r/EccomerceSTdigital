@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Lock, ShoppingCart } from "lucide-react";
 import { useCart } from "@/hooks/useCart";
@@ -14,6 +14,8 @@ import { ProductCarousel } from "@/components/home/product-carousel";
 import { useCatalog } from "@/hooks/useCatalog";
 import { isSoldOut } from "@/lib/catalog";
 
+const noopSubscribe = () => () => {};
+
 export default function CartPage() {
   const { items, totalItems, totalPrice, clearCart } = useCart();
   const { user, isLoading } = useAuth();
@@ -21,6 +23,8 @@ export default function CartPage() {
 
   // Sugerencias: lo que aún no está en el carrito, primero de las mismas categorías
   const { products } = useCatalog();
+  // Las sugerencias salen del catálogo en memoria, que el servidor puede tener y el navegador aún no: se pintan tras montar
+  const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const suggestions = useMemo(() => {
     const inCart = new Set(items.map((i) => i.producto.id));
     const categories = new Set(items.map((i) => i.producto.category?.id).filter(Boolean));
@@ -86,7 +90,7 @@ export default function CartPage() {
         </div>
       )}
 
-      {suggestions.length > 0 && (
+      {mounted && suggestions.length > 0 && (
         <div className="mt-14">
           <ProductCarousel title={items.length > 0 ? "Completa tu pedido" : "Lo más pedido"} products={suggestions} />
         </div>

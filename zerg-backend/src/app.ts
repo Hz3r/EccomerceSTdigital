@@ -26,6 +26,7 @@ import newsletterRoutes from "./modules/newsletter/newsletter.routes.js";
 import loyaltyRoutes from "./modules/loyalty/loyalty.routes.js";
 import couponRoutes from "./modules/coupons/coupon.routes.js";
 import subscriptionRoutes from "./modules/subscriptions/subscription.routes.js";
+import offerRoutes from "./modules/offers/offer.routes.js";
 import whatsappRoutes from "./modules/whatsapp/whatsapp.routes.js";
 import { AppError } from "./errors/appError.js";
 import { UPLOADS_DIR } from "./config/paths.js";
@@ -120,6 +121,7 @@ app.use("/api/newsletter", newsletterRoutes);
 app.use("/api/loyalty", loyaltyRoutes);
 app.use("/api/coupons", couponRoutes);
 app.use("/api/subscriptions", subscriptionRoutes);
+app.use("/api/offers", offerRoutes);
 
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof AppError) {

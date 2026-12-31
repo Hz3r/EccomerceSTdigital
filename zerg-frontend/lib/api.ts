@@ -191,6 +191,11 @@ export async function claimCoupon(codigo: string): Promise<Coupon> {
 import type { DemoSubscription } from "@/lib/demo/subscriptions-data";
 
 /** Suscripciones de la cuenta, con el mismo formato que las de ejemplo. */
+/** Ofertas, packs y código del día que la tienda muestra. */
+export async function getOffers() {
+  return (await api.get("/offers")).data.data;
+}
+
 /** Reclama el check-in de hoy. */
 export async function loyaltyCheckIn(): Promise<{ puntos: number; premioRacha: number; racha: number; saldo: number }> {
   return (await api.post("/loyalty/checkin")).data.data;

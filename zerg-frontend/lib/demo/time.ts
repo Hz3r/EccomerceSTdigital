@@ -13,15 +13,17 @@ export interface TimeLeft {
 /** Tiempo que falta para `target`, actualizado cada segundo. null hasta montar (evita diferencias con el servidor). */
 export function useTimeLeft(target: Date): TimeLeft | null {
   const [left, setLeft] = useState<number | null>(null);
+  // Se compara el instante, no el objeto: una fecha nueva con la misma hora no reinicia el contador
+  const end = target.getTime();
   useEffect(() => {
-    const tick = () => setLeft(Math.max(0, target.getTime() - Date.now()));
+    const tick = () => setLeft(Math.max(0, end - Date.now()));
     const first = setTimeout(tick, 0);
     const timer = setInterval(tick, 1000);
     return () => {
       clearTimeout(first);
       clearInterval(timer);
     };
-  }, [target]);
+  }, [end]);
   if (left === null) return null;
   const s = Math.floor(left / 1000);
   return { total: left, dias: Math.floor(s / 86400), horas: Math.floor((s % 86400) / 3600), minutos: Math.floor((s % 3600) / 60), segundos: s % 60 };

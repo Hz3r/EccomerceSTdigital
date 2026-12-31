@@ -195,6 +195,55 @@ model PointMovement {
   @@map("point_movements")
 }
 
+// ==================== OFERTAS Y PACKS ====================
+
+// Precio rebajado de un plan durante un tiempo y para un número de unidades.
+model Offer {
+  id         String      @id @default(uuid())
+  planId     String
+  plan       Plan        @relation(fields: [planId], references: [id], onDelete: Cascade)
+  precio     Decimal     @db.Decimal(10, 2)
+  iniciaEn   DateTime    @default(now())
+  terminaEn  DateTime
+  unidades   Int
+  // Oferta del día: se muestra en grande, con su título y motivo
+  destacada  Boolean     @default(false)
+  titulo     String?
+  motivo     String?
+  isActivo   Boolean     @default(true)
+  creadoEn   DateTime    @default(now())
+  orderItems OrderItem[]
+
+  @@index([planId])
+  @@map("offers")
+}
+
+// Varios planes juntos a un precio menor que por separado.
+model Pack {
+  id          String     @id @default(uuid())
+  nombre      String
+  descripcion String     @default("")
+  etiqueta    String?
+  precio      Decimal    @db.Decimal(10, 2)
+  isActivo    Boolean    @default(true)
+  orden       Int        @default(0)
+  creadoEn    DateTime   @default(now())
+  items       PackItem[]
+
+  @@map("packs")
+}
+
+model PackItem {
+  id     String @id @default(uuid())
+  packId String
+  pack   Pack   @relation(fields: [packId], references: [id], onDelete: Cascade)
+  planId String
+  plan   Plan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([packId, planId])
+  @@map("pack_items")
+}
+
 // ==================== SORTEOS ====================
 
 // Ticket de un sorteo. El periodo es la fecha (Perú) en que cierra: "2027-01-15".
@@ -348,6 +397,8 @@ model Plan {
   creadoEn       DateTime    @default(now())
   actualizado    DateTime    @updatedAt
   orderItems     OrderItem[]
+  offers         Offer[]
+  packItems      PackItem[]
 
   @@map("plans")
 }
@@ -377,6 +428,9 @@ model Order {
   coupon           Coupon?   @relation(fields: [couponId], references: [id], onDelete: SetNull)
   cuponCodigo      String?
   descuentoCupon   Decimal   @default(0) @db.Decimal(10, 2)
+  // Ahorro por packs (ya restado de `total`) y sus nombres
+  descuentoPacks   Decimal   @default(0) @db.Decimal(10, 2)
+  packs            String?
   items         OrderItem[]
   notifications Notification[]
   payments      Payment[]
@@ -401,8 +455,12 @@ model OrderItem {
   renuevaItemId  String?
   renueva        OrderItem?  @relation("Renovacion", fields: [renuevaItemId], references: [id], onDelete: SetNull)
   renovaciones   OrderItem[] @relation("Renovacion")
+  // Oferta con la que se vendió (cuenta para sus unidades)
+  offerId        String?
+  offer          Offer?      @relation(fields: [offerId], references: [id], onDelete: SetNull)
 
   @@index([renuevaItemId])
+  @@index([offerId])
 
   @@map("order_items")
 }

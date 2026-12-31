@@ -10,6 +10,7 @@ import { useReturnToCart } from "@/hooks/useReturnToCart";
 import { MethodPicker } from "@/components/payments/method-picker";
 import { apiErrorMessage, loginHref } from "@/lib/auth-redirect";
 import { formatPrice } from "@/lib/catalog";
+import { toast } from "@/components/ui/toast";
 import { CURRENCY, itemsValue, toItem, track } from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -123,6 +124,10 @@ function Checkout({ user }: { user: User }) {
         })),
       });
       savePhone(form.telefono);
+      // El precio lo decide el servidor: si una oferta terminó o un pack ya no aplica, se avisa
+      if (Math.abs(Number(order.total) - Math.max(0, totalPrice - applied.descuento - couponOff)) > 0.05) {
+        toast.info("El total de tu pedido cambió", `Una oferta o un pack ya no aplicaba. Tu pedido quedó en ${formatPrice(Number(order.total))}; puedes cancelarlo si no te conviene.`);
+      }
       // Analytics: pedido realizado (antes de vaciar el carrito). El pago se confirma después.
       const purchased = items.map((i) => toItem(i.producto, i.plan, i.cantidad));
       track("purchase", {

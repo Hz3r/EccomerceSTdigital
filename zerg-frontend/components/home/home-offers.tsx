@@ -10,19 +10,22 @@ import { Countdown } from "@/components/offers/countdown";
 import { FlashCard } from "@/components/offers/flash-card";
 import { PackCard } from "@/components/offers/pack-card";
 import { formatPrice } from "@/lib/catalog";
-import { DEAL_OF_DAY, FLASH_SALES, PACKS, endOfToday, endsAt, percentOff } from "@/lib/demo/offers-data";
+import { useDemoRewards } from "@/lib/demo/rewards-store";
+import { DEAL_OF_DAY, FLASH_SALES, PACKS, dealEnd, saleEnd, percentOff } from "@/lib/demo/offers-data";
 
 /** Ofertas en el inicio: la del día junto a tres relámpago, y debajo los packs. */
 export function HomeOffers() {
   const [opened] = useState(() => Date.now());
-  const [midnight] = useState(endOfToday);
+  useDemoRewards();
   const deal = DEAL_OF_DAY;
+  const sales = FLASH_SALES.slice(0, deal ? 3 : 4);
 
   return (
     <>
-      <section aria-label="Ofertas de hoy" className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6 md:pt-20">
+      <section hidden={!deal && sales.length === 0} aria-label="Ofertas de hoy" className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6 md:pt-20">
         <SectionHeader title="Ofertas de hoy" subtitle="Se van cuando el contador llega a cero." href="/ofertas" linkLabel="Todas las ofertas" className="mb-6" />
-        <div className="grid gap-4 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {deal && (
           <article className="card-lift relative flex flex-col overflow-hidden rounded-3xl border bg-card">
             <ProductCover product={deal.product} variant="tarjeta" size="md" className="aspect-[16/10] w-full rounded-none" />
             <div className="flex flex-1 flex-col p-4">
@@ -39,20 +42,21 @@ export function HomeOffers() {
                 <span className="text-xs font-bold text-amber-600 dark:text-brand-yellow">−{percentOff(deal.precio, deal.plan.precio)}%</span>
               </p>
               <p className="mt-2 flex-1 text-xs text-muted-foreground">
-                Termina en <Countdown to={midnight} className="text-foreground" />
+                Termina en <Countdown to={dealEnd()} className="text-foreground" />
               </p>
               <Button className="mt-3 h-10 w-full rounded-xl font-semibold bg-muted text-foreground hover:bg-foreground hover:text-background" render={<Link href="/ofertas" />} nativeButton={false}>
                 Ver la oferta
               </Button>
             </div>
           </article>
-          {FLASH_SALES.slice(0, 3).map((sale) => (
-            <FlashCard key={sale.id} sale={sale} endsAt={endsAt(sale.horas, opened)} />
+          )}
+          {sales.map((sale) => (
+            <FlashCard key={sale.id} sale={sale} endsAt={saleEnd(sale, opened)} />
           ))}
         </div>
       </section>
 
-      <section aria-label="Packs" className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6 md:pt-20">
+      <section hidden={PACKS.length === 0} aria-label="Packs" className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6 md:pt-20">
         <SectionHeader title="Packs para ahorrar" subtitle="Varios servicios juntos, un solo pago." href="/ofertas#packs-title" linkLabel="Ver packs" className="mb-6" />
         <ul className="grid gap-4 md:grid-cols-3">
           {PACKS.map((pack) => (
