@@ -43,11 +43,61 @@ export default function CouponsPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 md:px-6 md:py-12">
+    <div className="mx-auto w-full max-w-7xl px-4 py-8 md:px-6 md:py-12">
       <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">Mis cupones</h1>
       <p className="mt-1 text-sm text-muted-foreground">Lo que ganaste en juegos, misiones y campañas. Se aplican en el carrito.</p>
 
-      <form onSubmit={claim} className="mt-6 rounded-3xl border bg-card p-5">
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
+      <div>
+      <div role="tablist" aria-label="Mis cupones" className="grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={cn(
+              "rounded-xl px-1 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors sm:text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              tab === t.id ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {t.label} <span className="tabular-nums opacity-70">({groups[t.id].length})</span>
+          </button>
+        ))}
+      </div>
+
+      {rows.length === 0 ? (
+        <div className="mt-4 flex flex-col items-center rounded-3xl border border-dashed px-6 py-12 text-center">
+          <span className="flex size-14 items-center justify-center rounded-full bg-brand/15 text-brand-strong">
+            <TicketPercent className="size-6" />
+          </span>
+          <p className="mt-4 font-bold">
+            {!profile.nombre ? "Inicia sesión para ver tus cupones" : tab === "disponibles" ? "No tienes cupones disponibles" : tab === "usados" ? "Aún no usaste ningún cupón" : "No tienes cupones vencidos"}
+          </p>
+          {tab === "disponibles" && (
+            <>
+              <p className="mt-1 max-w-sm text-sm text-muted-foreground">Gánalos en la caja de cupones, la ruleta y las misiones de la temporada.</p>
+              <Button className="mt-5 rounded-xl" render={<Link href={profile.nombre ? "/recompensas" : "/login?redirect=%2Fcupones"} />} nativeButton={false}>
+                {profile.nombre ? "Ir a recompensas" : "Ingresar"}
+              </Button>
+            </>
+          )}
+        </div>
+      ) : (
+        <ul className="mt-4 grid gap-3 xl:grid-cols-2">
+          {rows.map((coupon) => (
+            <li key={coupon.id}>
+              <CouponTicket coupon={coupon} />
+            </li>
+          ))}
+        </ul>
+      )}
+      </div>
+
+      {/* Columna lateral: canjear un código y cómo conseguir más. En móvil va después de los cupones. */}
+      <aside className="space-y-4 self-start lg:sticky lg:top-36">
+      <form onSubmit={claim} className="rounded-3xl border bg-card p-5">
         <label htmlFor="codigo-secreto" className="flex items-center gap-2 font-bold">
           <Gift className="size-4 text-brand-strong" />
           ¿Tienes un código?
@@ -78,50 +128,15 @@ export default function CouponsPage() {
         )}
       </form>
 
-      <div role="tablist" aria-label="Mis cupones" className="mt-6 grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={cn(
-              "rounded-xl px-2 py-2 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-              tab === t.id ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {t.label} <span className="tabular-nums opacity-70">({groups[t.id].length})</span>
-          </button>
-        ))}
-      </div>
-
-      {rows.length === 0 ? (
-        <div className="mt-4 flex flex-col items-center rounded-3xl border border-dashed px-6 py-12 text-center">
-          <span className="flex size-14 items-center justify-center rounded-full bg-brand/15 text-brand-strong">
-            <TicketPercent className="size-6" />
-          </span>
-          <p className="mt-4 font-bold">
-            {!profile.nombre ? "Inicia sesión para ver tus cupones" : tab === "disponibles" ? "No tienes cupones disponibles" : tab === "usados" ? "Aún no usaste ningún cupón" : "No tienes cupones vencidos"}
-          </p>
-          {tab === "disponibles" && (
-            <>
-              <p className="mt-1 max-w-sm text-sm text-muted-foreground">Gánalos en la caja de cupones, la ruleta y las misiones de la temporada.</p>
-              <Button className="mt-5 rounded-xl" render={<Link href={profile.nombre ? "/recompensas" : "/login?redirect=%2Fcupones"} />} nativeButton={false}>
-                {profile.nombre ? "Ir a recompensas" : "Ingresar"}
-              </Button>
-            </>
-          )}
+        <div className="rounded-3xl bg-brand-mint p-5 ring-1 ring-brand/15">
+          <h2 className="font-bold">Consigue más cupones</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Salen en la caja de cupones, la ruleta y las misiones de la temporada.</p>
+          <Button variant="outline" className="mt-3 rounded-xl" render={<Link href="/recompensas" />} nativeButton={false}>
+            Ir a recompensas
+          </Button>
         </div>
-      ) : (
-        <ul className="mt-4 space-y-3">
-          {rows.map((coupon) => (
-            <li key={coupon.id}>
-              <CouponTicket coupon={coupon} />
-            </li>
-          ))}
-        </ul>
-      )}
+      </aside>
+      </div>
     </div>
   );
 }
