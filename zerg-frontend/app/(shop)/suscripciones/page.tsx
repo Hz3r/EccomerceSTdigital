@@ -25,7 +25,7 @@ export default function SubscriptionsPage() {
   const sample = attention.find((s) => s.diasRestantes >= 0) ?? running[0];
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-8 md:px-6 md:py-12">
+    <div className="mx-auto w-full max-w-7xl px-4 py-8 md:px-6 md:py-12">
       <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">Mis suscripciones</h1>
       <p className="mt-1 text-sm text-muted-foreground">Todo lo que tienes activo, cuánto le queda y cómo renovarlo sin perder tu perfil.</p>
 
@@ -43,15 +43,16 @@ export default function SubscriptionsPage() {
           </Button>
         </div>
       ) : (
-        <>
-          <dl className="mt-6 grid grid-cols-3 gap-3">
+        <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <div>
+          <dl className="grid grid-cols-3 gap-3">
             {[
               ["Activas", String(running.length)],
               ["Por renovar", String(attention.length)],
               ["Al mes", formatPrice(monthly)],
             ].map(([label, value]) => (
               <div key={label} className="rounded-2xl border bg-card px-3 py-4 text-center">
-                <dd className="text-2xl font-black tracking-tight tabular-nums">{value}</dd>
+                <dd className="text-lg font-black tracking-tight whitespace-nowrap tabular-nums sm:text-2xl">{value}</dd>
                 <dt className="text-xs text-muted-foreground">{label}</dt>
               </div>
             ))}
@@ -87,7 +88,11 @@ export default function SubscriptionsPage() {
             </section>
           )}
 
-          <section aria-labelledby="avisos-title" className="mt-10 grid gap-6 rounded-3xl border bg-card p-6 md:grid-cols-[1fr_280px] md:p-8">
+          </div>
+
+          {/* Columna lateral: cómo avisamos y la garantía. Acompaña al bajar en escritorio. */}
+          <aside className="space-y-4 self-start lg:sticky lg:top-36">
+          <section aria-labelledby="avisos-title" className="rounded-3xl border bg-card p-6">
             <div>
               <h2 id="avisos-title" className="text-lg font-extrabold tracking-tight">
                 Te avisamos antes de que venza
@@ -112,7 +117,7 @@ export default function SubscriptionsPage() {
             </div>
 
             {sample && (
-              <figure className="self-center">
+              <figure className="mt-5">
                 <figcaption className="mb-2 text-xs font-semibold text-muted-foreground">Así se ve el aviso por WhatsApp</figcaption>
                 <div className="rounded-2xl bg-[#0b141a] p-3">
                   <div className="rounded-xl rounded-tl-none bg-[#1f2c34] p-3 text-sm leading-snug text-[#e9edef]">
@@ -128,7 +133,7 @@ export default function SubscriptionsPage() {
             )}
           </section>
 
-          <section className="mt-6 flex flex-col items-start gap-3 rounded-3xl bg-brand-mint p-6 ring-1 ring-brand/15 sm:flex-row sm:items-center">
+          <section className="flex flex-col items-start gap-3 rounded-3xl bg-brand-mint p-6 ring-1 ring-brand/15">
             <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-brand/15 text-brand-strong">
               <ShieldCheck className="size-6" />
             </span>
@@ -140,7 +145,8 @@ export default function SubscriptionsPage() {
               Cómo funciona
             </Button>
           </section>
-        </>
+          </aside>
+        </div>
       )}
 
       <RenewDialog sub={renewing} onClose={() => setRenewing(null)} />

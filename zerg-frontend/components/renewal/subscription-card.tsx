@@ -27,6 +27,8 @@ export function SubscriptionCard({ sub, onRenew }: { sub: DemoSubscription; onRe
 
   return (
     <article className={cn("flex flex-col gap-4 rounded-3xl border bg-card p-4 sm:flex-row sm:items-center", tone.border)}>
+      {/* Portada y datos van siempre en una fila; en móvil los botones quedan debajo */}
+      <div className="flex min-w-0 flex-1 items-start gap-4 sm:items-center">
       <ProductCover product={product} variant="tarjeta" size="sm" className={cn("size-20 shrink-0 rounded-2xl", expired && "grayscale")} />
 
       <div className="min-w-0 flex-1">
@@ -64,6 +66,7 @@ export function SubscriptionCard({ sub, onRenew }: { sub: DemoSubscription; onRe
             </>
           )}
         </p>
+      </div>
       </div>
 
       <div className="flex shrink-0 flex-row gap-2 sm:w-40 sm:flex-col">
