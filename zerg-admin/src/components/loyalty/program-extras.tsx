@@ -33,6 +33,7 @@ export interface ExtraRules {
   rachaMetas?: { dias: number; premio: number }[];
   canjesCupon?: { clave: string; nombre: string; costo: number; valor: number; minimo: number; dias: number }[];
   referidosMetas?: { amigos: number; premio: number }[];
+  misiones?: Record<string, { meta: number; premio: number }>;
   rankingPremios?: number[];
   insignias?: Record<string, number>;
   antiguedad?: { meses: number; premio: number }[];
@@ -49,6 +50,13 @@ const BADGES: [string, string][] = [
   ["fiel", "Fiel 1 año"],
   ["coleccionista", "Coleccionista (5 premios)"],
   ["cima", "Cima de la temporada"],
+];
+const MISSIONS: [string, string, string][] = [
+  ["checkin", "Check-in de la semana", "Días"],
+  ["compra", "Recibir una compra", "Compras"],
+  ["categorias", "Comprar en varias categorías", "Categorías"],
+  ["resena", "Publicar una reseña", "Reseñas"],
+  ["invita", "Invitar a un amigo que compre", "Amigos"],
 ];
 const fmt = (n: number) => new Intl.NumberFormat("es-PE").format(Math.round(n));
 
@@ -115,6 +123,27 @@ export function ProgramExtras<T extends ExtraRules>({ draft, set }: { draft: T; 
             </div>
           ))}
         </div>
+      </Section>
+
+      <Section title="Misiones de la semana" description={`De lunes a domingo. Cada misión paga una vez por semana al cumplirse. Con premio 0, la misión no se muestra.`}>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {MISSIONS.map(([id, label, unit]) => {
+            const m = draft.misiones?.[id] ?? { meta: 1, premio: 0 };
+            const put = (patch: Partial<{ meta: number; premio: number }>) => set({ misiones: { ...(draft.misiones ?? {}), [id]: { ...m, ...patch } } });
+            return (
+              <div key={id} className="space-y-2 rounded-xl border p-3">
+                <p className="text-sm font-semibold">{label}</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <Num label={unit} min={1} value={m.meta} onChange={(meta) => put({ meta })} />
+                  <Num label="Premio" value={m.premio} onChange={(premio) => put({ premio })} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Un cliente que cumpla todas gana {fmt(MISSIONS.reduce((sum, [id]) => sum + (draft.misiones?.[id]?.premio ?? 0), 0))} {coin} por semana ({soles(MISSIONS.reduce((sum, [id]) => sum + (draft.misiones?.[id]?.premio ?? 0), 0))}).
+        </p>
       </Section>
 
       <Section title="Canje por cupones" description={`Cupones personales que el cliente compra con ${coin}. Hoy ${fmt(draft.puntosPorSolDescuento)} ${coin} equivalen a S/ 1 de descuento directo.`}>

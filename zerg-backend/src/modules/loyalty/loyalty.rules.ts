@@ -100,6 +100,8 @@ export interface LoyaltyRules {
   checkin: number[];
   /** Premios por mantener la racha de check-in */
   rachaMetas: { dias: number; premio: number }[];
+  /** Misiones de la semana (lunes a domingo): cuánto hay que hacer y qué pagan. Con premio 0 no se muestran */
+  misiones: Record<string, { meta: number; premio: number }>;
   /** Zcoins para el 1.º, 2.º y 3.º del ranking al cerrar cada mes */
   rankingPremios: number[];
   /** Zcoins que da cada insignia la primera vez que se consigue (0 = sin premio) */
@@ -132,6 +134,7 @@ export const DEFAULT_RULES: LoyaltyRules = {
     { dias: 21, premio: 200 },
     { dias: 30, premio: 400 },
   ],
+  misiones: { checkin: { meta: 5, premio: 40 }, compra: { meta: 1, premio: 100 }, categorias: { meta: 2, premio: 200 }, resena: { meta: 1, premio: 50 }, invita: { meta: 1, premio: 150 } },
   rankingPremios: [2000, 1000, 500],
   insignias: { primera: 50, cinefilo: 100, racha7: 60, critico: 100, embajador: 300, fiel: 500, coleccionista: 100, cima: 400 },
   antiguedad: [
@@ -333,6 +336,12 @@ export function normalizeRules(raw: unknown): LoyaltyRules {
       const m = v as { dias?: unknown; premio?: unknown } | null;
       return m && typeof m.dias === "number" && typeof m.premio === "number" && m.dias >= 2 && m.dias <= 365 && m.premio >= 0 ? { dias: Math.round(m.dias), premio: Math.min(1_000_000, Math.round(m.premio)) } : null;
     }).sort((a, b) => a.dias - b.dias),
+    misiones: Object.fromEntries(
+      Object.entries(d.misiones).map(([id, base]) => {
+        const m = (input.misiones as Record<string, { meta?: unknown; premio?: unknown }> | undefined)?.[id];
+        return [id, { meta: int(m?.meta, base.meta, 1, id === "checkin" ? 7 : 50), premio: int(m?.premio, base.premio, 0, 1_000_000) }];
+      }),
+    ),
     rankingPremios: list(input.rankingPremios, d.rankingPremios, 3, (v) => (typeof v === "number" && Number.isFinite(v) ? Math.min(1_000_000, Math.max(0, Math.round(v))) : null), 3),
     insignias: Object.fromEntries(
       Object.entries(d.insignias).map(([id, premio]) => {
@@ -414,6 +423,14 @@ export const checkinReward = (rules: LoyaltyRules, dia: number) => rules.checkin
 const LIMA_OFFSET = 5 * 3_600_000;
 /** Día de Perú de un instante, como "2027-01-15". */
 export const limaDate = (at: number | Date = Date.now()) => new Date(new Date(at).getTime() - LIMA_OFFSET).toISOString().slice(0, 10);
+/** Semana en curso (lunes a domingo, hora de Perú): su clave (la fecha del lunes) y cuándo empezó. */
+export function week(at: number | Date = Date.now()) {
+  const local = new Date(new Date(at).getTime() - LIMA_OFFSET);
+  const sinceMonday = (local.getUTCDay() + 6) % 7;
+  const monday = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() - sinceMonday);
+  return { clave: new Date(monday).toISOString().slice(0, 10), inicio: new Date(monday + LIMA_OFFSET), cierre: new Date(monday + 7 * 86_400_000 + LIMA_OFFSET - 1) };
+}
+
 /** Temporada en curso: su clave ("2027-01"), cuándo empezó y cuándo cierra. */
 export function season(at: number | Date = Date.now()) {
   const clave = limaDate(at).slice(0, 7);

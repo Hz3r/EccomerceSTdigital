@@ -164,3 +164,7 @@ Se calculan con lo ya guardado (pedidos, reseñas y movimientos de puntos); no t
 
 En **Puntos y niveles** se editan también: check-in y metas de racha, cupones por canje, metas de referidos, premios del ranking, insignias, antigüedad, juegos (costo, premios y pesos) y sorteos. `PUT /api/loyalty/rules` rechaza un juego que devuelva, en promedio, tanto o más de lo que cuesta.
 
+## Misiones de la semana
+
+De lunes a domingo, en hora de Perú (`misiones` en las reglas; con premio 0 una misión no se muestra): check-in N días, recibir una compra, comprar en N categorías, publicar una reseña e invitar a un amigo que compre. El avance se calcula con lo ya guardado y cada misión paga una vez por semana (`mision:<usuario>:<lunes>:<misión>`). Llegan en `GET /api/loyalty/community` (con avance) y `GET /api/loyalty/ranking` (sin sesión).
+

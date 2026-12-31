@@ -126,6 +126,15 @@ export const WEEKLY_MISSIONS: Mission[] = [
   { id: "invita", titulo: "Invita a un amigo que haga su primera compra", meta: 1, premio: 500, href: "/account?tab=puntos" },
 ];
 
+// Con backend las misiones llegan con la cuenta (applyLiveMissions): mientras tanto no se enseñan las de ejemplo
+if (process.env.NEXT_PUBLIC_USE_MOCKS !== "true" && process.env.NEXT_PUBLIC_API_URL) WEEKLY_MISSIONS.splice(0, WEEKLY_MISSIONS.length);
+
+/** Misiones reales de la semana, con el avance de la cuenta. Devuelve ese avance por misión. */
+export function applyLiveMissions(list: { id: string; titulo: string; meta: number; premio: number; href: string; progreso: number }[]) {
+  WEEKLY_MISSIONS.splice(0, WEEKLY_MISSIONS.length, ...list.map((m) => ({ id: m.id, titulo: m.titulo, meta: m.meta, premio: m.premio, href: m.href })));
+  return Object.fromEntries(list.map((m) => [m.id, m.progreso]));
+}
+
 // ==================== Reglas reales ====================
 // Con backend, los rangos, el check-in, las metas de racha y los canjes salen de las reglas del panel.
 // Se cambian estas mismas listas para que las pantallas no tengan que saber de dónde vienen.
@@ -162,8 +171,6 @@ export function applyLiveRules(rules: LiveRules) {
   );
   if (rules.checkin?.length) checkinTable.splice(0, checkinTable.length, ...rules.checkin);
   if (rules.rachaMetas) STREAK_GOALS.splice(0, STREAK_GOALS.length, ...rules.rachaMetas);
-  // Las misiones de la semana todavía no existen en el backend
-  WEEKLY_MISSIONS.splice(0, WEEKLY_MISSIONS.length);
   REWARDS.splice(
     0,
     REWARDS.length,

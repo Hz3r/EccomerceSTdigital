@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { DEMO_PROFILES, applyLiveRules, checkInReward, type DemoProfile, type HistoryEntry, type Reward } from "./rewards-data";
+import { DEMO_PROFILES, applyLiveMissions, applyLiveRules, checkInReward, type DemoProfile, type HistoryEntry, type Reward } from "./rewards-data";
 import { DEMO_SUBSCRIPTIONS, type DemoSubscription } from "./subscriptions-data";
 import { USE_MOCKS, claimCoupon, getMyCoupons, getMySubscriptions, buyRaffleTickets, getCommunity, getContent, getReferrals, getOffers, getRaffles, loyaltyCheckIn, playGame as playGameApi, quoteCoupon, redeemCouponReward, type GameResult } from "@/lib/api";
 import { applyLiveGames, applyLiveRaffles } from "./games-data";
@@ -212,6 +212,9 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
 
   // Ranking del mes (lo ve cualquiera) e insignias y antigüedad de la cuenta
   const [liveCommunity, setLiveCommunity] = useState<CommunityState>(EMPTY_COMMUNITY);
+  const [liveMissions, setLiveMissions] = useState<Record<string, number>>({});
+  // El saldo cambia al reclamar el check-in o recibir un pedido: el avance de las misiones también
+  const saldoKey = summary?.saldo ?? -1;
   useEffect(() => {
     if (USE_MOCKS) return;
     let cancelled = false;
@@ -219,6 +222,7 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
       .then((data) => {
         if (cancelled) return;
         setLiveCommunity(toCommunityState(data));
+        setLiveMissions(applyLiveMissions(data.misiones ?? []));
         // Al leerlas, el servidor paga las insignias y regalos recién conseguidos: el saldo cambió
         if (data.ganado > 0) refreshLoyalty();
       })
@@ -226,7 +230,7 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
     return () => {
       cancelled = true;
     };
-  }, [userId, refreshLoyalty]);
+  }, [userId, refreshLoyalty, saldoKey]);
 
   // Invitados reales de la cuenta
   const [liveReferrals, setLiveReferrals] = useState<ReferralState | null>(null);
@@ -271,7 +275,7 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
       gastoMes: summary?.gastoTemporada ?? 0,
       racha: (summary?.racha ?? 0) + (pending?.checkIn ? 1 : 0),
       checkInHoy: Boolean(summary?.checkInHoy) || Boolean(pending?.checkIn),
-      misiones: {},
+      misiones: liveMissions,
       historial: (summary?.movimientos ?? []).map((m) => ({
         id: m.id,
         tipo: m.puntos < 0 ? "canje" : "ganado",
@@ -281,7 +285,7 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
         fecha: m.creadoEn,
       })),
     }),
-    [userId, nombre, summary, pending]
+    [userId, nombre, summary, pending, liveMissions]
   );
   const profile = USE_MOCKS ? demoProfile : realProfile;
 

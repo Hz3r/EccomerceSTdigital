@@ -87,3 +87,24 @@ describe("insignias y antigüedad", () => {
     expect(p.ganado).toBe(0);
   });
 });
+
+describe("misiones de la semana", () => {
+  // Miércoles 10 de febrero de 2027: la semana empezó el lunes 8 a las 00:00 de Perú
+  it("la semana va de lunes a domingo en hora de Perú", async () => {
+    const { week } = await import("../loyalty.rules.js");
+    expect(week(NOW)).toMatchObject({ clave: "2027-02-08", inicio: new Date("2027-02-08T05:00:00.000Z") });
+    // Domingo 23:30 de Perú sigue siendo la misma semana; lunes 00:10 ya es la siguiente
+    expect(week(new Date("2027-02-15T04:30:00.000Z")).clave).toBe("2027-02-08");
+    expect(week(new Date("2027-02-15T05:10:00.000Z")).clave).toBe("2027-02-15");
+  });
+
+  it("paga las cumplidas con la clave de la semana y deja el resto con su avance", async () => {
+    mockPrisma.pointMovement.count.mockImplementation(async ({ where }: { where: { clave: { startsWith: string } } }) => (where.clave.startsWith.startsWith("checkin:") ? 5 : 0));
+    mockPrisma.order.findMany.mockResolvedValue([{ items: [{ plan: { product: { categoryId: "streaming" } } }] }]);
+    const r = await community.missions("u1", NOW);
+    expect(r.misiones.map((m) => [m.id, m.progreso, m.meta, m.cobrada])).toEqual([["checkin", 5, 5, true], ["compra", 1, 1, true], ["categorias", 1, 2, false], ["resena", 0, 1, false], ["invita", 0, 1, false]]);
+    expect(created().map((m) => [m.clave, m.puntos])).toEqual([["mision:u1:2027-02-08:checkin", 40], ["mision:u1:2027-02-08:compra", 100]]);
+    expect(r.ganado).toBe(140);
+  });
+});
+

@@ -17,7 +17,7 @@ router.get("/rules", async (_req: AuthRequest, res: Response) => {
 
 // Ranking del mes: lo ve cualquiera (solo primer nombre e inicial)
 router.get("/ranking", async (_req: AuthRequest, res: Response) => {
-  res.status(200).json({ success: true, data: await community.ranking(null) });
+  res.status(200).json({ success: true, data: { ...(await community.ranking(null)), misiones: await community.missionList() } });
 });
 
 router.use(authMiddleware);
@@ -25,8 +25,8 @@ router.use(authMiddleware);
 // Ranking con mi posición, mis insignias y mi antigüedad (paga los premios recién conseguidos)
 router.get("/community", async (req: AuthRequest, res: Response) => {
   const userId = req.user!.userId;
-  const progress = await community.progress(userId);
-  res.status(200).json({ success: true, data: { ranking: await community.ranking(userId), ...progress } });
+  const [progress, weekly] = [await community.progress(userId), await community.missions(userId)];
+  res.status(200).json({ success: true, data: { ranking: await community.ranking(userId), ...progress, misiones: weekly.misiones, ganado: progress.ganado + weekly.ganado } });
 });
 
 router.get("/me", async (req: AuthRequest, res: Response) => {

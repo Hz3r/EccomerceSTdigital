@@ -1,7 +1,7 @@
 import { getPrisma } from "../../config/database.js";
 import { notifyUser } from "../notifications/notification.service.js";
 import { addBonusOnce, streak } from "./loyalty.service.js";
-import { getRules, season, type LoyaltyRules } from "./loyalty.rules.js";
+import { getRules, season, week, type LoyaltyRules } from "./loyalty.rules.js";
 
 // Ranking del mes, insignias y regalos por antigüedad. Todo se calcula con lo que ya está guardado
 // (pedidos, reseñas, movimientos de puntos) y cada premio se paga una sola vez, en Zcoins.
@@ -136,4 +136,51 @@ export async function progress(userId: string, now = Date.now()) {
     }
   }
   return { insignias, premiosInsignias: rules.insignias, meses, antiguedad: rules.antiguedad, ganado };
+}
+
+// ==================== Misiones de la semana ====================
+
+const MISSIONS: { id: string; titulo: (meta: number) => string; href: string }[] = [
+  { id: "checkin", titulo: (n) => `Reclama tu check-in ${n} ${n === 1 ? "día" : "días"} esta semana`, href: "/recompensas#misiones-title" },
+  { id: "compra", titulo: (n) => (n === 1 ? "Recibe una compra esta semana" : `Recibe ${n} compras esta semana`), href: "/products" },
+  { id: "categorias", titulo: (n) => `Compra en ${n} categorías distintas`, href: "/products" },
+  { id: "resena", titulo: (n) => (n === 1 ? "Publica una reseña de algo que compraste" : `Publica ${n} reseñas de lo que compraste`), href: "/account?tab=pedidos" },
+  { id: "invita", titulo: (n) => (n === 1 ? "Invita a un amigo que haga su primera compra" : `Invita a ${n} amigos que hagan su primera compra`), href: "/referidos" },
+];
+
+/** Misiones activas (las de premio 0 no existen), sin avance: lo que ve un visitante. */
+export async function missionList() {
+  const rules = await getRules();
+  if (!rules.activo) return [];
+  return MISSIONS.filter((m) => (rules.misiones[m.id]?.premio ?? 0) > 0).map((m) => {
+    const rule = rules.misiones[m.id]!;
+    return { id: m.id, titulo: m.titulo(rule.meta), meta: rule.meta, premio: rule.premio, href: m.href, progreso: 0, cobrada: false };
+  });
+}
+
+/** Avance de la cuenta en las misiones de esta semana. Paga las recién cumplidas, una vez por semana. */
+export async function missions(userId: string, now = Date.now()) {
+  const list = await missionList();
+  if (list.length === 0) return { misiones: list, ganado: 0 };
+  const prisma = getPrisma();
+  const semana = week(now);
+  const desde = { gte: semana.inicio };
+  const [checkins, pedidos, resenas, amigos] = await Promise.all([
+    prisma.pointMovement.count({ where: { userId, clave: { startsWith: `checkin:${userId}:` }, creadoEn: desde } }),
+    // Pedidos hechos esta semana y ya entregados
+    prisma.order.findMany({ where: { userId, status: { in: PAID }, creadoEn: desde }, select: { items: { select: { plan: { select: { product: { select: { categoryId: true } } } } } } }, take: 50 }),
+    prisma.review.count({ where: { userId, isApproved: true, creadoEn: desde } }),
+    prisma.pointMovement.count({ where: { userId, clave: { startsWith: "referidor:" }, creadoEn: desde } }),
+  ]);
+  const categorias = new Set(pedidos.flatMap((o) => o.items.map((i) => i.plan.product.categoryId)));
+  const done: Record<string, number> = { checkin: checkins, compra: pedidos.length, categorias: categorias.size, resena: resenas, invita: amigos };
+
+  let ganado = 0;
+  const misiones = [];
+  for (const m of list) {
+    const progreso = Math.min(done[m.id] ?? 0, m.meta);
+    if (progreso >= m.meta && (await addBonusOnce(userId, `mision:${userId}:${semana.clave}:${m.id}`, m.premio, `Misión de la semana: ${m.titulo}`))) ganado += m.premio;
+    misiones.push({ ...m, progreso, cobrada: progreso >= m.meta });
+  }
+  return { misiones, ganado };
 }
