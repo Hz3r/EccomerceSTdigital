@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useAuth } from "@/hooks/useAuth";
+import { useAuth, type PendingSignup } from "@/hooks/useAuth";
 import { useAuthRedirect } from "@/hooks/useAuthRedirect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +12,8 @@ import { GoogleButton } from "@/components/auth/google-button";
 import { announceGoogle, announceRegister } from "@/components/auth/auth-toasts";
 import { apiErrorMessage } from "@/lib/auth-redirect";
 import { useCaptcha } from "@/components/security/captcha";
-import { getSecurityConfig } from "@/lib/security";
+import { apiErrorCode, getSecurityConfig, retryAfterSeconds } from "@/lib/security";
+import { SignupCodeStep, loadPendingSignup, savePendingSignup } from "@/components/auth/signup-code-step";
 import { Gift, Loader2 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { readReferral, saveReferral } from "@/lib/referral";
@@ -42,6 +43,19 @@ function RegisterForm() {
     const timer = setTimeout(() => setInvited(Boolean(readReferral())), 0);
     return () => clearTimeout(timer);
   }, [refParam]);
+  // Registro a la espera del código del correo (se recuerda si se recarga la página)
+  const [signup, setSignup] = useState<PendingSignup | null>(null);
+  const [resendWait, setResendWait] = useState(60);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador
+    setSignup(loadPendingSignup());
+  }, []);
+  const showCodeStep = (value: PendingSignup | null, wait = 60) => {
+    savePendingSignup(value);
+    setResendWait(wait);
+    setSignup(value);
+    setPending(null);
+  };
 
   const run = async (kind: "email" | "google", action: () => Promise<void>) => {
     setError("");
@@ -56,6 +70,10 @@ function RegisterForm() {
   };
 
   const loginHref = redirect === "/" ? "/login" : `/login?redirect=${encodeURIComponent(redirect)}`;
+
+  if (signup) {
+    return <SignupCodeStep signup={signup} initialWait={resendWait} onDone={announceRegister} onCancel={() => showCodeStep(null)} />;
+  }
 
   return (
     <AuthShell
@@ -93,12 +111,19 @@ function RegisterForm() {
           e.preventDefault();
           run("email", async () => {
             try {
-              const user = await register(form.nombre, form.email, form.password, captcha.token);
+              const result = await register(form.nombre, form.email, form.password, captcha.token);
+              // La cuenta se crea al escribir el código que llega al correo
+              if ("pending" in result) return showCodeStep(result);
               // Si falta confirmar el correo, el aviso de bienvenida llega al verificarlo
               const { emailVerification } = await getSecurityConfig();
-              if (!(emailVerification && user.emailVerificado === false)) announceRegister(user);
+              if (!(emailVerification && result.emailVerificado === false)) announceRegister(result);
             } catch (err) {
               captcha.reset();
+              // Ya se envió un código a este correo desde este navegador hace un momento: se sigue con ese
+              const saved = loadPendingSignup();
+              if (apiErrorCode(err) === "CODE_COOLDOWN" && saved?.email === form.email.trim().toLowerCase()) {
+                return showCodeStep(saved, retryAfterSeconds(err) || 60);
+              }
               throw err;
             }
           });

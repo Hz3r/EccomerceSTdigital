@@ -17,10 +17,13 @@ export function ProductTile({
   product,
   size = "sm",
   className,
+  eager,
 }: {
   product: Product;
   size?: "sm" | "lg";
   className?: string;
+  /** Visible sin hacer scroll: su imagen se pide de inmediato */
+  eager?: boolean;
 }) {
   const plan = cheapestPlan(product);
   const discount = bestDiscount(product);
@@ -41,6 +44,7 @@ export function ProductTile({
           size={lg ? "lg" : "md"}
           showCategory={false}
           variant="tarjeta"
+          eager={eager}
           sizes={lg ? "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 440px" : "(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 220px"}
           className={cn("absolute inset-0", soldOut && "opacity-60 grayscale")}
         />

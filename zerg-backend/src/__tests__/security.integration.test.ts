@@ -18,6 +18,9 @@ const ENV = ["TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY", "RESEND_API_KEY", "EM
 beforeEach(() => {
   vi.clearAllMocks();
   mockPrisma.user.findUnique.mockResolvedValue(null);
+  mockPrisma.user.findFirst.mockResolvedValue(null);
+  mockPrisma.pendingRegistration.findUnique.mockResolvedValue(null);
+  mockPrisma.pendingRegistration.count.mockResolvedValue(0);
   mockPrisma.user.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ ...mockUser, ...data }));
 });
 
@@ -67,21 +70,143 @@ describe("registro", () => {
     expect((await send(nextIp(), 5)).status).toBe(201);
   });
 
-  it("envía el código de verificación al registrarse cuando hay correo configurado", async () => {
+  it("rechaza un alias del correo de una cuenta que ya existe", async () => {
+    mockPrisma.user.findFirst.mockResolvedValue(mockUser);
+    const res = await request(app).post("/api/auth/register").set("X-Forwarded-For", nextIp()).send({ nombre: "Ana", email: "a.n.a+2@gmail.com", password: "secreto1" });
+    expect(res.status).toBe(409);
+    expect(mockPrisma.user.findFirst.mock.calls[0]![0].where.OR).toContainEqual({ emailCanonico: "ana@gmail.com" });
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("registro en dos pasos (con correo configurado)", () => {
+  const sent: { to: string[]; subject: string }[] = [];
+  const body = { nombre: "Ana Pérez", email: "ana@gmail.com", password: "secreto1" };
+  const pendingRow = () => {
+    const call = mockPrisma.pendingRegistration.upsert.mock.calls.at(-1)![0] as { create: Record<string, unknown> };
+    return { id: "pend-1", ...call.create } as Record<string, any>;
+  };
+  const lastCode = () => /^(\d{6}) /.exec(sent.at(-1)!.subject)![1]!;
+
+  beforeEach(() => {
+    sent.length = 0;
     process.env.RESEND_API_KEY = "re_test";
     process.env.EMAIL_FROM = "ZERG <no-reply@test.com>";
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ id: "email-1" })));
-    vi.stubGlobal("fetch", fetchMock);
-    mockPrisma.user.findUnique
-      .mockResolvedValueOnce(null)
-      .mockResolvedValue({ nombre: "Ana", email: "ana@gmail.com", emailVerificado: false });
-    mockPrisma.verificationCode.findUnique.mockResolvedValue(null);
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: { body: string }) => {
+      sent.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ id: "email-1" }));
+    }));
+  });
 
-    const res = await request(app).post("/api/auth/register").set("X-Forwarded-For", nextIp()).send({ nombre: "Ana", email: "ana@gmail.com", password: "secreto1" });
+  const start = (extra: Record<string, unknown> = {}) =>
+    request(app).post("/api/auth/register").set("X-Forwarded-For", nextIp()).send({ ...body, ...extra });
+  const verify = (payload: Record<string, unknown>) =>
+    request(app).post("/api/auth/verify-signup").set("X-Forwarded-For", nextIp()).send(payload);
+
+  it("registrarse envía el código y NO crea la cuenta ni da sesión", async () => {
+    const res = await start();
+
+    expect(res.status).toBe(202);
+    expect(res.body.data).toEqual({ pending: true, email: "ana@gmail.com", signupToken: expect.any(String) });
+    expect(res.body.data.token).toBeUndefined();
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.to).toEqual(["ana@gmail.com"]);
+    // Ni el código ni el token se guardan en claro
+    const row = pendingRow();
+    expect(row.codeHash).not.toContain(lastCode());
+    expect(row.tokenHash).not.toBe(res.body.data.signupToken);
+  });
+
+  it("con el código correcto crea la cuenta ya verificada e inicia sesión", async () => {
+    const { signupToken } = (await start()).body.data;
+    mockPrisma.pendingRegistration.findUnique.mockResolvedValue(pendingRow());
+
+    const res = await verify({ email: "ana@gmail.com", signupToken, code: lastCode() });
 
     expect(res.status).toBe(201);
-    expect(mockPrisma.verificationCode.upsert).toHaveBeenCalled();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(res.body.data.token).toEqual(expect.any(String));
+    expect(res.body.data.user).toMatchObject({ email: "ana@gmail.com", emailVerificado: true });
+    expect(mockPrisma.user.create.mock.calls[0]![0].data).toMatchObject({ email: "ana@gmail.com", emailCanonico: "ana@gmail.com", emailVerificado: true });
+    expect(mockPrisma.pendingRegistration.deleteMany).toHaveBeenCalledWith({ where: { id: "pend-1" } });
+  });
+
+  it("un código incorrecto no crea la cuenta y cuenta como intento", async () => {
+    const { signupToken } = (await start()).body.data;
+    mockPrisma.pendingRegistration.findUnique.mockResolvedValue(pendingRow());
+    const wrong = lastCode() === "000000" ? "000001" : "000000";
+
+    const res = await verify({ email: "ana@gmail.com", signupToken, code: wrong });
+
+    expect(res.status).toBe(400);
+    expect(res.body.data).toEqual({ code: "CODE_INVALID" });
+    expect(mockPrisma.pendingRegistration.update).toHaveBeenCalledWith({ where: { id: "pend-1" }, data: { intentos: { increment: 1 } } });
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it("tras 5 intentos fallidos ni el código correcto sirve", async () => {
+    const { signupToken } = (await start()).body.data;
+    mockPrisma.pendingRegistration.findUnique.mockResolvedValue({ ...pendingRow(), intentos: 5 });
+
+    const res = await verify({ email: "ana@gmail.com", signupToken, code: lastCode() });
+
+    expect(res.status).toBe(400);
+    expect(res.body.data).toEqual({ code: "CODE_EXPIRED" });
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it("el código solo vale en el navegador que empezó el registro", async () => {
+    await start();
+    mockPrisma.pendingRegistration.findUnique.mockResolvedValue(pendingRow());
+
+    const res = await verify({ email: "ana@gmail.com", signupToken: "token-de-otro-navegador", code: lastCode() });
+
+    expect(res.status).toBe(400);
+    expect(res.body.data).toEqual({ code: "SIGNUP_EXPIRED" });
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it("un código vencido no crea la cuenta", async () => {
+    const { signupToken } = (await start()).body.data;
+    mockPrisma.pendingRegistration.findUnique.mockResolvedValue({ ...pendingRow(), expiresAt: new Date(Date.now() - 1000) });
+
+    const res = await verify({ email: "ana@gmail.com", signupToken, code: lastCode() });
+
+    expect(res.status).toBe(400);
+    expect(res.body.data).toEqual({ code: "CODE_EXPIRED" });
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it("no reenvía otro código al mismo correo antes de un minuto", async () => {
+    await start();
+    mockPrisma.pendingRegistration.findUnique.mockResolvedValue(pendingRow());
+
+    const res = await start();
+
+    expect(res.status).toBe(429);
+    expect(res.body.data).toMatchObject({ code: "CODE_COOLDOWN", retryAfter: expect.any(Number) });
+    expect(sent).toHaveLength(1);
+  });
+
+  it("pausa el registro si hay demasiados sin confirmar en la última hora", async () => {
+    mockPrisma.pendingRegistration.count.mockResolvedValue(60);
+
+    const res = await start();
+
+    expect(res.status).toBe(429);
+    expect(res.body.data).toEqual({ code: "SIGNUP_BUSY" });
+    expect(sent).toHaveLength(0);
+    expect(mockPrisma.pendingRegistration.upsert).not.toHaveBeenCalled();
+  });
+
+  it("si el correo no se puede enviar no queda ningún registro a medias", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ message: "invalid" }), { status: 422 })));
+
+    const res = await start();
+
+    expect(res.status).toBe(502);
+    expect(mockPrisma.pendingRegistration.deleteMany).toHaveBeenCalled();
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
   });
 });
 

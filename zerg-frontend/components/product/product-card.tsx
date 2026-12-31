@@ -15,9 +15,11 @@ import type { Product } from "@/types";
 interface ProductCardProps {
   product: Product;
   layout?: "grid" | "list";
+  /** Tarjeta visible sin hacer scroll: su imagen se pide de inmediato */
+  eager?: boolean;
 }
 
-export function ProductCard({ product, layout = "grid" }: ProductCardProps) {
+export function ProductCard({ product, layout = "grid", eager }: ProductCardProps) {
   const { addItem, items } = useCart();
   const plans = activePlans(product);
   const [planId, setPlanId] = useState(() => cheapestPlan(product)?.id ?? "");
@@ -41,6 +43,8 @@ export function ProductCard({ product, layout = "grid" }: ProductCardProps) {
       <Link href={href} className={cn("relative block shrink-0 overflow-hidden rounded-xl", isList && "sm:w-56")}>
         <ProductCover
           product={product}
+          eager={eager}
+          sizes={isList ? "(max-width: 640px) 90vw, 224px" : "(max-width: 640px) 90vw, (max-width: 1280px) 45vw, 320px"}
           className={cn(
             "aspect-video rounded-xl transition-transform duration-500 ease-out group-hover:scale-[1.04] motion-reduce:transform-none",
             soldOut && "opacity-60 grayscale"

@@ -67,6 +67,10 @@ Cada protección se enciende cuando su servicio está configurado en el `.env` (
 | Protección | Se activa con | Qué hace |
 |---|---|---|
 | Correos temporales | Siempre | El registro y el checkout rechazan dominios desechables (lista `disposable-email-domains` + `EXTRA_BLOCKED_EMAIL_DOMAINS`). Las cuentas antiguas con esos correos no pueden comprar ni reseñar. |
+| Registro en dos pasos | `RESEND_API_KEY` + `EMAIL_FROM` | `POST /auth/register` solo envía un código al correo (202) y guarda el registro en `pending_registrations`; la cuenta se crea en `POST /auth/verify-signup` con el código, desde el mismo navegador. Lo que no se confirma se borra en una hora. |
+| Dominio del correo | Siempre | Se comprueba por DNS que el dominio recibe correo y que su servidor no es el de un servicio temporal (`EMAIL_MX_CHECK=off` lo apaga). `EMAIL_DOMAIN_POLICY=known` acepta solo Gmail, Outlook/Hotmail, Yahoo, iCloud y Proton (más `EMAIL_ALLOWED_DOMAINS`). |
+| Alias de correo | Siempre | `ana.perez+1@gmail.com` y `anaperez@gmail.com` cuentan como el mismo correo (`users.emailCanonico`): un buzón, una cuenta. |
+| Tope global de registros | Con registro en dos pasos | Más de `SIGNUP_PENDING_PER_HOUR` (60) registros sin confirmar en una hora pausan el registro con correo; sigue disponible "Continuar con Google". |
 | Reseñas solo de compradores | Siempre | Solo reseña quien tiene un pedido `ENVIADO` o `COMPLETADO` con ese producto. |
 | Límites | Siempre | 3 cuentas nuevas por IP/hora, 10 intentos fallidos de login por correo/15 min, 10 pedidos y 10 reseñas por cuenta/hora. Detrás de un proxy define `TRUST_PROXY=1` (en Railway/Render se detecta solo). |
 | Caducidad de pedidos | Siempre (`ORDER_UNPAID_HOURS`, 24 h) | Borra los pedidos sin pagar y sin movimiento de pago. |
@@ -82,5 +86,5 @@ La migración `20261130120000_account_verification` marca como verificadas las c
 - El saldo es la suma de `point_movements`; nunca se edita un número. Cancelar o borrar un pedido devuelve los puntos canjeados y retira los ganados.
 - Las reglas (valor del punto, mínimo y tope de canje, vencimiento, bonos y niveles) se editan en el panel → **Puntos y niveles** y se guardan en `site_settings` (clave `loyalty`). Ahí también se ajusta a mano el saldo de un cliente.
 - Endpoints: `GET /api/loyalty/rules` (público), `GET /api/loyalty/me`, y para el admin `PUT /api/loyalty/rules`, `GET /api/loyalty/admin/users[/:id]`, `POST /api/loyalty/admin/users/:id/adjust`.
-- Migración: `20261219120000_loyalty_points`.
-- **Referidos:** cada cliente tiene un enlace `/register?ref=CODIGO` (Mi cuenta → Puntos). Cuando su invitado recibe su primera compra ganan puntos los dos (`bonos.referidor`, `bonos.referido`), con un tope mensual por cliente (`referidosMaxMes`). No se paga si el invitado usa el mismo WhatsApp que quien lo invitó. Migración: `20261219150000_referrals`.
+- Migración: `20261231120000_loyalty_points`.
+- **Referidos:** cada cliente tiene un enlace `/register?ref=CODIGO` (Mi cuenta → Puntos). Cuando su invitado recibe su primera compra ganan puntos los dos (`bonos.referidor`, `bonos.referido`), con un tope mensual por cliente (`referidosMaxMes`). No se paga si el invitado usa el mismo WhatsApp que quien lo invitó. Migración: `20261231150000_referrals`.

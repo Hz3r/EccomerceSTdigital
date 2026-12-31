@@ -22,6 +22,10 @@ const nextConfig: NextConfig = {
     // Solo en desarrollo, cuando el backend corre en esta misma máquina
     dangerouslyAllowLocalIP: localApi,
     qualities: [75, 85],
+    // Menos anchos distintos = cada versión se reutiliza más (más aciertos en la caché, menos procesamiento).
+    // Cubren desde la miniatura del buscador hasta la foto grande de la ficha en pantallas retina.
+    imageSizes: [96, 160, 256, 384],
+    deviceSizes: [640, 828, 1080, 1200, 1920],
     // Los archivos subidos nunca cambian (nombre único): la versión optimizada se guarda 30 días
     minimumCacheTTL: 60 * 60 * 24 * 30,
   },

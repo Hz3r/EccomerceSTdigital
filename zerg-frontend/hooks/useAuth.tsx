@@ -11,11 +11,22 @@ interface AuthContextType {
   token: string | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<User>;
-  register: (nombre: string, email: string, password: string, captchaToken?: string) => Promise<User>;
+  /** Devuelve la cuenta creada o, si el backend pide confirmar el correo, el registro pendiente del código. */
+  register: (nombre: string, email: string, password: string, captchaToken?: string) => Promise<User | PendingSignup>;
+  /** Segundo paso del registro: con el código del correo se crea la cuenta y se inicia la sesión. */
+  completeSignup: (signup: PendingSignup, code: string) => Promise<User>;
   /** Vuelve a leer el perfil (por ejemplo, tras verificar el correo). */
   refreshUser: () => Promise<void>;
   loginWithGoogle: (credential: string) => Promise<GoogleAuthResult>;
   logout: () => void;
+}
+
+// Registro a la espera del código que llega al correo: la cuenta aún no existe.
+export interface PendingSignup {
+  pending: true;
+  email: string;
+  /** Identifica a este navegador: el código solo vale aquí. */
+  signupToken: string;
 }
 
 // Resultado de "Continuar con Google": cuenta nueva, cuenta que ya existía o cuenta con contraseña vinculada a Google.
@@ -86,7 +97,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (nombre: string, email: string, password: string, captchaToken?: string) => {
       // Si llegó con el enlace de un amigo, la cuenta queda como su invitada
       const response = await api.post("/auth/register", { nombre, email, password, captchaToken, referido: readReferral() || undefined });
+      if (response.data.data.pending) return response.data.data as PendingSignup;
       clearReferral();
+      startSession(response.data.data.user, response.data.data.token);
+      clearReferral();
+      track("sign_up", { method: "email" });
+      return response.data.data.user as User;
+    },
+    [startSession]
+  );
+
+  const completeSignup = useCallback(
+    async (signup: PendingSignup, code: string) => {
+      const response = await api.post("/auth/verify-signup", { email: signup.email, signupToken: signup.signupToken, code });
       startSession(response.data.data.user, response.data.data.token);
       track("sign_up", { method: "email" });
       return response.data.data.user as User;
@@ -123,7 +146,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, login, register, refreshUser, loginWithGoogle, logout }}>
+    <AuthContext.Provider value={{ user, token, isLoading, login, register, completeSignup, refreshUser, loginWithGoogle, logout }}>
       {children}
     </AuthContext.Provider>
   );

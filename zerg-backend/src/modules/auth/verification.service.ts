@@ -25,9 +25,9 @@ function secret() {
 export const hashCode = (userId: string, tipo: TipoVerificacion, destino: string, code: string) =>
   createHmac("sha256", secret()).update(`${userId}:${tipo}:${destino}:${code}`).digest("hex");
 
-const newCode = () => String(randomInt(0, 1_000_000)).padStart(6, "0");
+export const newCode = () => String(randomInt(0, 1_000_000)).padStart(6, "0");
 
-function coded(message: string, statusCode: number, code: string, extra: Record<string, unknown> = {}) {
+export function coded(message: string, statusCode: number, code: string, extra: Record<string, unknown> = {}) {
   const error = new AppError(message, statusCode);
   error.data = { code, ...extra };
   return error;
@@ -77,17 +77,11 @@ async function consumeCode(userId: string, tipo: TipoVerificacion, input: unknow
 
 // ==================== Correo ====================
 
-/** Envía (o reenvía) el código al correo de la cuenta. */
-export async function sendEmailCode(userId: string) {
-  if (!emailVerificationEnabled()) throw new AppError("La verificación por correo no está disponible.", 503);
-  const user = await getPrisma().user.findUnique({ where: { id: userId }, select: { nombre: true, email: true, emailVerificado: true } });
-  if (!user) throw new NotFoundError("Usuario no encontrado");
-  if (user.emailVerificado) return { alreadyVerified: true };
-
-  const code = await issueCode(userId, "EMAIL", user.email);
-  const nombre = user.nombre.split(" ")[0] || user.nombre;
+/** El correo con el código de 6 dígitos (registro y confirmación de cuentas ya creadas). */
+export async function sendCodeEmail(to: string, fullName: string, code: string) {
+  const nombre = fullName.split(" ")[0] || fullName;
   await sendEmail({
-    to: user.email,
+    to,
     subject: `${code} es tu código de verificación`,
     text: `Hola ${nombre}:\n\nTu código de verificación es ${code}. Vence en 10 minutos.\n\nSi no creaste una cuenta, ignora este correo.`,
     html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#111">
@@ -97,6 +91,17 @@ export async function sendEmailCode(userId: string) {
 <p style="color:#555">Vence en 10 minutos. Si no creaste una cuenta, ignora este correo.</p>
 </div>`,
   });
+}
+
+/** Envía (o reenvía) el código al correo de la cuenta. */
+export async function sendEmailCode(userId: string) {
+  if (!emailVerificationEnabled()) throw new AppError("La verificación por correo no está disponible.", 503);
+  const user = await getPrisma().user.findUnique({ where: { id: userId }, select: { nombre: true, email: true, emailVerificado: true } });
+  if (!user) throw new NotFoundError("Usuario no encontrado");
+  if (user.emailVerificado) return { alreadyVerified: true };
+
+  const code = await issueCode(userId, "EMAIL", user.email);
+  await sendCodeEmail(user.email, user.nombre, code);
   return { alreadyVerified: false };
 }
 
