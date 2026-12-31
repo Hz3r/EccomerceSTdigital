@@ -13,7 +13,18 @@ export interface LoyaltyLevel {
   nombre: string;
   gastoMinimo: number;
   puntosPorSol: number;
+  /** Puntos que regala al alcanzarlo, una vez por temporada */
+  bono?: number;
   beneficios: string[];
+}
+
+export interface CouponReward {
+  clave: string;
+  nombre: string;
+  costo: number;
+  valor: number;
+  minimo: number;
+  dias: number;
 }
 
 export interface LoyaltyRules {
@@ -25,6 +36,9 @@ export interface LoyaltyRules {
   mesesVencimiento: number;
   bonos: { primeraCompra: number; resena: number; whatsapp: number; referidor: number; referido: number };
   referidosMaxMes: number;
+  checkin?: number[];
+  rachaMetas?: { dias: number; premio: number }[];
+  canjesCupon?: CouponReward[];
   niveles: LoyaltyLevel[];
 }
 
@@ -45,6 +59,10 @@ export interface LoyaltySummary {
   valor: number;
   puedeCanjear: boolean;
   gasto12Meses: number;
+  /** Lo comprado en la temporada (el mes en curso): define el rango */
+  gastoTemporada?: number;
+  racha?: number;
+  checkInHoy?: boolean;
   nivel: LoyaltyLevel;
   siguienteNivel: LoyaltyLevel | null;
   faltaParaSiguiente: number;

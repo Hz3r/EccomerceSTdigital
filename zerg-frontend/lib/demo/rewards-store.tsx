@@ -1,9 +1,11 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { DEMO_PROFILES, checkInReward, type DemoProfile, type HistoryEntry, type Reward } from "./rewards-data";
+import { DEMO_PROFILES, applyLiveRules, checkInReward, type DemoProfile, type HistoryEntry, type Reward } from "./rewards-data";
 import { DEMO_SUBSCRIPTIONS, type DemoSubscription } from "./subscriptions-data";
-import { USE_MOCKS, claimCoupon, getMyCoupons, getMySubscriptions, quoteCoupon } from "@/lib/api";
+import { USE_MOCKS, claimCoupon, getMyCoupons, getMySubscriptions, loyaltyCheckIn, quoteCoupon, redeemCouponReward } from "@/lib/api";
+import { getLoyaltyRules, useLoyalty } from "@/lib/loyalty";
+import { toast } from "@/components/ui/toast";
 import { apiErrorMessage } from "@/lib/auth-redirect";
 import { useAuth } from "@/hooks/useAuth";
 import { CODE_OF_DAY, DEMO_COUPONS, SECRET_CODES, couponDiscount, couponUsable, isExpired, type Coupon } from "./offers-data";
@@ -24,6 +26,8 @@ interface DemoRewards {
   checkIn: () => number;
   /** Canjea una recompensa. Devuelve false si no alcanza el saldo. */
   redeem: (reward: Reward, resultado?: string) => boolean;
+  /** Con backend: cambia Zcoins por un cupón real. Devuelve el motivo si no se puede. */
+  redeemCoupon: (reward: Reward) => Promise<string | null>;
   /** Suma Zcoins por un premio (ruleta, caja…). */
   grant: (puntos: number, titulo: string, detalle: string) => void;
   /** Suscripciones: las de la cuenta con backend; las del perfil de ejemplo sin él. */
@@ -50,6 +54,16 @@ interface DemoRewards {
 }
 
 const Context = createContext<DemoRewards | null>(null);
+
+const MOVEMENT_LABEL: Record<string, string> = {
+  COMPRA: "Compra",
+  BONO: "Bono",
+  CANJE: "Canje",
+  DEVOLUCION: "Devolución de puntos",
+  REVERSA: "Pedido cancelado",
+  VENCIMIENTO: "Puntos vencidos",
+  AJUSTE: "Ajuste de la tienda",
+};
 
 const entry = (data: Omit<HistoryEntry, "id" | "fecha">): HistoryEntry => ({ ...data, id: `demo-${Date.now()}-${Math.round(Math.random() * 1e6)}`, fecha: new Date().toISOString() });
 
@@ -93,7 +107,7 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
     }, 0);
     return () => clearTimeout(timer);
   }, []);
-  const profile = state[profileId] ?? DEMO_PROFILES[0];
+  const demoProfile = state[profileId] ?? DEMO_PROFILES[0];
   const demoSubscriptions = useMemo(() => subs[profileId] ?? [], [subs, profileId]);
   const demoCoupons = useMemo(() => couponsByProfile[profileId] ?? [], [couponsByProfile, profileId]);
 
@@ -122,6 +136,47 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
     hadUser.current = Boolean(userId);
   }, [userId, setApplied]);
   const coupons = USE_MOCKS ? demoCoupons : realCoupons;
+
+  // Zcoins, rango, racha e historial reales de la cuenta
+  const { summary, refresh: refreshLoyalty } = useLoyalty();
+  const [, setRulesLoaded] = useState(false);
+  useEffect(() => {
+    if (USE_MOCKS) return;
+    let cancelled = false;
+    getLoyaltyRules().then((rules) => {
+      if (cancelled || !rules) return;
+      applyLiveRules(rules);
+      setRulesLoaded(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  // Lo que ya se reclamó en esta pantalla y el servidor aún no devolvió
+  const [pending, setPending] = useState<{ puntos: number; checkIn: boolean } | null>(null);
+  const nombre = user?.nombre?.trim().split(/\s+/)[0] || null;
+  const realProfile = useMemo<DemoProfile>(
+    () => ({
+      id: "cuenta",
+      etiqueta: "Tu cuenta",
+      nombre: userId ? (nombre ?? "Cliente") : null,
+      zcoins: (summary?.saldo ?? 0) + (pending?.puntos ?? 0),
+      gastoMes: summary?.gastoTemporada ?? 0,
+      racha: (summary?.racha ?? 0) + (pending?.checkIn ? 1 : 0),
+      checkInHoy: Boolean(summary?.checkInHoy) || Boolean(pending?.checkIn),
+      misiones: {},
+      historial: (summary?.movimientos ?? []).map((m) => ({
+        id: m.id,
+        tipo: m.puntos < 0 ? "canje" : "ganado",
+        titulo: m.descripcion,
+        detalle: m.referencia ? `Pedido ${m.referencia}` : MOVEMENT_LABEL[m.tipo] ?? "",
+        puntos: m.puntos,
+        fecha: m.creadoEn,
+      })),
+    }),
+    [userId, nombre, summary, pending]
+  );
+  const profile = USE_MOCKS ? demoProfile : realProfile;
 
   // Suscripciones reales de la cuenta
   const [realSubs, setRealSubs] = useState<DemoSubscription[]>([]);
@@ -163,6 +218,18 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
     if (!profile.nombre || profile.checkInHoy) return 0;
     const dia = profile.racha + 1;
     const puntos = checkInReward(dia);
+    if (!USE_MOCKS) {
+      // Se muestra al instante; el servidor confirma (o lo deshace si no se pudo)
+      setPending({ puntos, checkIn: true });
+      loyaltyCheckIn()
+        .catch((err) => toast.info("No pudimos registrar tu check-in", apiErrorMessage(err, "Inténtalo de nuevo en un momento.")))
+        .finally(() => {
+          refreshLoyalty();
+          // El saldo real llega enseguida: lo provisional se retira al mismo tiempo
+          setTimeout(() => setPending(null), 600);
+        });
+      return puntos;
+    }
     update((p) => ({
       ...p,
       racha: dia,
@@ -171,10 +238,28 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
       historial: [entry({ tipo: "ganado", titulo: `Check-in · día ${dia}`, detalle: "Racha diaria", puntos }), ...p.historial],
     }));
     return puntos;
-  }, [profile, update]);
+  }, [profile, update, refreshLoyalty]);
+
+  const redeemCoupon = useCallback<DemoRewards["redeemCoupon"]>(
+    async (reward) => {
+      if (!reward.clave) return "Este canje todavía no está disponible.";
+      try {
+        await redeemCouponReward(reward.clave);
+        refreshLoyalty();
+        refreshCoupons();
+        return null;
+      } catch (err) {
+        refreshLoyalty();
+        return apiErrorMessage(err, "No pudimos hacer el canje. Inténtalo de nuevo.");
+      }
+    },
+    [refreshLoyalty, refreshCoupons]
+  );
 
   const redeem = useCallback(
     (reward: Reward, resultado?: string) => {
+      // Con backend solo se canjea lo que existe de verdad (redeemCoupon)
+      if (!USE_MOCKS) return false;
       if (!profile.nombre || profile.zcoins < reward.costo) return false;
       update((p) => ({
         ...p,
@@ -188,6 +273,7 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
 
   const grant = useCallback(
     (puntos: number, titulo: string, detalle: string) =>
+      USE_MOCKS &&
       update((p) => ({ ...p, zcoins: p.zcoins + puntos, historial: [entry({ tipo: "ganado", titulo, detalle, puntos }), ...p.historial] })),
     [update]
   );
@@ -265,8 +351,8 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
   );
 
   const value = useMemo(
-    () => ({ profile, profiles: DEMO_PROFILES, setProfile, checkIn, redeem, grant, subscriptions, refreshSubscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon }),
-    [profile, setProfile, checkIn, redeem, grant, subscriptions, refreshSubscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon]
+    () => ({ profile, profiles: DEMO_PROFILES, setProfile, checkIn, redeem, redeemCoupon, grant, subscriptions, refreshSubscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon }),
+    [profile, setProfile, checkIn, redeem, redeemCoupon, grant, subscriptions, refreshSubscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon]
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

@@ -151,10 +151,8 @@ export function AccountOverview() {
               <dt className="text-[11px] text-muted-foreground">{COIN}</dt>
             </div>
             <div className="rounded-xl bg-muted/60 px-1 py-2">
-              <dd className="text-sm font-black tabular-nums">
-                {missions}/{WEEKLY_MISSIONS.length}
-              </dd>
-              <dt className="text-[11px] text-muted-foreground">Misiones</dt>
+              <dd className="text-sm font-black tabular-nums">{WEEKLY_MISSIONS.length > 0 ? `${missions}/${WEEKLY_MISSIONS.length}` : usable.length}</dd>
+              <dt className="text-[11px] text-muted-foreground">{WEEKLY_MISSIONS.length > 0 ? "Misiones" : "Cupones"}</dt>
             </div>
             <div className="rounded-xl bg-muted/60 px-1 py-2">
               <dd className="text-sm font-black tabular-nums">

@@ -83,7 +83,7 @@ export function SeasonHero({ profile }: { profile: DemoProfile }) {
           </div>
           <p className="mt-2 text-sm text-white/75">
             {guest ? (
-              "Crea tu cuenta y compra desde S/ 1 para entrar a la temporada."
+              RANKS[0].desde > 0 ? `Crea tu cuenta y compra desde S/ ${RANKS[0].desde} para entrar a la temporada.` : "Crea tu cuenta para entrar a la temporada y ganar Zcoins."
             ) : goal ? (
               <>
                 Te faltan <b className="text-white">{formatPrice(progress.falta)}</b> para <b style={{ color: goal.color }}>{goal.nombre}</b> y ganar <Coins amount={goal.bono} signed className="text-brand-yellow" />

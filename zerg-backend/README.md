@@ -100,6 +100,14 @@ La migración `20261130120000_account_verification` marca como verificadas las c
 
 ## Puntos y niveles (fidelización)
 
+**Temporadas.** El rango (Bronce → Diamante) depende de lo comprado en el mes en curso, en hora de Perú, y se reinicia el día 1. El saldo de puntos no se reinicia.
+
+- Al alcanzar un rango se paga su bono una vez por temporada (`niveles[].bono`).
+- `POST /api/loyalty/checkin`: check-in diario (una vez por día de Perú). La racha suma si ayer también se reclamó; las metas de racha (`rachaMetas`) pagan un premio.
+- `POST /api/loyalty/redeem-coupon` con `clave`: cambia puntos por un cupón personal de un solo uso (`canjesCupon`).
+- Ambos piden cuenta con correo confirmado. `GET /api/loyalty/me` devuelve además `gastoTemporada`, `temporada`, `racha` y `checkInHoy`.
+- No hay migración: todo se guarda como movimientos de puntos y reglas.
+
 - Los clientes ganan puntos cuando su pedido pasa a `ENVIADO` o `COMPLETADO` (según su nivel) y los canjean como descuento en el checkout.
 - El saldo es la suma de `point_movements`; nunca se edita un número. Cancelar o borrar un pedido devuelve los puntos canjeados y retira los ganados.
 - Las reglas (valor del punto, mínimo y tope de canje, vencimiento, bonos y niveles) se editan en el panel → **Puntos y niveles** y se guardan en `site_settings` (clave `loyalty`). Ahí también se ajusta a mano el saldo de un cliente.

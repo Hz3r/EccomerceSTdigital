@@ -3,7 +3,7 @@ import { BadRequestError, NotFoundError } from "../../errors/appError.js";
 import { decrypt } from "../../utils/crypto.js";
 import { emailConfigured, escapeHtml, sendEmail } from "../../utils/email.js";
 import { getRules, levelFor, pointsFor } from "../loyalty/loyalty.rules.js";
-import { spendLastYear } from "../loyalty/loyalty.service.js";
+import { seasonSpend } from "../loyalty/loyalty.service.js";
 import { notifyUser } from "../notifications/notification.service.js";
 import * as orderService from "../orders/order.service.js";
 import { DAY, daysLeft, renewedExpiry } from "./subscription.dates.js";
@@ -73,7 +73,7 @@ export async function mine(userId: string) {
   const rows = (await findRows({ orderItem: { order: { userId, status: { not: "CANCELADO" } } } })).filter((r) => !superseded(r) && daysLeft(r.venceEn!) >= -HIDE_AFTER_DAYS);
   if (rows.length === 0) return [];
   const rules = await getRules();
-  const puntosPorSol = rules.activo ? levelFor(rules, await spendLastYear(userId)).nivel.puntosPorSol : 0;
+  const puntosPorSol = rules.activo ? levelFor(rules, await seasonSpend(userId)).nivel.puntosPorSol : 0;
 
   return Promise.all(
     rows.map(async (row) => {

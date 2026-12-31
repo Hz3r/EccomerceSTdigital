@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { mockPrisma } from "../../../test/mocks/prisma.mock.js";
 import { mockPlan } from "../../../test/fixtures/index.js";
-import { DEFAULT_RULES, levelFor, normalizeRules, pointsFor, quoteRedeem, resetRulesCache } from "../loyalty.rules.js";
+import { checkinReward, DEFAULT_RULES, levelFor, limaDate, season, normalizeRules, pointsFor, quoteRedeem, resetRulesCache } from "../loyalty.rules.js";
 import * as loyalty from "../loyalty.service.js";
 import * as orderService from "../../orders/order.service.js";
 
@@ -20,10 +20,10 @@ beforeEach(() => {
 });
 
 describe("reglas", () => {
-  it("el nivel sale del gasto de 12 meses", () => {
-    expect(levelFor(DEFAULT_RULES, 0)).toMatchObject({ nivel: { clave: "bronce" }, siguiente: { clave: "plata" }, falta: 150 });
-    expect(levelFor(DEFAULT_RULES, 150).nivel.clave).toBe("plata");
-    expect(levelFor(DEFAULT_RULES, 399.99)).toMatchObject({ nivel: { clave: "plata" }, falta: 0.01 });
+  it("el rango sale de lo comprado en la temporada", () => {
+    expect(levelFor(DEFAULT_RULES, 0)).toMatchObject({ nivel: { clave: "bronce" }, siguiente: { clave: "plata" }, falta: 60 });
+    expect(levelFor(DEFAULT_RULES, 60).nivel.clave).toBe("plata");
+    expect(levelFor(DEFAULT_RULES, 149.99)).toMatchObject({ nivel: { clave: "plata" }, falta: 0.01 });
     expect(levelFor(DEFAULT_RULES, 5000)).toMatchObject({ nivel: { clave: "diamante" }, siguiente: null, falta: 0 });
   });
 
@@ -61,7 +61,7 @@ describe("puntos por pedido", () => {
   const order = { numeroOrden: "ORD-1", userId: USER, status: "ENVIADO", total: 89.9 };
 
   it("un pedido entregado da los puntos del nivel y el bono de primera compra", async () => {
-    gasto(89.9);
+    gasto(40);
     await loyalty.syncOrderPoints(order);
     expect(created()).toEqual([
       expect.objectContaining({ userId: USER, tipo: "COMPRA", puntos: 269, referencia: "ORD-1" }),
@@ -71,7 +71,7 @@ describe("puntos por pedido", () => {
   });
 
   it("un cliente Oro gana 5 puntos por sol", async () => {
-    gasto(450);
+    gasto(200);
     await loyalty.syncOrderPoints({ ...order, total: 100 });
     expect(created()[0]).toMatchObject({ tipo: "COMPRA", puntos: 500 });
   });
@@ -280,5 +280,67 @@ describe("referidos", () => {
     await expect(loyalty.resolveReferrer("ABCD2345")).resolves.toBeNull();
     await expect(loyalty.resolveReferrer("x")).resolves.toBeNull();
     await expect(loyalty.resolveReferrer({ $ne: "" })).resolves.toBeNull();
+  });
+});
+
+describe("temporada, check-in y canje por cupones", () => {
+  const order = { numeroOrden: "ORD-7", userId: USER, status: "ENVIADO", total: 100 };
+  // 15 de enero de 2027, mediodía en Perú
+  const NOW = Date.UTC(2027, 0, 15, 17);
+  const checkins = (...days: string[]) => mockPrisma.pointMovement.findMany.mockResolvedValue(days.map((d) => ({ clave: `checkin:${USER}:${d}` })));
+
+  it("la temporada es el mes en hora de Perú", () => {
+    // 1 de febrero a las 03:00 UTC todavía es 31 de enero en Perú
+    const late = Date.UTC(2027, 1, 1, 3);
+    expect(limaDate(late)).toBe("2027-01-31");
+    expect(season(late)).toMatchObject({ clave: "2027-01", inicio: new Date("2027-01-01T05:00:00.000Z") });
+    expect(season(Date.UTC(2027, 1, 1, 6)).clave).toBe("2027-02");
+  });
+
+  it("al llegar a Oro paga el bono de cada rango alcanzado, una vez por temporada", async () => {
+    gasto(160);
+    await loyalty.syncOrderPoints(order);
+    const claves = created().filter((m) => String(m.clave).startsWith("rango:")).map((m) => [String(m.clave).split(":").slice(2).join(":"), m.puntos]);
+    const mes = season().clave;
+    expect(claves).toEqual([[`${mes}:plata`, 300], [`${mes}:oro`, 500]]);
+  });
+
+  it("el check-in paga según el día de la racha y no se repite el mismo día", async () => {
+    expect([1, 3, 7, 8].map((d) => checkinReward(DEFAULT_RULES, d))).toEqual([5, 15, 50, 5]);
+    checkins("2027-01-14", "2027-01-13");
+    await expect(loyalty.checkIn(USER, NOW)).resolves.toMatchObject({ puntos: 15, racha: 3, premioRacha: 0 });
+    expect(created()[0]).toMatchObject({ tipo: "BONO", puntos: 15, clave: `checkin:${USER}:2027-01-15` });
+
+    checkins("2027-01-15", "2027-01-14");
+    await expect(loyalty.checkIn(USER, NOW)).rejects.toThrow("Ya reclamaste");
+  });
+
+  it("un día sin check-in reinicia la racha, y el día 7 paga la meta", async () => {
+    checkins("2027-01-13", "2027-01-12");
+    await expect(loyalty.streak(USER, NOW)).resolves.toMatchObject({ racha: 0, checkInHoy: false });
+    await expect(loyalty.checkIn(USER, NOW)).resolves.toMatchObject({ puntos: 5, racha: 1 });
+
+    vi.clearAllMocks();
+    checkins("2027-01-14", "2027-01-13", "2027-01-12", "2027-01-11", "2027-01-10", "2027-01-09");
+    await expect(loyalty.checkIn(USER, NOW)).resolves.toMatchObject({ puntos: 50, racha: 7, premioRacha: 60 });
+    expect(created()[1]).toMatchObject({ puntos: 60, clave: `racha:${USER}:2027-01-09:7` });
+  });
+
+  it("canjea puntos por un cupón personal de un solo uso", async () => {
+    saldo(600);
+    mockPrisma.coupon.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => data);
+    const result = await loyalty.redeemCoupon(USER, "cupon-5");
+    expect(created()[0]).toMatchObject({ tipo: "CANJE", puntos: -500 });
+    expect(mockPrisma.coupon.create).toHaveBeenCalledWith({ data: expect.objectContaining({ tipo: "MONTO", valor: 5, minimo: 20, maxUsos: 1, userId: USER }) });
+    expect(result).toMatchObject({ valor: 5, saldo: 100 });
+    expect(result.codigo).toMatch(/^ZC-[0-9A-F]{8}$/);
+  });
+
+  it("sin saldo suficiente no hay canje, y un canje desconocido se rechaza", async () => {
+    saldo(499);
+    await expect(loyalty.redeemCoupon(USER, "cupon-5")).rejects.toThrow("Te faltan 1 Zcoins");
+    await expect(loyalty.redeemCoupon(USER, { $ne: "" })).rejects.toThrow("ya no está disponible");
+    expect(mockPrisma.pointMovement.create).not.toHaveBeenCalled();
+    expect(mockPrisma.coupon.create).not.toHaveBeenCalled();
   });
 });

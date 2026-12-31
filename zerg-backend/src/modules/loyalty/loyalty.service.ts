@@ -3,12 +3,11 @@ import type { TipoMovimientoPuntos } from "@prisma/client";
 import { getPrisma } from "../../config/database.js";
 import { BadRequestError, NotFoundError } from "../../errors/appError.js";
 import { notifyUser } from "../notifications/notification.service.js";
-import { getRules, levelFor, pointsFor, pointsToMoney, quoteRedeem, type LoyaltyRules } from "./loyalty.rules.js";
+import { checkinReward, getRules, levelFor, limaDate, pointsFor, pointsToMoney, quoteRedeem, season, type LoyaltyRules } from "./loyalty.rules.js";
 
 // Puntos de fidelidad. El saldo es la suma del historial; cada cambio es un movimiento con su motivo.
 
 const PAID: ("ENVIADO" | "COMPLETADO")[] = ["ENVIADO", "COMPLETADO"];
-const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 
 const isDuplicate = (err: unknown) => (err as { code?: string })?.code === "P2002";
 
@@ -17,10 +16,10 @@ export async function getBalance(userId: string) {
   return result?._sum?.puntos ?? 0;
 }
 
-/** Lo pagado en pedidos entregados durante los últimos 12 meses (define el nivel). */
-export async function spendLastYear(userId: string, now = Date.now()) {
+/** Lo pagado en pedidos entregados de la temporada en curso (el mes): define el rango. */
+export async function seasonSpend(userId: string, now = Date.now()) {
   const result = await getPrisma().order.aggregate({
-    where: { userId, status: { in: PAID }, creadoEn: { gte: new Date(now - YEAR_MS) } },
+    where: { userId, status: { in: PAID }, creadoEn: { gte: season(now).inicio } },
     _sum: { total: true },
   });
   return Number(result?._sum?.total ?? 0);
@@ -65,7 +64,7 @@ export async function summary(userId: string) {
   const rules = await getRules();
   const [saldo, gasto, movimientos, actividad] = await Promise.all([
     getBalance(userId),
-    spendLastYear(userId),
+    seasonSpend(userId),
     getPrisma().pointMovement.findMany({
       where: { userId },
       orderBy: { creadoEn: "desc" },
@@ -80,7 +79,11 @@ export async function summary(userId: string) {
     saldo,
     valor: pointsToMoney(rules, Math.max(0, saldo)),
     puedeCanjear: rules.activo && saldo >= rules.canjeMinimo && saldo > 0,
+    // Nombre anterior del dato: se mantiene para las pantallas que ya lo leen
     gasto12Meses: gasto,
+    gastoTemporada: gasto,
+    temporada: season(),
+    ...(await streak(userId)),
     nivel,
     siguienteNivel: siguiente,
     faltaParaSiguiente: falta,
@@ -165,16 +168,18 @@ export async function syncOrderPoints(order: OrderForPoints, options: { removed?
   const rules = await getRules();
   if (!rules.activo) return;
 
-  const { nivel } = levelFor(rules, await spendLastYear(userId));
+  const gastoTemporada = await seasonSpend(userId);
+  const { nivel } = levelFor(rules, gastoTemporada);
   // Solo cuenta lo pagado con dinero: `total` ya tiene restado el descuento por puntos
   const puntos = pointsFor(Number(order.total), nivel.puntosPorSol);
   if (puntos > 0) {
-    await addMovement({ userId, tipo: "COMPRA", puntos, descripcion: `Compra ${order.numeroOrden} · nivel ${nivel.nombre}`, referencia: order.numeroOrden });
+    await addMovement({ userId, tipo: "COMPRA", puntos, descripcion: `Compra ${order.numeroOrden} · rango ${nivel.nombre}`, referencia: order.numeroOrden });
   }
   const first = await addBonusOnce(userId, `primera-compra:${userId}`, rules.bonos.primeraCompra, "Bono por tu primera compra");
   const invited = await rewardReferral(rules, userId, order.telefono);
   const renewal = await rewardEarlyRenewal(rules, userId, order.numeroOrden, nivel.puntosPorSol);
-  const total = puntos + (first ? rules.bonos.primeraCompra : 0) + invited + renewal;
+  const ranks = await rewardRanks(rules, userId, gastoTemporada);
+  const total = puntos + (first ? rules.bonos.primeraCompra : 0) + invited + renewal + ranks;
   if (total > 0) {
     await notifyUser(userId, {
       tipo: "PEDIDO",
@@ -191,6 +196,94 @@ export async function syncOrderPointsSafe(order: OrderForPoints, options: { remo
     await syncOrderPoints(order, options);
   } catch (err) {
     console.error(`[loyalty] No se pudieron actualizar los puntos del pedido ${order.numeroOrden}:`, (err as Error).message);
+  }
+}
+
+// ==================== Rangos de la temporada ====================
+
+/** Bono de cada rango alcanzado con lo comprado en la temporada. Se paga una vez por rango y temporada. */
+async function rewardRanks(rules: LoyaltyRules, userId: string, gastoTemporada: number) {
+  const { clave } = season();
+  let total = 0;
+  for (const nivel of rules.niveles) {
+    if (nivel.bono <= 0 || nivel.gastoMinimo <= 0 || gastoTemporada < nivel.gastoMinimo) continue;
+    if (await addBonusOnce(userId, `rango:${userId}:${clave}:${nivel.clave}`, nivel.bono, `Alcanzaste el rango ${nivel.nombre}`)) total += nivel.bono;
+  }
+  return total;
+}
+
+// ==================== Check-in diario ====================
+
+const DAY_MS = 86_400_000;
+const checkinKey = (userId: string, day: string) => `checkin:${userId}:${day}`;
+
+/** Racha de check-in: días seguidos hasta hoy (o hasta ayer, si hoy aún no reclamó). */
+export async function streak(userId: string, now = Date.now()) {
+  const prefix = checkinKey(userId, "");
+  const rows = await getPrisma().pointMovement.findMany({ where: { userId, clave: { startsWith: prefix } }, orderBy: { creadoEn: "desc" }, take: 400, select: { clave: true } });
+  const days = new Set(rows.map((r) => (r.clave ?? "").slice(prefix.length)));
+  const hoy = limaDate(now);
+  const checkInHoy = days.has(hoy);
+  let racha = 0;
+  for (let at = checkInHoy ? now : now - DAY_MS; days.has(limaDate(at)); at -= DAY_MS) racha++;
+  return { racha, checkInHoy, inicioRacha: racha > 0 ? limaDate((checkInHoy ? now : now - DAY_MS) - (racha - 1) * DAY_MS) : null };
+}
+
+/** Reclama el check-in de hoy. Una vez por día (hora de Perú); la racha suma si ayer también reclamó. */
+export async function checkIn(userId: string, now = Date.now()) {
+  const rules = await getRules();
+  if (!rules.activo) throw new BadRequestError("El programa de puntos no está disponible por ahora");
+  const before = await streak(userId, now);
+  if (before.checkInHoy) throw new BadRequestError("Ya reclamaste el check-in de hoy. Vuelve mañana.");
+  const dia = before.racha + 1;
+  const puntos = checkinReward(rules, dia);
+  if (!(await addBonusOnce(userId, checkinKey(userId, limaDate(now)), puntos, `Check-in · día ${dia}`))) {
+    throw new BadRequestError("Ya reclamaste el check-in de hoy. Vuelve mañana.");
+  }
+  // Meta de racha cumplida hoy: su premio, una vez por racha
+  const inicio = before.inicioRacha ?? limaDate(now);
+  const meta = rules.rachaMetas.find((m) => m.dias === dia);
+  const premio = meta && (await addBonusOnce(userId, `racha:${userId}:${inicio}:${meta.dias}`, meta.premio, `Racha de ${meta.dias} días`)) ? meta.premio : 0;
+  return { puntos, premioRacha: premio, racha: dia, saldo: await getBalance(userId) };
+}
+
+// ==================== Canje por cupones ====================
+
+/** Cambia puntos por un cupón personal de descuento. */
+export async function redeemCoupon(userId: string, clave: unknown) {
+  const rules = await getRules();
+  if (!rules.activo) throw new BadRequestError("El programa de puntos no está disponible por ahora");
+  const reward = rules.canjesCupon.find((c) => c.clave === clave);
+  if (!reward) throw new NotFoundError("Ese canje ya no está disponible");
+  const saldo = await getBalance(userId);
+  if (saldo < reward.costo) throw new BadRequestError(`Te faltan ${reward.costo - saldo} ${rules.nombreMoneda} para este canje`);
+
+  const prisma = getPrisma();
+  const movement = await addMovement({ userId, tipo: "CANJE", puntos: -reward.costo, descripcion: `Canje · ${reward.nombre}` });
+  // Dos canjes a la vez no pueden gastar el mismo saldo
+  if ((await getBalance(userId)) < 0) {
+    if (movement) await prisma.pointMovement.delete({ where: { id: movement.id } });
+    throw new BadRequestError("Tu saldo de puntos cambió. Inténtalo de nuevo.");
+  }
+  try {
+    const coupon = await prisma.coupon.create({
+      data: {
+        codigo: `ZC-${randomBytes(4).toString("hex").toUpperCase()}`,
+        titulo: `S/ ${reward.valor} de descuento`,
+        tipo: "MONTO",
+        valor: reward.valor,
+        minimo: reward.minimo,
+        venceEn: new Date(Date.now() + reward.dias * DAY_MS),
+        maxUsos: 1,
+        origen: `Canje de ${rules.nombreMoneda}`,
+        userId,
+      },
+    });
+    return { codigo: coupon.codigo, titulo: coupon.titulo, valor: reward.valor, minimo: reward.minimo, venceEn: coupon.venceEn, saldo: saldo - reward.costo };
+  } catch (err) {
+    // Sin cupón no hay canje: se devuelven los puntos
+    if (movement) await prisma.pointMovement.delete({ where: { id: movement.id } }).catch(() => {});
+    throw err;
   }
 }
 

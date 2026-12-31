@@ -62,7 +62,8 @@ const newTicket = () => String(Math.floor(10000 + Math.random() * 90000));
 const couponValue = (text: string) => Number(/^Cupón (?:de )?S\/ (\d+)/.exec(text)?.[1] ?? 0);
 
 export function RewardShop() {
-  const { profile, redeem, grant, addCoupon } = useDemoRewards();
+  const { profile, redeem, redeemCoupon, grant, addCoupon } = useDemoRewards();
+  const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<Reward | null>(null);
   const [stage, setStage] = useState<Stage>("detail");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -85,7 +86,17 @@ export function RewardShop() {
   };
   const close = () => setSelected(null);
 
-  const confirm = (reward: Reward) => {
+  const confirm = async (reward: Reward) => {
+    if (reward.clave) {
+      // Canje real: el servidor descuenta los Zcoins y crea el cupón
+      setBusy(true);
+      const error = await redeemCoupon(reward);
+      setBusy(false);
+      if (error) return toast.info("No se pudo canjear", error);
+      close();
+      toast.success(`Canjeaste: ${reward.nombre}`, "Ya está en Mis cupones, listo para usar en tu carrito.");
+      return;
+    }
     if (!isGame(reward)) {
       if (!redeem(reward)) return;
       const value = couponValue(reward.nombre);
@@ -128,7 +139,7 @@ export function RewardShop() {
   const locked = selected ? lockedBy(selected) : null;
   const missing = selected ? Math.max(0, selected.costo - profile.zcoins) : 0;
   const art = selected ? (ART[selected.id] ?? ART["caja-magica"]) : ART["caja-magica"];
-  const raffle = selected && selected.tipo === "sorteo" && !guest ? RAFFLES[selected.id] : null;
+  const raffle = selected && selected.tipo === "sorteo" && !guest && !selected.pronto ? RAFFLES[selected.id] : null;
 
   return (
     <section aria-labelledby="canjes-title">
@@ -148,6 +159,7 @@ export function RewardShop() {
       <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {REWARDS.map((reward) => {
           const out = reward.stock === 0;
+          const soon = Boolean(reward.pronto);
           const lock = lockedBy(reward);
           const afford = profile.zcoins >= reward.costo;
           return (
@@ -158,7 +170,7 @@ export function RewardShop() {
                 className={cn(
                   "group relative flex h-full w-full flex-col rounded-2xl border bg-card p-3 text-left transition-all hover:-translate-y-0.5 hover:border-brand hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                   reward.destacado && "border-brand-yellow/70",
-                  out && "opacity-70"
+                  (out || soon) && "opacity-70"
                 )}
               >
                 <span className="text-[10px] font-bold tracking-widest text-muted-foreground uppercase">{TYPE_LABEL[reward.tipo]}</span>
@@ -167,6 +179,9 @@ export function RewardShop() {
                   <span className="absolute top-[38%] left-1/2 -translate-x-1/2 -rotate-6 rounded-md bg-destructive px-2.5 py-1 text-xs font-black tracking-wide text-white uppercase shadow">
                     Agotado
                   </span>
+                )}
+                {soon && (
+                  <span className="absolute top-9 right-5 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white">Pronto</span>
                 )}
                 {lock && !out && (
                   <span className="absolute top-9 right-5 flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white">
@@ -179,7 +194,7 @@ export function RewardShop() {
                 <span
                   className={cn(
                     "mt-3 flex items-center justify-between gap-1.5 rounded-full border-2 px-2.5 py-1 text-xs font-bold uppercase",
-                    afford && !out && !lock ? "border-brand-yellow bg-brand-yellow/15" : "border-border text-muted-foreground"
+                    afford && !out && !lock && !soon ? "border-brand-yellow bg-brand-yellow/15" : "border-border text-muted-foreground"
                   )}
                 >
                   Canjear
@@ -271,6 +286,10 @@ export function RewardShop() {
                     <Button className="h-11 rounded-xl font-semibold" render={<Link href="/register?redirect=%2Frecompensas" />} nativeButton={false}>
                       Crea tu cuenta para canjear
                     </Button>
+                  ) : selected.pronto ? (
+                    <Button className="h-11 rounded-xl" disabled>
+                      Disponible pronto
+                    </Button>
                   ) : soldOut ? (
                     <Button className="h-11 rounded-xl" disabled>
                       Agotado esta temporada
@@ -285,7 +304,7 @@ export function RewardShop() {
                       Te faltan {formatCoins(missing)} {COIN}
                     </Button>
                   ) : (
-                    <Button className="h-11 rounded-xl font-semibold" onClick={() => confirm(selected)}>
+                    <Button className="h-11 rounded-xl font-semibold" disabled={busy} onClick={() => confirm(selected)}>
                       {isGame(selected) ? "Jugar" : "Canjear"} por {formatCoins(selected.costo)} {COIN}
                     </Button>
                   )}

@@ -6,10 +6,13 @@ import { formatPrice } from "@/lib/catalog";
 import { MEMBER_DISCOUNT } from "@/lib/demo/offers-data";
 import { RANKS, rankProgress } from "@/lib/demo/rewards-data";
 import { useDemoRewards } from "@/lib/demo/rewards-store";
+import { USE_MOCKS } from "@/lib/api";
 
 /** Precio de miembro en la ficha: lo que paga el cliente según su rango, o lo que pagaría al subir. */
 export function MemberPrice({ price }: { price: number }) {
   const { profile } = useDemoRewards();
+  // El precio de miembro aún no existe en el backend: no se promete con datos reales
+  if (!USE_MOCKS) return null;
   const rank = rankProgress(profile.gastoMes).actual;
   const discount = rank ? (MEMBER_DISCOUNT[rank.id] ?? 0) : 0;
 

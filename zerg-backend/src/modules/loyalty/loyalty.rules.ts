@@ -7,11 +7,26 @@ import { BadRequestError } from "../../errors/appError.js";
 export interface LoyaltyLevel {
   clave: string;
   nombre: string;
-  /** Gasto mínimo (S/) en los últimos 12 meses para estar en el nivel */
+  /** Compras de la temporada (el mes en curso, S/) para alcanzar el rango */
   gastoMinimo: number;
+  /** Puntos que regala al alcanzarlo, una vez por temporada */
+  bono: number;
   /** Puntos que gana por cada sol pagado */
   puntosPorSol: number;
   beneficios: string[];
+}
+
+export interface CouponReward {
+  clave: string;
+  nombre: string;
+  /** Puntos que cuesta */
+  costo: number;
+  /** Descuento del cupón (S/) */
+  valor: number;
+  /** Compra mínima para usarlo (S/) */
+  minimo: number;
+  /** Días que dura el cupón */
+  dias: number;
 }
 
 export interface LoyaltyRules {
@@ -38,6 +53,12 @@ export interface LoyaltyRules {
   referidosMaxMes: number;
   /** Puntos extra (%) por renovar una suscripción antes de que venza (0 = sin bono) */
   renovacionBonoPct: number;
+  /** Puntos del check-in diario según el día de la racha (posición 0 = día 1; se repite cada 7 días) */
+  checkin: number[];
+  /** Premios por mantener la racha de check-in */
+  rachaMetas: { dias: number; premio: number }[];
+  /** Cupones que se canjean con puntos */
+  canjesCupon: CouponReward[];
   niveles: LoyaltyLevel[];
 }
 
@@ -51,11 +72,24 @@ export const DEFAULT_RULES: LoyaltyRules = {
   bonos: { primeraCompra: 200, resena: 100, whatsapp: 100, referidor: 500, referido: 300 },
   referidosMaxMes: 10,
   renovacionBonoPct: 50,
+  checkin: [5, 5, 15, 15, 15, 15, 50],
+  rachaMetas: [
+    { dias: 7, premio: 60 },
+    { dias: 14, premio: 120 },
+    { dias: 21, premio: 200 },
+    { dias: 30, premio: 400 },
+  ],
+  canjesCupon: [
+    { clave: "cupon-5", nombre: "Cupón S/ 5", costo: 500, valor: 5, minimo: 20, dias: 30 },
+    { clave: "cupon-10", nombre: "Cupón S/ 10", costo: 950, valor: 10, minimo: 40, dias: 30 },
+  ],
+  // Rangos de la temporada: se reinician cada mes
   niveles: [
-    { clave: "bronce", nombre: "Bronce", gastoMinimo: 0, puntosPorSol: 3, beneficios: ["Puntos en cada compra", "Bonos por reseñas verificadas"] },
-    { clave: "plata", nombre: "Plata", gastoMinimo: 150, puntosPorSol: 4, beneficios: ["Más puntos por cada sol", "Acceso anticipado a ofertas"] },
-    { clave: "oro", nombre: "Oro", gastoMinimo: 400, puntosPorSol: 5, beneficios: ["Aún más puntos por cada sol", "Soporte prioritario"] },
-    { clave: "diamante", nombre: "Diamante", gastoMinimo: 900, puntosPorSol: 7, beneficios: ["El máximo de puntos por cada sol", "Regalos y precios preferentes"] },
+    { clave: "bronce", nombre: "Bronce", gastoMinimo: 0, puntosPorSol: 3, bono: 0, beneficios: ["Check-in diario con racha", "Canje de puntos por cupones"] },
+    { clave: "plata", nombre: "Plata", gastoMinimo: 60, puntosPorSol: 4, bono: 300, beneficios: [] },
+    { clave: "oro", nombre: "Oro", gastoMinimo: 150, puntosPorSol: 5, bono: 500, beneficios: [] },
+    { clave: "platino", nombre: "Platino", gastoMinimo: 300, puntosPorSol: 6, bono: 700, beneficios: [] },
+    { clave: "diamante", nombre: "Diamante", gastoMinimo: 600, puntosPorSol: 7, bono: 900, beneficios: [] },
   ],
 };
 
@@ -68,6 +102,13 @@ const int = (value: unknown, fallback: number, min: number, max: number) =>
 const num = (value: unknown, fallback: number, min: number, max: number) =>
   typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, Math.round(value * 100) / 100)) : fallback;
 const str = (value: unknown, fallback: string, max: number) => (typeof value === "string" && value.trim() ? value.trim().slice(0, max) : fallback);
+
+/** Lista guardada, ya validada; si falta, viene vacía o (con `exact`) no tiene ese tamaño, la de por defecto. */
+function list<T>(value: unknown, fallback: T[], max: number, parse: (item: unknown) => T | null, exact?: number): T[] {
+  if (!Array.isArray(value)) return fallback;
+  const parsed = value.slice(0, max).map(parse).filter((item): item is T => item !== null);
+  return parsed.length === 0 || (exact && parsed.length !== exact) ? fallback : parsed;
+}
 
 /** Completa y acota lo guardado: lo que falte o venga mal usa el valor por defecto. */
 export function normalizeRules(raw: unknown): LoyaltyRules {
@@ -87,6 +128,7 @@ export function normalizeRules(raw: unknown): LoyaltyRules {
           nombre,
           gastoMinimo: num(n.gastoMinimo, 0, 0, 1_000_000),
           puntosPorSol: num(n.puntosPorSol, 1, 0, 100),
+          bono: int(n.bono, 0, 0, 1_000_000),
           beneficios: Array.isArray(n.beneficios)
             ? n.beneficios.filter((b): b is string => typeof b === "string" && Boolean(b.trim())).map((b) => b.trim().slice(0, 120)).slice(0, 6)
             : [],
@@ -116,6 +158,24 @@ export function normalizeRules(raw: unknown): LoyaltyRules {
     },
     referidosMaxMes: int(input.referidosMaxMes, d.referidosMaxMes, 0, 10_000),
     renovacionBonoPct: int(input.renovacionBonoPct, d.renovacionBonoPct, 0, 500),
+    checkin: list(input.checkin, d.checkin, 7, (v) => (typeof v === "number" && Number.isFinite(v) ? Math.min(100_000, Math.max(0, Math.round(v))) : null), 7),
+    rachaMetas: list(input.rachaMetas, d.rachaMetas, 8, (v) => {
+      const m = v as { dias?: unknown; premio?: unknown } | null;
+      return m && typeof m.dias === "number" && typeof m.premio === "number" && m.dias >= 2 && m.dias <= 365 && m.premio >= 0 ? { dias: Math.round(m.dias), premio: Math.min(1_000_000, Math.round(m.premio)) } : null;
+    }).sort((a, b) => a.dias - b.dias),
+    canjesCupon: list(input.canjesCupon, d.canjesCupon, 12, (v) => {
+      const c = v as Record<string, unknown> | null;
+      if (!c || typeof c.costo !== "number" || typeof c.valor !== "number" || c.costo < 1 || c.valor <= 0) return null;
+      const nombre = str(c.nombre, `Cupón S/ ${c.valor}`, 40);
+      return {
+        clave: str(c.clave, nombre, 30).toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+        nombre,
+        costo: Math.min(10_000_000, Math.round(c.costo)),
+        valor: num(c.valor, 1, 0.01, 10_000),
+        minimo: num(c.minimo, 0, 0, 100_000),
+        dias: int(c.dias, 30, 1, 365),
+      };
+    }),
     niveles,
   };
 }
@@ -148,7 +208,21 @@ export function resetRulesCache(rules?: LoyaltyRules) {
 
 // ==================== Cálculos puros ====================
 
-/** Nivel que corresponde a un gasto de 12 meses, y el siguiente (si hay). */
+/** Puntos del check-in en el día `dia` de la racha (1 = primer día). */
+export const checkinReward = (rules: LoyaltyRules, dia: number) => rules.checkin[(Math.max(1, dia) - 1) % rules.checkin.length] ?? 0;
+
+// Temporada: el mes en curso, en hora de Perú (UTC−5)
+const LIMA_OFFSET = 5 * 3_600_000;
+/** Día de Perú de un instante, como "2027-01-15". */
+export const limaDate = (at: number | Date = Date.now()) => new Date(new Date(at).getTime() - LIMA_OFFSET).toISOString().slice(0, 10);
+/** Temporada en curso: su clave ("2027-01"), cuándo empezó y cuándo cierra. */
+export function season(at: number | Date = Date.now()) {
+  const clave = limaDate(at).slice(0, 7);
+  const [year, month] = clave.split("-").map(Number) as [number, number];
+  return { clave, inicio: new Date(Date.UTC(year, month - 1, 1) + LIMA_OFFSET), cierre: new Date(Date.UTC(year, month, 1) + LIMA_OFFSET - 1) };
+}
+
+/** Rango que corresponde a lo comprado en la temporada, y el siguiente (si hay). */
 export function levelFor(rules: LoyaltyRules, gasto: number) {
   let index = 0;
   rules.niveles.forEach((n, i) => {

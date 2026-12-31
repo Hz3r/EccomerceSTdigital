@@ -115,7 +115,7 @@ export function MissionsPanel() {
       </div>
 
       {/* Misiones de la semana */}
-      <div className="rounded-3xl border bg-card p-5 lg:mt-6 lg:rounded-none lg:border-0 lg:border-t lg:bg-transparent lg:p-0 lg:pt-4">
+      <div hidden={WEEKLY_MISSIONS.length === 0} className="rounded-3xl border bg-card p-5 lg:mt-6 lg:rounded-none lg:border-0 lg:border-t lg:bg-transparent lg:p-0 lg:pt-4">
       <h3 className="flex items-center gap-1.5 text-sm font-bold">
         <Target className="size-4 text-brand-strong" />
         Esta semana

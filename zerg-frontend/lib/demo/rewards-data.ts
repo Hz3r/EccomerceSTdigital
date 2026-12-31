@@ -74,6 +74,10 @@ export interface Reward {
   /** Rango mínimo para poder canjear */
   rangoMinimo?: string;
   destacado?: boolean;
+  /** Con backend: clave del canje real (hoy solo los cupones) */
+  clave?: string;
+  /** Con backend: todavía no se puede canjear */
+  pronto?: boolean;
 }
 
 export const REWARDS: Reward[] = [
@@ -104,7 +108,8 @@ export const STREAK_GOALS: StreakGoal[] = [
 ];
 
 /** Zcoins del check-in según el día de racha (el 7.º día paga más). */
-export const checkInReward = (dia: number) => (dia % 7 === 0 ? 50 : dia % 7 >= 3 ? 15 : 5);
+const checkinTable = [5, 5, 15, 15, 15, 15, 50];
+export const checkInReward = (dia: number) => checkinTable[(Math.max(1, dia) - 1) % checkinTable.length] ?? 0;
 
 export interface Mission {
   id: string;
@@ -120,6 +125,59 @@ export const WEEKLY_MISSIONS: Mission[] = [
   { id: "categorias", titulo: "Compra en 2 categorías distintas", meta: 2, premio: 200, href: "/products" },
   { id: "invita", titulo: "Invita a un amigo que haga su primera compra", meta: 1, premio: 500, href: "/account?tab=puntos" },
 ];
+
+// ==================== Reglas reales ====================
+// Con backend, los rangos, el check-in, las metas de racha y los canjes salen de las reglas del panel.
+// Se cambian estas mismas listas para que las pantallas no tengan que saber de dónde vienen.
+
+interface LiveRules {
+  niveles: { clave: string; nombre: string; gastoMinimo: number; puntosPorSol: number; bono?: number; beneficios: string[] }[];
+  checkin?: number[];
+  rachaMetas?: StreakGoal[];
+  canjesCupon?: { clave: string; nombre: string; costo: number; valor: number; minimo: number; dias: number }[];
+}
+
+const RANK_COLORS = RANKS.map((r) => r.color);
+const DEMO_GAMES = REWARDS.filter((r) => r.tipo !== "cupon");
+
+export function applyLiveRules(rules: LiveRules) {
+  RANKS.splice(
+    0,
+    RANKS.length,
+    ...rules.niveles.map((level, i) => {
+      const earn = `${level.puntosPorSol} ${COIN} por cada sol que compras`;
+      const bono = level.bono ?? 0;
+      return {
+        id: level.clave,
+        nombre: level.nombre,
+        desde: level.gastoMinimo,
+        bono,
+        color: RANK_COLORS[Math.min(i, RANK_COLORS.length - 1)],
+        beneficio: level.beneficios[0] ?? earn,
+        ventajas: [earn, ...(bono > 0 ? [`${bono} ${COIN} de bono al alcanzarlo`] : []), ...level.beneficios],
+      };
+    })
+  );
+  if (rules.checkin?.length) checkinTable.splice(0, checkinTable.length, ...rules.checkin);
+  if (rules.rachaMetas) STREAK_GOALS.splice(0, STREAK_GOALS.length, ...rules.rachaMetas);
+  // Las misiones de la semana todavía no existen en el backend
+  WEEKLY_MISSIONS.splice(0, WEEKLY_MISSIONS.length);
+  REWARDS.splice(
+    0,
+    REWARDS.length,
+    ...(rules.canjesCupon ?? []).map<Reward>((c) => ({
+      id: c.clave,
+      clave: c.clave,
+      nombre: c.nombre,
+      detalle: c.minimo > 0 ? `En compras desde S/ ${c.minimo}` : "En cualquier compra",
+      descripcion: `Descuento de S/ ${c.valor} en tu próximo pedido${c.minimo > 0 ? ` desde S/ ${c.minimo}` : ""}. Vence a los ${c.dias} días.`,
+      costo: c.costo,
+      tipo: "cupon",
+    })),
+    // Juegos, sorteos y productos: aún no se pueden canjear de verdad
+    ...DEMO_GAMES.map((r) => ({ ...r, pronto: true, rangoMinimo: undefined, stock: undefined }))
+  );
+}
 
 // ==================== Perfiles de demostración ====================
 

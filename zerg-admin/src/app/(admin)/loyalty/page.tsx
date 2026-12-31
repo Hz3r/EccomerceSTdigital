@@ -15,6 +15,7 @@ interface Level {
   nombre: string;
   gastoMinimo: number;
   puntosPorSol: number;
+  bono?: number;
   beneficios: string[];
 }
 
@@ -244,7 +245,7 @@ export default function LoyaltyPage() {
 
       <Section
         title="Niveles"
-        description="El nivel depende de lo que el cliente compró en los últimos 12 meses. El primero siempre empieza en S/ 0."
+        description="Rangos de la temporada: dependen de lo que el cliente compra en el mes y se reinician el día 1. El primero siempre empieza en S/ 0."
         aside={
           <Button
             type="button"
@@ -256,7 +257,7 @@ export default function LoyaltyPage() {
               set({
                 niveles: [
                   ...draft.niveles,
-                  { clave: `nivel-${Date.now()}`, nombre: "Nuevo nivel", gastoMinimo: (last?.gastoMinimo ?? 0) + 500, puntosPorSol: last?.puntosPorSol ?? 1, beneficios: [] },
+                  { clave: `nivel-${Date.now()}`, nombre: "Nuevo nivel", gastoMinimo: (last?.gastoMinimo ?? 0) + 500, puntosPorSol: last?.puntosPorSol ?? 1, bono: 0, beneficios: [] },
                 ],
               });
             }}
@@ -284,10 +285,10 @@ export default function LoyaltyPage() {
                   <Trash2 className="size-4" />
                 </Button>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-3">
                 <NumberField
                   id={`level-spend-${i}`}
-                  label="Gasto mínimo en 12 meses (S/)"
+                  label="Compras del mes (S/)"
                   value={i === 0 ? 0 : level.gastoMinimo}
                   onChange={(gastoMinimo) => setLevel(i, { gastoMinimo: i === 0 ? 0 : gastoMinimo })}
                 />
@@ -299,6 +300,15 @@ export default function LoyaltyPage() {
                   value={level.puntosPorSol}
                   onChange={(puntosPorSol) => setLevel(i, { puntosPorSol })}
                 />
+                {i > 0 && (
+                  <NumberField
+                    id={`level-bonus-${i}`}
+                    label="Bono al alcanzarlo"
+                    hint="Puntos, una vez por mes."
+                    value={level.bono ?? 0}
+                    onChange={(bono) => setLevel(i, { bono })}
+                  />
+                )}
               </div>
               <Field label="Beneficios (se muestran en la tienda)">
                 <TagsInput value={level.beneficios} onChange={(beneficios) => setLevel(i, { beneficios })} placeholder="Ej. Soporte prioritario" />
@@ -416,7 +426,7 @@ function CustomerPoints({ coin }: { coin: string }) {
                   {fmt(summary.saldo)} <span className="text-sm font-semibold text-muted-foreground">{coin}</span>
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  Nivel {summary.nivel.nombre} · S/ {summary.gasto12Meses.toFixed(2)} en 12 meses · equivale a S/ {summary.valor.toFixed(2)}
+                  Rango {summary.nivel.nombre} · S/ {summary.gasto12Meses.toFixed(2)} este mes · equivale a S/ {summary.valor.toFixed(2)}
                 </p>
               </div>
 

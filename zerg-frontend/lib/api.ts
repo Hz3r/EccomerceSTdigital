@@ -191,6 +191,16 @@ export async function claimCoupon(codigo: string): Promise<Coupon> {
 import type { DemoSubscription } from "@/lib/demo/subscriptions-data";
 
 /** Suscripciones de la cuenta, con el mismo formato que las de ejemplo. */
+/** Reclama el check-in de hoy. */
+export async function loyaltyCheckIn(): Promise<{ puntos: number; premioRacha: number; racha: number; saldo: number }> {
+  return (await api.post("/loyalty/checkin")).data.data;
+}
+
+/** Cambia Zcoins por un cupón de descuento. */
+export async function redeemCouponReward(clave: string): Promise<{ codigo: string; saldo: number }> {
+  return (await api.post("/loyalty/redeem-coupon", { clave })).data.data;
+}
+
 export async function getMySubscriptions(): Promise<DemoSubscription[]> {
   const rows: (DemoSubscription & { product: Product })[] = (await api.get("/subscriptions/mine")).data.data;
   return rows.map((row) => ({ ...row, product: normalizeProduct(row.product) }));

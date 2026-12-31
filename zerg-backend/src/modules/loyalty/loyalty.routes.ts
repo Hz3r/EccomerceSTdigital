@@ -4,6 +4,7 @@ import { authMiddleware } from "../../middlewares/auth.middleware.js";
 import { roleMiddleware } from "../../middlewares/role.middleware.js";
 import { getRules, updateRules } from "./loyalty.rules.js";
 import * as loyalty from "./loyalty.service.js";
+import { assertTrustedAccount } from "../auth/verification.service.js";
 
 const router: RouterType = Router();
 
@@ -16,6 +17,17 @@ router.use(authMiddleware);
 
 router.get("/me", async (req: AuthRequest, res: Response) => {
   res.status(200).json({ success: true, data: await loyalty.summary(req.user!.userId) });
+});
+
+// Check-in diario y canje de puntos por cupones: solo cuentas con el correo confirmado
+router.post("/checkin", async (req: AuthRequest, res: Response) => {
+  await assertTrustedAccount(req.user!);
+  res.status(200).json({ success: true, message: "Check-in reclamado", data: await loyalty.checkIn(req.user!.userId) });
+});
+
+router.post("/redeem-coupon", async (req: AuthRequest, res: Response) => {
+  await assertTrustedAccount(req.user!);
+  res.status(201).json({ success: true, message: "Cupón canjeado", data: await loyalty.redeemCoupon(req.user!.userId, req.body?.clave) });
 });
 
 router.get("/referrals", async (req: AuthRequest, res: Response) => {
