@@ -191,6 +191,15 @@ export async function claimCoupon(codigo: string): Promise<Coupon> {
 import type { DemoSubscription } from "@/lib/demo/subscriptions-data";
 
 /** Suscripciones de la cuenta, con el mismo formato que las de ejemplo. */
+/** Novedades publicadas y estrenos de la semana. */
+export async function getContent() {
+  const data = (await api.get("/articles")).data.data;
+  return {
+    novedades: data.novedades.map((a: { producto: Product | null }) => ({ ...a, producto: a.producto ? normalizeProduct(a.producto) : null })),
+    estrenos: data.estrenos.map((r: { product: Product }) => ({ ...r, product: normalizeProduct(r.product) })),
+  };
+}
+
 /** Ofertas, packs y código del día que la tienda muestra. */
 export async function getOffers() {
   return (await api.get("/offers")).data.data;

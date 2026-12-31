@@ -8,7 +8,8 @@ import { ProductCover } from "@/components/product/product-cover";
 import { ArticleCard } from "@/components/community/article-card";
 import { ArticleCover } from "@/components/community/article-cover";
 import { cheapestPlan, formatPrice } from "@/lib/catalog";
-import { ARTICLES, articleDate } from "@/lib/demo/community-data";
+import { ARTICLES, LIVE_ARTICLES, articleDate } from "@/lib/demo/community-data";
+import { useDemoRewards } from "@/lib/demo/rewards-store";
 
 /** Barra fina arriba de la página que avanza con la lectura. Solo mueve `transform`. */
 function ReadingProgress({ target }: { target: React.RefObject<HTMLElement | null> }) {
@@ -46,10 +47,14 @@ function ReadingProgress({ target }: { target: React.RefObject<HTMLElement | nul
 // Una novedad: el texto, el servicio del que habla y otras publicaciones.
 export default function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
+  useDemoRewards();
   const article = ARTICLES.find((a) => a.slug === slug);
   const body = useRef<HTMLElement>(null);
   const [copied, setCopied] = useState(false);
 
+  if (!article && !LIVE_ARTICLES.ready) {
+    return <div aria-busy className="mx-auto min-h-[60vh] max-w-lg px-4 py-20 md:px-6" />;
+  }
   if (!article) {
     return (
       <div className="mx-auto max-w-lg px-4 py-20 text-center md:px-6">
@@ -126,6 +131,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
           </Button>
         </div>
 
+        {next.slug !== article.slug && (
         <Link href={`/novedades/${next.slug}`} className="group mt-6 flex items-center gap-4 rounded-2xl border bg-card p-4 card-lift focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
           <ArticleCover article={next} size="sm" badge={false} className="size-16 shrink-0 rounded-xl" />
           <span className="min-w-0 flex-1">
@@ -134,6 +140,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
           </span>
           <ArrowRight className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transform-none" />
         </Link>
+        )}
       </article>
 
       {/* Columna lateral: el servicio del que habla el artículo y más lecturas */}
@@ -168,7 +175,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
             </Button>
           </div>
         )}
-        <section aria-labelledby="mas-title">
+        <section hidden={others.length === 0} aria-labelledby="mas-title">
           <h2 id="mas-title" className="text-lg font-extrabold tracking-tight">
             Sigue leyendo
           </h2>

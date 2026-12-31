@@ -330,7 +330,7 @@ export function HomePage() {
       <WatchThisWeek />
 
       {/* Últimas novedades */}
-      <section aria-label="Últimas novedades" className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6 md:pt-20">
+      <section hidden={ARTICLES.length === 0} aria-label="Últimas novedades" className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6 md:pt-20">
         <RevealMark />
         <SectionHeader title="Últimas novedades" subtitle="Estrenos, guías y lo nuevo de la tienda." href="/novedades" linkLabel="Ver todas" className="mb-6" />
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

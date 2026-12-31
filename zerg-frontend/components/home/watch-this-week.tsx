@@ -5,9 +5,12 @@ import { CalendarDays, Play } from "lucide-react";
 import { SectionHeader } from "@/components/home/section-header";
 import { cheapestPlan, formatPrice } from "@/lib/catalog";
 import { RELEASES } from "@/lib/demo/content-data";
+import { useDemoRewards } from "@/lib/demo/rewards-store";
 
 /** "Qué ver esta semana": estrenos por plataforma, cada uno con el plan para verlo. */
 export function WatchThisWeek() {
+  useDemoRewards();
+  if (RELEASES.length === 0) return null;
   return (
     <section aria-label="Qué ver esta semana" className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6 md:pt-20">
       <SectionHeader title="Qué ver esta semana" subtitle="Los estrenos de la semana y dónde verlos." className="mb-6" />

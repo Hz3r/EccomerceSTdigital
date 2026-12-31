@@ -121,3 +121,26 @@ La migración `20261130120000_account_verification` marca como verificadas las c
 - Endpoints: `GET /api/loyalty/rules` (público), `GET /api/loyalty/me`, y para el admin `PUT /api/loyalty/rules`, `GET /api/loyalty/admin/users[/:id]`, `POST /api/loyalty/admin/users/:id/adjust`.
 - Migración: `20261231120000_loyalty_points`.
 - **Referidos:** cada cliente tiene un enlace `/register?ref=CODIGO` (Mi cuenta → Puntos). Cuando su invitado recibe su primera compra ganan puntos los dos (`bonos.referidor`, `bonos.referido`), con un tope mensual por cliente (`referidosMaxMes`). No se paga si el invitado usa el mismo WhatsApp que quien lo invitó. Migración: `20261231150000_referrals`.
+
+### Ofertas, packs y código del día
+
+Se cargan en el panel (**Ofertas y packs**) y la tienda las lee de `GET /api/offers`.
+
+- **Oferta:** un plan a menor precio entre dos fechas y para un número de unidades. La marcada como destacada es la "oferta del día". Al terminar o agotarse, el plan vuelve a su precio normal. Los pedidos cancelados devuelven sus unidades.
+- **Pack:** de 2 a 6 planes de productos distintos a un precio conjunto. El descuento se aplica solo si el pedido trae todos los planes del pack; primero el pack, después el cupón y al final los Zcoins.
+- **Código del día:** un cupón público ya creado en Cupones, que la tienda anuncia en la franja superior y en Ofertas.
+- El precio lo decide siempre el servidor al crear el pedido (`Order.descuentoPacks`, `OrderItem.offerId`). Si el total difiere del que mostraba el carrito, el checkout avisa al cliente.
+
+Rutas de administración: `GET|POST /api/offers/admin`, `PUT|DELETE /api/offers/admin/:id`, `POST /api/offers/admin/packs`, `PUT|DELETE /api/offers/admin/packs/:id`, `PUT /api/offers/admin/code`.
+
+### Novedades y estrenos de la semana
+
+Se escriben en el panel (**Novedades**) y la tienda las lee de `GET /api/articles`.
+
+- **Artículo:** título, resumen, tema (Estrenos, Guías, Tienda o Ahorro), texto y, si aplica, el producto del que habla. El texto es plano: un párrafo por línea y `## ` para subtítulos; la tienda nunca lo interpreta como HTML.
+- La dirección (`/novedades/<slug>`) sale del título al crear y no cambia sola al editarlo.
+- Un artículo con fecha futura aparece cuando llega esa fecha; uno sin marcar "Publicado" no se ve ni por enlace directo.
+- **Estrenos:** hasta 12, guardados en el ajuste `releases`. Cada uno enlaza a un producto; si el producto se apaga, el estreno deja de mostrarse.
+
+Rutas de administración: `GET|POST /api/articles/admin`, `PUT|DELETE /api/articles/admin/:id`, `PUT /api/articles/admin/releases`.
+

@@ -3,12 +3,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { DEMO_PROFILES, applyLiveRules, checkInReward, type DemoProfile, type HistoryEntry, type Reward } from "./rewards-data";
 import { DEMO_SUBSCRIPTIONS, type DemoSubscription } from "./subscriptions-data";
-import { USE_MOCKS, claimCoupon, getMyCoupons, getMySubscriptions, buyRaffleTickets, getOffers, getRaffles, loyaltyCheckIn, playGame as playGameApi, quoteCoupon, redeemCouponReward, type GameResult } from "@/lib/api";
+import { USE_MOCKS, claimCoupon, getMyCoupons, getMySubscriptions, buyRaffleTickets, getContent, getOffers, getRaffles, loyaltyCheckIn, playGame as playGameApi, quoteCoupon, redeemCouponReward, type GameResult } from "@/lib/api";
 import { applyLiveGames, applyLiveRaffles } from "./games-data";
 import { getLoyaltyRules, useLoyalty } from "@/lib/loyalty";
 import { toast } from "@/components/ui/toast";
 import { apiErrorMessage } from "@/lib/auth-redirect";
 import { useAuth } from "@/hooks/useAuth";
+import { applyLiveArticles } from "./community-data";
+import { applyLiveReleases } from "./content-data";
 import { CODE_OF_DAY, applyLiveOffers, DEMO_COUPONS, SECRET_CODES, couponDiscount, couponUsable, isExpired, type Coupon } from "./offers-data";
 
 // Cupones: con backend (sin NEXT_PUBLIC_USE_MOCKS) son los reales de la cuenta; el resto sigue de ejemplo.
@@ -180,6 +182,25 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
     return () => {
       cancelled = true;
       clearInterval(timer);
+    };
+  }, []);
+
+  // Novedades y estrenos reales
+  const [contentLoaded, setContentLoaded] = useState(0);
+  useEffect(() => {
+    if (USE_MOCKS) return;
+    let cancelled = false;
+    getContent()
+      .then((data) => {
+        if (cancelled) return;
+        applyLiveArticles(data.novedades);
+        applyLiveReleases(data.estrenos);
+      })
+      // Si falla, la tienda sigue sin esas secciones
+      .catch(() => applyLiveArticles([]))
+      .finally(() => !cancelled && setContentLoaded((n) => n + 1));
+    return () => {
+      cancelled = true;
     };
   }, []);
 
@@ -432,8 +453,8 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
   );
 
   const value = useMemo(
-    () => ({ liveVersion: `${rulesLoaded}:${rafflesLoaded}:${offersLoaded}`, profile, profiles: DEMO_PROFILES, setProfile, checkIn, redeem, redeemCoupon, playGame, settleGame, buyTickets, grant, subscriptions, refreshSubscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon }),
-    [rulesLoaded, rafflesLoaded, offersLoaded, profile, setProfile, checkIn, redeem, redeemCoupon, playGame, settleGame, buyTickets, grant, subscriptions, refreshSubscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon]
+    () => ({ liveVersion: `${rulesLoaded}:${rafflesLoaded}:${offersLoaded}:${contentLoaded}`, profile, profiles: DEMO_PROFILES, setProfile, checkIn, redeem, redeemCoupon, playGame, settleGame, buyTickets, grant, subscriptions, refreshSubscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon }),
+    [rulesLoaded, rafflesLoaded, offersLoaded, contentLoaded, profile, setProfile, checkIn, redeem, redeemCoupon, playGame, settleGame, buyTickets, grant, subscriptions, refreshSubscriptions, renewSubscription, signedIn, coupons, refreshCoupons, appliedCoupon, applyCoupon, removeCoupon, claimCode, addCoupon]
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

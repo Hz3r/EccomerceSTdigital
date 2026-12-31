@@ -6,6 +6,7 @@ import { ArticleCard } from "@/components/community/article-card";
 import { CATEGORY_ICON } from "@/components/community/article-cover";
 import { Newsletter } from "@/components/layout/newsletter";
 import { ARTICLES, ARTICLE_CATEGORIES, type ArticleCategory } from "@/lib/demo/community-data";
+import { useDemoRewards } from "@/lib/demo/rewards-store";
 import { cn } from "@/lib/utils";
 
 const COPY: Record<ArticleCategory, string> = {
@@ -18,6 +19,8 @@ const COPY: Record<ArticleCategory, string> = {
 // Novedades: estrenos, guías y noticias de la tienda. Contenido que trae visitas aunque no se compre.
 export default function NewsPage() {
   const [category, setCategory] = useState<ArticleCategory | "Todo">("Todo");
+  // Se repinta cuando llegan las novedades reales
+  useDemoRewards();
   const list = category === "Todo" ? ARTICLES : ARTICLES.filter((a) => a.categoria === category);
   const [first, ...rest] = list;
   // En "Todo", los tres siguientes acompañan al destacado; el resto va a la cuadrícula

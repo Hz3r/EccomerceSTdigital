@@ -374,6 +374,7 @@ model Product {
   actualizado    DateTime   @updatedAt
   plans          Plan[]
   reviews        Review[]
+  articles       Article[]
   favorites      Favorite[]
 
   @@map("products")
@@ -678,4 +679,25 @@ model Page {
 
   @@index([tipo, publicado, orden])
   @@map("pages")
+}
+
+// Novedades: publicaciones que el equipo escribe en el panel y la tienda muestra en /novedades.
+model Article {
+  id           String   @id @default(uuid())
+  slug         String   @unique
+  titulo       String
+  resumen      String
+  // Estrenos | Guías | Tienda | Ahorro
+  categoria    String
+  // Texto del artículo: un párrafo por línea; una línea que empieza con "## " es un subtítulo
+  cuerpo       String
+  // Servicio del que habla (opcional): la tienda enlaza a su ficha
+  productId    String?
+  product      Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  isPublicado  Boolean  @default(true)
+  publicadoEn  DateTime @default(now())
+  creadoEn     DateTime @default(now())
+
+  @@index([isPublicado, publicadoEn])
+  @@map("articles")
 }

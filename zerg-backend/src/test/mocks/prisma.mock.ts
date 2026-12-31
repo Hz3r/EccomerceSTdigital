@@ -121,6 +121,7 @@ const mockPrisma = {
     update: vi.fn(),
     delete: vi.fn(),
   },
+  article: { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
   offer: {
     findMany: vi.fn().mockResolvedValue([]),
     findUnique: vi.fn().mockResolvedValue(null),

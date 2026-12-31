@@ -64,3 +64,28 @@ export const SAMPLE_ORDER = {
   zcoins: 248,
   referido: "BRUNO-7K2",
 };
+
+// ==================== Estrenos reales ====================
+// Con backend los carga el equipo en el panel: se cambia esta misma lista.
+
+if (process.env.NEXT_PUBLIC_USE_MOCKS !== "true" && !!process.env.NEXT_PUBLIC_API_URL) RELEASES.splice(0, RELEASES.length);
+
+const TYPE_COLORS: Record<Release["tipo"], [string, string]> = {
+  Serie: ["#7f1d1d", "#ef4444"],
+  Película: ["#0c4a6e", "#38bdf8"],
+  Anime: ["#7c2d12", "#fb923c"],
+  Álbum: ["#14532d", "#22c55e"],
+  Deporte: ["#1e3a8a", "#60a5fa"],
+};
+
+export function applyLiveReleases(list: { id: string; titulo: string; tipo: string; genero: string; dia: string; nota: string; product: Product }[]) {
+  RELEASES.splice(
+    0,
+    RELEASES.length,
+    ...list.map((r): Release => {
+      const tipo = (r.tipo in TYPE_COLORS ? r.tipo : "Serie") as Release["tipo"];
+      const [from, to] = TYPE_COLORS[tipo];
+      return { id: r.id, titulo: r.titulo, tipo, genero: r.genero, dia: r.dia, nota: r.nota, product: r.product, from, to };
+    }),
+  );
+}

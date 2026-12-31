@@ -285,3 +285,42 @@ export const ARTICLES: Article[] = [
 
 export const ARTICLE_CATEGORIES: ArticleCategory[] = ["Estrenos", "Guías", "Tienda", "Ahorro"];
 export const articleDate = (iso: string) => new Date(iso).toLocaleDateString("es-PE", { day: "numeric", month: "long" });
+
+// ==================== Novedades reales ====================
+// Con backend las escribe el equipo en el panel: se cambia esta misma lista.
+
+const HAS_BACKEND = process.env.NEXT_PUBLIC_USE_MOCKS !== "true" && !!process.env.NEXT_PUBLIC_API_URL;
+/** false mientras las novedades reales aún no llegan (para no decir "no existe" antes de tiempo) */
+export const LIVE_ARTICLES = { ready: !HAS_BACKEND };
+if (HAS_BACKEND) ARTICLES.splice(0, ARTICLES.length);
+
+const CATEGORY_COLORS: Record<ArticleCategory, [string, string]> = {
+  Estrenos: ["#7f1d1d", "#ef4444"],
+  Guías: ["#0c4a6e", "#38bdf8"],
+  Tienda: ["#064e3b", "#10b981"],
+  Ahorro: ["#713f12", "#eab308"],
+};
+
+export interface LiveArticle {
+  slug: string;
+  titulo: string;
+  resumen: string;
+  categoria: string;
+  fecha: string;
+  minutos: number;
+  cuerpo: string[];
+  producto: Product | null;
+}
+
+export function applyLiveArticles(list: LiveArticle[]) {
+  ARTICLES.splice(
+    0,
+    ARTICLES.length,
+    ...list.map((a): Article => {
+      const categoria = (ARTICLE_CATEGORIES as string[]).includes(a.categoria) ? (a.categoria as ArticleCategory) : "Tienda";
+      const [from, to] = CATEGORY_COLORS[categoria];
+      return { slug: a.slug, titulo: a.titulo, resumen: a.resumen, categoria, fecha: a.fecha, minutos: a.minutos, from, to, cuerpo: a.cuerpo, producto: a.producto ?? undefined };
+    }),
+  );
+  LIVE_ARTICLES.ready = true;
+}
