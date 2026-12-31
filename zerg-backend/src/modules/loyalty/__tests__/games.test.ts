@@ -130,3 +130,14 @@ describe("sorteos", () => {
     expect(mockPrisma.pointMovement.create).not.toHaveBeenCalled();
   });
 });
+
+describe("reglas de juegos", () => {
+  it("no deja guardar un juego que devuelve más de lo que cuesta", async () => {
+    const { updateRules } = await import("../loyalty.rules.js");
+    mockPrisma.siteSetting.upsert.mockResolvedValue({});
+    const barato = DEFAULT_RULES.juegos.map((g) => (g.clave === "caja-magica" ? { ...g, costo: 200 } : g));
+    await expect(updateRules({ juegos: barato })).rejects.toThrow("Caja mágica devolvería en promedio");
+    expect(mockPrisma.siteSetting.upsert).not.toHaveBeenCalled();
+    await expect(updateRules({ juegos: DEFAULT_RULES.juegos })).resolves.toMatchObject({ rankingPremios: [2000, 1000, 500] });
+  });
+});

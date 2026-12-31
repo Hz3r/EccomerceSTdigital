@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, PageIntro, SaveBar, Section, TagsInput, TextField, Toggle } from "@/components/cms/form";
 import { toast } from "@/components/feedback";
+import { ProgramExtras, type ExtraRules } from "@/components/loyalty/program-extras";
 
 // Programa de puntos: reglas (niveles, canje, bonos) y ajustes manuales del saldo de un cliente.
 
@@ -31,6 +32,8 @@ interface Rules {
   renovacionBonoPct?: number;
   niveles: Level[];
 }
+// Además, los premios de check-in, canjes, referidos, ranking, insignias, antigüedad, juegos y sorteos
+type AllRules = Rules & ExtraRules;
 
 interface Customer {
   id: string;
@@ -85,8 +88,8 @@ function NumberField({ id, label, hint, value, onChange, min = 0, step = 1 }: {
 }
 
 export default function LoyaltyPage() {
-  const [saved, setSaved] = React.useState<Rules | null>(null);
-  const [draft, setDraft] = React.useState<Rules | null>(null);
+  const [saved, setSaved] = React.useState<AllRules | null>(null);
+  const [draft, setDraft] = React.useState<AllRules | null>(null);
   const [loadError, setLoadError] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [savedAt, setSavedAt] = React.useState<Date | null>(null);
@@ -94,7 +97,7 @@ export default function LoyaltyPage() {
 
   React.useEffect(() => {
     api
-      .get<{ data: Rules }>("/loyalty/rules")
+      .get<{ data: AllRules }>("/loyalty/rules")
       .then((res) => {
         setSaved(res.data.data);
         setDraft(res.data.data);
@@ -111,7 +114,7 @@ export default function LoyaltyPage() {
     );
   }
 
-  const set = (patch: Partial<Rules>) => setDraft({ ...draft, ...patch });
+  const set = (patch: Partial<AllRules>) => setDraft({ ...draft, ...patch });
   const setLevel = (index: number, patch: Partial<Level>) =>
     set({ niveles: draft.niveles.map((level, i) => (i === index ? { ...level, ...patch } : level)) });
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
@@ -123,7 +126,7 @@ export default function LoyaltyPage() {
     setSaving(true);
     setError("");
     try {
-      const res = await api.put<{ data: Rules }>("/loyalty/rules", draft);
+      const res = await api.put<{ data: AllRules }>("/loyalty/rules", draft);
       setSaved(res.data.data);
       setDraft(res.data.data);
       setSavedAt(new Date());
@@ -317,6 +320,8 @@ export default function LoyaltyPage() {
           ))}
         </div>
       </Section>
+
+      <ProgramExtras draft={draft} set={set} />
 
       <CustomerPoints coin={saved.nombreMoneda} />
 

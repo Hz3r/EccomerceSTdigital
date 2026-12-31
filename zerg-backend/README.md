@@ -160,3 +160,7 @@ Se calculan con lo ya guardado (pedidos, reseñas y movimientos de puntos); no t
 - **Antigüedad** (`antiguedad`): meses desde la primera compra recibida → 100, 150, 300, 600 y 1 000 Zcoins a los 1, 3, 6, 12 y 24 meses.
 - `GET /api/loyalty/community` (con sesión) devuelve el ranking con la posición de la cuenta, sus insignias y su antigüedad, y paga en ese momento lo recién conseguido.
 
+## Premios editables desde el panel
+
+En **Puntos y niveles** se editan también: check-in y metas de racha, cupones por canje, metas de referidos, premios del ranking, insignias, antigüedad, juegos (costo, premios y pesos) y sorteos. `PUT /api/loyalty/rules` rechaza un juego que devuelva, en promedio, tanto o más de lo que cuesta.
+

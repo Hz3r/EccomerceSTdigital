@@ -388,6 +388,13 @@ export async function getRules(): Promise<LoyaltyRules> {
 export async function updateRules(input: unknown): Promise<LoyaltyRules> {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new BadRequestError("Datos no válidos");
   const rules = normalizeRules({ ...(await getRules()), ...(input as Record<string, unknown>) });
+  // Un juego nunca puede devolver, en promedio, tanto o más de lo que cuesta: sería regalar Zcoins sin límite
+  for (const game of rules.juegos) {
+    const expected = expectedPrize(rules, game);
+    if (expected >= game.costo) {
+      throw new BadRequestError(`${game.nombre} devolvería en promedio ${Math.round(expected)} ${rules.nombreMoneda} y cuesta ${game.costo}: sube el costo o baja los premios`);
+    }
+  }
   await getPrisma().siteSetting.upsert({ where: { key: KEY }, create: { key: KEY, value: rules as object }, update: { value: rules as object } });
   cache = { rules, at: Date.now() };
   return rules;
