@@ -168,3 +168,7 @@ En **Puntos y niveles** se editan también: check-in y metas de racha, cupones p
 
 De lunes a domingo, en hora de Perú (`misiones` en las reglas; con premio 0 una misión no se muestra): check-in N días, recibir una compra, comprar en N categorías, publicar una reseña e invitar a un amigo que compre. El avance se calcula con lo ya guardado y cada misión paga una vez por semana (`mision:<usuario>:<lunes>:<misión>`). Llegan en `GET /api/loyalty/community` (con avance) y `GET /api/loyalty/ranking` (sin sesión).
 
+## Perfil del cliente
+
+`PUT /api/auth/profile` cambia solo el nombre (2 a 60 letras, sin enlaces ni `<>`). El correo y el WhatsApp cambian únicamente verificándolos con código.
+

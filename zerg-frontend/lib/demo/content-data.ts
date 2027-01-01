@@ -51,7 +51,7 @@ export const ONBOARDING: OnboardingStep[] = [
   { id: "resena", titulo: "Deja tu primera reseña", premio: 100, href: "/account" },
 ];
 /** Premio por completar todos los pasos en la primera semana */
-export const ONBOARDING_PRIZE = "Caja mágica gratis";
+export let ONBOARDING_PRIZE = "Caja mágica gratis";
 
 // ==================== Pedido de ejemplo (pantalla de pedido confirmado) ====================
 export const SAMPLE_ORDER = {
@@ -88,4 +88,11 @@ export function applyLiveReleases(list: { id: string; titulo: string; tipo: stri
       return { id: r.id, titulo: r.titulo, tipo, genero: r.genero, dia: r.dia, nota: r.nota, product: r.product, from, to };
     }),
   );
+}
+
+/** Con backend: los Zcoins de cada primer paso salen de las reglas; el premio extra por completarlos no existe. */
+export function applyLiveOnboarding(rules: { checkin?: number[]; bonos?: { primeraCompra: number; whatsapp: number; resena: number } }) {
+  const premio: Record<string, number> = { cuenta: 0, checkin: rules.checkin?.[0] ?? 0, compra: rules.bonos?.primeraCompra ?? 0, whatsapp: rules.bonos?.whatsapp ?? 0, resena: rules.bonos?.resena ?? 0 };
+  for (const step of ONBOARDING) step.premio = premio[step.id] ?? 0;
+  ONBOARDING_PRIZE = "";
 }

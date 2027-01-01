@@ -76,7 +76,11 @@ export const formatDate = (date: Date) => date.toLocaleDateString("es-PE", { day
 /** Zcoins por cada sol pagado */
 export const COINS_PER_SOL = 3;
 /** Bono por renovar antes de que venza */
-export const EARLY_BONUS = 0.5;
+export let EARLY_BONUS = 0.5;
+/** Con backend: el bono por renovar a tiempo es el del panel. */
+export const applyLiveRenewalBonus = (pct: number | undefined) => {
+  if (typeof pct === "number") EARLY_BONUS = pct / 100;
+};
 /** Renovaciones seguidas para el precio de cliente fiel, y su descuento */
 export const LOYAL_STREAK = 6;
 export const LOYAL_DISCOUNT = 0.05;

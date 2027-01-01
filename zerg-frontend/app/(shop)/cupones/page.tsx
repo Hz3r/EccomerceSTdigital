@@ -45,7 +45,7 @@ export default function CouponsPage() {
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8 md:px-6 md:py-12">
       <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">Mis cupones</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Lo que ganaste en juegos, misiones y campañas. Se aplican en el carrito.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Lo que ganaste en juegos, canjes y campañas. Se aplican en el carrito.</p>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
       <div>
@@ -77,7 +77,7 @@ export default function CouponsPage() {
           </p>
           {tab === "disponibles" && (
             <>
-              <p className="mt-1 max-w-sm text-sm text-muted-foreground">Gánalos en la caja de cupones, la ruleta y las misiones de la temporada.</p>
+              <p className="mt-1 max-w-sm text-sm text-muted-foreground">Gánalos en la caja de cupones y la ruleta, o canjéalos con tus Zcoins.</p>
               <Button className="mt-5 rounded-xl" render={<Link href={signedIn ? "/recompensas" : "/login?redirect=%2Fcupones"} />} nativeButton={false}>
                 {signedIn ? "Ir a recompensas" : "Ingresar"}
               </Button>
@@ -130,7 +130,7 @@ export default function CouponsPage() {
 
         <div className="rounded-3xl bg-brand-mint p-5 ring-1 ring-brand/15">
           <h2 className="font-bold">Consigue más cupones</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Salen en la caja de cupones, la ruleta y las misiones de la temporada.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Salen en la caja de cupones y la ruleta, o los canjeas con tus Zcoins.</p>
           <Button variant="outline" className="mt-3 rounded-xl" render={<Link href="/recompensas" />} nativeButton={false}>
             Ir a recompensas
           </Button>

@@ -14,6 +14,7 @@ router.post("/google", authController.google);
 router.get("/google/config", authController.googleConfig);
 router.get("/security-config", authController.securityConfig);
 router.get("/profile", authMiddleware, authController.getProfile);
+router.put("/profile", authMiddleware, authController.updateProfile);
 
 // Códigos para confirmar el correo y el WhatsApp de la cuenta
 router.post("/verify-email/send", authMiddleware, codeSendLimiter, authController.sendEmailCode);

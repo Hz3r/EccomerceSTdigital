@@ -19,6 +19,12 @@ import { COIN, WEEKLY_MISSIONS, checkInReward, rankProgress } from "@/lib/demo/r
 import { useDemoRewards } from "@/lib/demo/rewards-store";
 import { needsAttention, productOf, statusText, type DemoSubscription } from "@/lib/demo/subscriptions-data";
 import { cn } from "@/lib/utils";
+import api from "@/lib/axios";
+import { USE_MOCKS } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/auth-redirect";
+import { useAuth } from "@/hooks/useAuth";
+import { PhoneVerify } from "@/components/security/phone-verify";
+import { ONBOARDING } from "@/lib/demo/content-data";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("es-PE", { day: "numeric", month: "short", year: "numeric" });
 
@@ -194,7 +200,7 @@ export function AccountOverview() {
           {usable.length === 0 ? (
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
               <TicketPercent className="size-4" />
-              Gánalos en la ruleta, las cajas y las misiones.
+              Gánalos en la ruleta y las cajas, o canjéalos con tus Zcoins.
             </p>
           ) : (
             <ul className="space-y-2">
@@ -283,8 +289,110 @@ export function AccountCoupons() {
   );
 }
 
-/** Mis datos: perfil, WhatsApp verificado, cumpleaños (da cupón) y qué avisos recibir por cada canal. */
+/** Mis datos de una cuenta real: nombre, correo y WhatsApp verificado. Todo lo que se ve se guarda de verdad. */
+function RealAccountSettings({ onLogout }: { onLogout?: () => void }) {
+  const { user, refreshUser } = useAuth();
+  const [nombre, setNombre] = useState(user?.nombre ?? "");
+  const [telefono, setTelefono] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  if (!user) return null;
+  const whatsappBonus = ONBOARDING.find((s) => s.id === "whatsapp")?.premio ?? 0;
+  const digits = telefono.replace(/\D/g, "");
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      await api.put("/auth/profile", { nombre });
+      await refreshUser();
+      toast.success("Datos guardados");
+    } catch (err) {
+      setError(apiErrorMessage(err, "No pudimos guardar tus datos. Inténtalo de nuevo."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <form onSubmit={save} className="rounded-3xl border bg-card p-5">
+        <h3 className="font-bold">Tus datos</h3>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="datos-nombre">Nombre</Label>
+            <Input id="datos-nombre" className="h-10 rounded-xl" autoComplete="name" required minLength={2} maxLength={60} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="datos-correo">Correo</Label>
+            <Input id="datos-correo" className="h-10 rounded-xl" value={user.email} readOnly aria-describedby="datos-correo-nota" />
+            <p id="datos-correo-nota" className={cn("flex items-center gap-1 text-xs", user.emailVerificado === false ? "text-muted-foreground" : "text-brand-strong")}>
+              {user.emailVerificado === false ? (
+                "Aún sin confirmar. Te pediremos el código al comprar."
+              ) : (
+                <>
+                  <BadgeCheck className="size-3.5" />
+                  Verificado
+                </>
+              )}
+            </p>
+          </div>
+        </div>
+        {error && (
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <Button type="submit" disabled={saving || nombre.trim() === user.nombre} className="mt-5 h-10 rounded-xl px-5 font-semibold">
+          {saving ? "Guardando…" : "Guardar cambios"}
+        </Button>
+      </form>
+
+      <section aria-labelledby="datos-wa-title" className="rounded-3xl border bg-card p-5">
+        <h3 id="datos-wa-title" className="font-bold">
+          WhatsApp
+        </h3>
+        {user.telefonoVerificado ? (
+          <p className="mt-2 flex items-center gap-1.5 text-sm">
+            <BadgeCheck className="size-4 text-brand-strong" />
+            <span className="font-mono">+{user.telefonoVerificado.replace(/^\+/, "")}</span>
+            <span className="text-muted-foreground">· verificado</span>
+          </p>
+        ) : (
+          <>
+            <p className="text-sm text-muted-foreground">
+              Confírmalo con un código: ahí te avisamos de tus pedidos{whatsappBonus > 0 ? ` y ganas ${formatCoins(whatsappBonus)} ${COIN}` : ""}.
+            </p>
+            <div className="mt-3 max-w-sm space-y-1.5">
+              <Label htmlFor="datos-whatsapp">Tu número</Label>
+              <Input id="datos-whatsapp" type="tel" inputMode="tel" autoComplete="tel" className="h-10 rounded-xl" placeholder="987 654 321" value={telefono} onChange={(e) => setTelefono(e.target.value)} />
+            </div>
+            {digits.length >= 9 && (
+              <div className="mt-3 max-w-xl">
+                <PhoneVerify telefono={telefono} onVerified={() => void refreshUser().then(() => toast.success("WhatsApp verificado"))} />
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
+      {onLogout && (
+        <Button variant="outline" className="h-11 w-full rounded-xl" onClick={onLogout}>
+          Cerrar sesión
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Mis datos: con backend, los de la cuenta; sin él, la pantalla de ejemplo. */
 export function AccountSettings({ onLogout }: { onLogout?: () => void }) {
+  return USE_MOCKS ? <DemoAccountSettings onLogout={onLogout} /> : <RealAccountSettings onLogout={onLogout} />;
+}
+
+/** Ejemplo (sin backend): perfil, WhatsApp, cumpleaños y qué avisos recibir por cada canal. */
+function DemoAccountSettings({ onLogout }: { onLogout?: () => void }) {
   const { profile } = useDemoRewards();
   const account = DEMO_ACCOUNTS[profile.id];
   const [form, setForm] = useState({ nombre: profile.nombre ?? "", whatsapp: account?.whatsapp ?? "", cumple: account?.cumple ?? "" });

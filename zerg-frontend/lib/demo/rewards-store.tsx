@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { DEMO_PROFILES, applyLiveMissions, applyLiveRules, checkInReward, type DemoProfile, type HistoryEntry, type Reward } from "./rewards-data";
-import { DEMO_SUBSCRIPTIONS, type DemoSubscription } from "./subscriptions-data";
+import { DEMO_SUBSCRIPTIONS, type DemoSubscription, applyLiveRenewalBonus } from "./subscriptions-data";
 import { USE_MOCKS, claimCoupon, getMyCoupons, getMySubscriptions, buyRaffleTickets, getCommunity, getContent, getReferrals, getOffers, getRaffles, loyaltyCheckIn, playGame as playGameApi, quoteCoupon, redeemCouponReward, type GameResult } from "@/lib/api";
 import { applyLiveGames, applyLiveRaffles } from "./games-data";
 import { getLoyaltyRules, useLoyalty } from "@/lib/loyalty";
@@ -10,7 +10,7 @@ import { toast } from "@/components/ui/toast";
 import { apiErrorMessage } from "@/lib/auth-redirect";
 import { useAuth } from "@/hooks/useAuth";
 import { DEMO_REFERRALS, EMPTY_COMMUNITY, applyLiveArticles, applyLiveCommunityRules, applyLiveReferralRules, demoCommunity, toCommunityState, toReferralState, type CommunityState, type ReferralState } from "./community-data";
-import { applyLiveReleases } from "./content-data";
+import { applyLiveOnboarding, applyLiveReleases } from "./content-data";
 import { CODE_OF_DAY, applyLiveOffers, DEMO_COUPONS, SECRET_CODES, couponDiscount, couponUsable, isExpired, type Coupon } from "./offers-data";
 
 // Cupones: con backend (sin NEXT_PUBLIC_USE_MOCKS) son los reales de la cuenta; el resto sigue de ejemplo.
@@ -163,6 +163,8 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
       applyLiveRules(rules);
       applyLiveReferralRules(rules);
       applyLiveCommunityRules(rules);
+      applyLiveOnboarding(rules);
+      applyLiveRenewalBonus(rules.renovacionBonoPct);
       applyLiveGames((rules as unknown as { juegos?: Parameters<typeof applyLiveGames>[0] }).juegos ?? []);
       setRulesLoaded(true);
     });

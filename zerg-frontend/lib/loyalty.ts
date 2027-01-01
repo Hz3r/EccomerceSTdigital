@@ -36,6 +36,8 @@ export interface LoyaltyRules {
   mesesVencimiento: number;
   bonos: { primeraCompra: number; resena: number; whatsapp: number; referidor: number; referido: number };
   referidosMaxMes: number;
+  /** % extra de Zcoins por renovar antes del vencimiento */
+  renovacionBonoPct?: number;
   checkin?: number[];
   rachaMetas?: { dias: number; premio: number }[];
   referidosMetas?: { amigos: number; premio: number }[];

@@ -9,6 +9,7 @@ import { Coins, formatCoins } from "@/components/rewards/coin";
 import { RankBadge } from "@/components/rewards/rank-badge";
 import { formatPrice } from "@/lib/catalog";
 import { ONBOARDING, ONBOARDING_PRIZE } from "@/lib/demo/content-data";
+import { useAuth } from "@/hooks/useAuth";
 import { COIN, RANKS, checkInReward, rankProgress } from "@/lib/demo/rewards-data";
 import { useDemoRewards } from "@/lib/demo/rewards-store";
 import { cn } from "@/lib/utils";
@@ -21,6 +22,7 @@ import { cn } from "@/lib/utils";
  */
 export function ProgressStrip() {
   const { profile, checkIn } = useDemoRewards();
+  const { user } = useAuth();
   const progress = rankProgress(profile.gastoMes);
 
   if (!profile.nombre) {
@@ -54,7 +56,7 @@ export function ProgressStrip() {
 
   // Cliente nuevo: primeros pasos
   if (profile.gastoMes === 0 && profile.historial.length === 0) {
-    const done = new Set(["cuenta", ...(profile.checkInHoy || profile.racha > 0 ? ["checkin"] : [])]);
+    const done = new Set(["cuenta", ...(profile.checkInHoy || profile.racha > 0 ? ["checkin"] : []), ...(user?.telefonoVerificado ? ["whatsapp"] : [])]);
     const pct = Math.round((done.size / ONBOARDING.length) * 100);
     return (
       <section aria-labelledby="pasos-title" className="rounded-3xl border bg-card p-6 md:p-8">
@@ -65,7 +67,13 @@ export function ProgressStrip() {
               Hola, {profile.nombre}. Tus primeros pasos
             </h2>
             <p className="text-sm text-muted-foreground">
-              Complétalos en tu primera semana y llévate una <b className="text-foreground">{ONBOARDING_PRIZE}</b>.
+              {ONBOARDING_PRIZE ? (
+                <>
+                  Complétalos en tu primera semana y llévate una <b className="text-foreground">{ONBOARDING_PRIZE}</b>.
+                </>
+              ) : (
+                "Cada paso suma Zcoins a tu cuenta."
+              )}
             </p>
           </div>
           <p className="text-sm font-semibold tabular-nums">

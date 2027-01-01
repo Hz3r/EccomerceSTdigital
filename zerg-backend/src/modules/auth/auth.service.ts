@@ -6,6 +6,7 @@ import {
   ConflictError,
   UnauthorizedError,
   NotFoundError,
+  BadRequestError,
 } from "../../errors/appError.js";
 import type { RegisterDTO, LoginDTO } from "../../validations/auth.schema.js";
 import { emailVerificationEnabled } from "../../config/security.js";
@@ -171,6 +172,15 @@ export const google = async (credential: string, referido?: unknown) => {
     token,
     status,
   };
+};
+
+/** El cliente cambia su nombre visible. El correo y el WhatsApp solo cambian verificándolos. */
+export const updateProfile = async (userId: string, input: { nombre?: unknown }) => {
+  const nombre = typeof input?.nombre === "string" ? input.nombre.replace(/\s+/g, " ").trim() : "";
+  if (nombre.length < 2 || nombre.length > 60) throw new BadRequestError("Escribe tu nombre (de 2 a 60 letras)");
+  if (/[<>]|https?:|www\./i.test(nombre)) throw new BadRequestError("El nombre no puede llevar enlaces ni símbolos < >");
+  await getPrisma().user.update({ where: { id: userId }, data: { nombre } });
+  return getProfile(userId);
 };
 
 export const getProfile = async (userId: string) => {

@@ -77,6 +77,10 @@ export const getProfile = async (req: AuthRequest, res: Response) => {
   });
 };
 
+export const updateProfile = async (req: AuthRequest, res: Response) => {
+  res.status(200).json({ success: true, message: "Datos guardados", data: await authService.updateProfile(req.user!.userId, req.body ?? {}) });
+};
+
 // La tienda pregunta qué protecciones están activas (captcha y verificación de correo / WhatsApp).
 export const securityConfig = (_req: AuthRequest, res: Response) => {
   res.status(200).json({ success: true, data: publicSecurityConfig() });

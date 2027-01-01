@@ -132,7 +132,7 @@ export function Footer() {
         </div>
         <div className="border-t border-white/10">
           <p className="mx-auto max-w-7xl px-4 py-4 text-xs text-white/50 md:px-6">
-            © {new Date().getFullYear()} {settings.marca.nombre}. Todos los derechos reservados.
+            © <span suppressHydrationWarning>{new Date().getFullYear()}</span> {settings.marca.nombre}. Todos los derechos reservados.
           </p>
         </div>
       </div>
