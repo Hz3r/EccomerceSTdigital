@@ -6,25 +6,26 @@ import { SectionHeader } from "@/components/home/section-header";
 import { cheapestPlan, formatPrice } from "@/lib/catalog";
 import { RELEASES, WATCH } from "@/lib/demo/content-data";
 import { useDemoRewards } from "@/lib/demo/rewards-store";
+import { cn } from "@/lib/utils";
 
 /** "Qué ver esta semana": estrenos por plataforma, cada uno con el plan para verlo. */
-export function WatchThisWeek() {
+export function WatchThisWeek({ page = false }: { page?: boolean }) {
   useDemoRewards();
   if (RELEASES.length === 0) return null;
   return (
-    <section aria-label="Qué ver esta semana" className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6 md:pt-20">
-      <SectionHeader
+    <section aria-label="Qué ver esta semana" className={cn("mx-auto w-full max-w-7xl px-4 md:px-6", !page && "pt-16 md:pt-20")}>
+      {!page && <SectionHeader
         title="Qué ver esta semana"
         subtitle={WATCH.source === "tmdb" ? "Lo más visto de la semana y con qué plan verlo." : WATCH.source === "tvmaze" ? "Series con capítulos nuevos esta semana y con qué plan verlas." : "Los estrenos de la semana y dónde verlos."}
-        href={WATCH.active ? "/donde-ver" : undefined}
-        linkLabel="Buscar un título"
+        href="/que-ver"
+        linkLabel="Ver todo"
         className="mb-6"
-      />
-      <ul className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 lg:grid-cols-6">
+      />}
+      <ul className={page ? "grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6" : "-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 lg:grid-cols-6"}>
         {RELEASES.map((release) => {
           const plan = cheapestPlan(release.product);
           return (
-            <li key={release.id} className="w-44 shrink-0 snap-start md:w-auto">
+            <li key={release.id} className={page ? "min-w-0" : "w-44 shrink-0 snap-start md:w-auto"}>
               <Link
                 href={`/product/${release.product.slug}`}
                 className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-card card-lift focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"

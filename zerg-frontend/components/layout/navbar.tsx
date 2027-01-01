@@ -4,27 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Heart,
-  KeyRound,
   LayoutGrid,
-  LogOut,
   Menu,
-  Package,
   ShoppingCart,
   Tag,
   User,
   Zap,
-  Coins,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
@@ -32,17 +19,16 @@ import { CategoryIcon } from "@/components/product/category-icon";
 import { SearchBox } from "@/components/layout/search-box";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { RewardsNav } from "@/components/rewards/rewards-nav";
+import { AccountMenu } from "@/components/layout/account-menu";
 import { DesktopMenu, MobileAccordion, MobileMenuItem, resolveMenu } from "@/components/layout/nav-menu";
 import { useSite } from "@/hooks/useSiteSettings";
 import { useAuth } from "@/hooks/useAuth";
 import { useCart } from "@/hooks/useCart";
 import { useDemoRewards } from "@/lib/demo/rewards-store";
-import { WATCH } from "@/lib/demo/content-data";
-import { assetUrl } from "@/lib/site-settings";
 import { cn } from "@/lib/utils";
 
 const HEADER_LINKS = [
-  { href: "/recompensas", label: "Recompensas" },
+  { href: "/que-ver", label: "Qué ver" },
   { href: "/novedades", label: "Novedades" },
 ];
 
@@ -171,11 +157,11 @@ export function Navbar() {
         <Logo className="h-8 md:h-9" priority />
         {/* Accesos junto al logo: las secciones que no están en la fila de categorías */}
         <nav aria-label="Secciones" className="ml-3 hidden items-center gap-1 xl:flex">
-          {[...HEADER_LINKS, ...(WATCH.active ? [{ href: "/donde-ver", label: "¿Dónde verlo?" }] : [])].map((l) => (
+          {HEADER_LINKS.map((l) => (
             <Link
               key={l.href}
               href={l.href}
-              aria-current={pathname.startsWith(l.href) ? "page" : undefined}
+              aria-current={pathname.startsWith(l.href) || (l.href === "/que-ver" && pathname.startsWith("/donde-ver")) ? "page" : undefined}
               className={cn(
                 "rounded-lg px-2.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                 pathname.startsWith(l.href) ? "text-foreground" : "text-muted-foreground"
@@ -203,53 +189,8 @@ export function Navbar() {
           <RewardsNav />
           {user && <NotificationBell />}
           {!isLoading &&
-            (user ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger render={<Button variant="ghost" size="icon-lg" className="rounded-full" />}>
-                  <Avatar size="sm">
-                    <AvatarImage src={assetUrl(user.avatarUrl)} alt={user.nombre} />
-                    <AvatarFallback className="bg-brand text-brand-ink font-semibold">
-                      {user.nombre.charAt(0).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52">
-                  <div className="px-2 py-1.5">
-                    <p className="text-sm font-medium">{user.nombre}</p>
-                    <p className="text-xs text-muted-foreground">{user.email}</p>
-                  </div>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem render={<Link href="/account" />}>
-                    <Package className="size-4" />
-                    Mis pedidos
-                  </DropdownMenuItem>
-                  <DropdownMenuItem render={<Link href="/account?tab=suscripciones" />}>
-                    <KeyRound className="size-4" />
-                    Mis accesos
-                  </DropdownMenuItem>
-                  <DropdownMenuItem render={<Link href="/recompensas" />}>
-                    <Coins className="size-4" />
-                    Recompensas
-                  </DropdownMenuItem>
-                  <DropdownMenuItem render={<Link href="/account?tab=favoritos" />}>
-                    <Heart className="size-4" />
-                    Favoritos
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem variant="destructive" onClick={logout}>
-                    <LogOut className="size-4" />
-                    Cerrar sesión
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : demoName ? (
-              <Link
-                href="/account"
-                aria-label={`Mi cuenta (${demoName})`}
-                className="flex size-9 items-center justify-center rounded-full bg-brand text-sm font-semibold text-brand-ink ring-2 ring-transparent transition hover:ring-brand/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              >
-                {demoName.charAt(0).toUpperCase()}
-              </Link>
+            (user || demoName ? (
+              <AccountMenu user={user} onLogout={user ? logout : undefined} />
             ) : (
               <>
                 <Button
