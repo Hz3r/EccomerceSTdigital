@@ -12,6 +12,8 @@ interface WatchState {
   activo: boolean
   error: string
   region: string
+  fuente: "tmdb" | "tvmaze"
+  series: { activo: boolean; error: string }
   modo: "manual" | "auto"
   actualizadoEn: string | null
   items: { id: string; titulo: string; tipo: string; poster: string | null; plataformas: string[]; producto: string | null; oculto: boolean }[]
@@ -48,7 +50,7 @@ export function WatchAdmin({ products }: { products: { id: string; nombre: strin
       setState(res.data.data)
       toast.success(res.data.message)
     } catch (err) {
-      toast.error(message(err, "No se pudo conectar con TMDB"))
+      toast.error(message(err, "No se pudo actualizar"))
       api.get("/watch/admin").then((res) => setState(res.data.data)).catch(() => {})
     } finally {
       setBusy("")
@@ -56,6 +58,7 @@ export function WatchAdmin({ products }: { products: { id: string; nombre: strin
   }
 
   if (!state) return null
+  const ok = state.fuente === "tvmaze" ? !state.series.error : state.activo
   const hidden = state.items.filter((i) => i.oculto).map((i) => i.id)
   const shown = state.items.filter((i) => !i.oculto && i.producto).length
   const mapa = Object.fromEntries(state.proveedores.filter((p) => p.elegido).map((p) => [String(p.id), p.elegido]))
@@ -65,9 +68,9 @@ export function WatchAdmin({ products }: { products: { id: string; nombre: strin
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold">Estrenos automáticos y buscador “¿Dónde verlo?”</h2>
-          <p className="text-sm text-muted-foreground">Con la conexión a TMDB, la portada muestra lo más visto de la semana y la tienda ofrece el buscador. Sin ella, todo sigue con los estrenos cargados a mano.</p>
+          <p className="text-sm text-muted-foreground">En automático, la portada se llena sola. Sin clave de TMDB usa TVmaze (gratis): las series con capítulos nuevos esta semana. Con clave de TMDB suma películas, disponibilidad en Perú y el buscador.</p>
         </div>
-        {state.configurado && (
+        {(state.configurado || state.modo === "auto") && (
           <Button variant="outline" size="sm" disabled={busy !== ""} onClick={refresh}>
             {busy === "refresh" ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
             Actualizar ahora
@@ -75,17 +78,19 @@ export function WatchAdmin({ products }: { products: { id: string; nombre: strin
         )}
       </div>
 
-      <p className={cn("flex items-start gap-2 rounded-xl border px-3 py-2 text-sm", state.activo ? "border-emerald-500/40 bg-emerald-500/10" : "border-amber-500/40 bg-amber-500/10")}>
-        {state.activo ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" /> : <CircleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" />}
+      <p className={cn("flex items-start gap-2 rounded-xl border px-3 py-2 text-sm", ok ? "border-emerald-500/40 bg-emerald-500/10" : "border-amber-500/40 bg-amber-500/10")}>
+        {ok ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" /> : <CircleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" />}
         <span>
-          {!state.configurado ? (
+          {state.fuente === "tvmaze" ? (
             <>
-              <b>Sin conexión con TMDB.</b> Falta la variable <code>TMDB_API_KEY</code> en el backend. El buscador no se muestra en la tienda y los estrenos son los manuales.
+              <b>Fuente: TVmaze</b> (solo series, sin costo).{" "}
+              {state.series.error ? <>Último intento: {state.series.error}; la portada conserva lo último guardado. </> : state.actualizadoEn ? <>Última actualización: {new Date(state.actualizadoEn).toLocaleString("es-PE", { dateStyle: "medium", timeStyle: "short" }).replace(/\.$/, "")}. </> : null}
+              El buscador “¿Dónde verlo?” sigue oculto: necesita la clave de TMDB (<code>TMDB_API_KEY</code>).
             </>
           ) : state.activo ? (
             <>
               <b>Conectado a TMDB</b> (región {state.region}). El buscador está visible en la tienda.
-              {state.actualizadoEn && <> Última actualización: {new Date(state.actualizadoEn).toLocaleString("es-PE", { dateStyle: "medium", timeStyle: "short" })}.</>}
+              {state.actualizadoEn && <> Última actualización: {new Date(state.actualizadoEn).toLocaleString("es-PE", { dateStyle: "medium", timeStyle: "short" }).replace(/\.$/, "")}.</>}
             </>
           ) : (
             <>
@@ -100,11 +105,11 @@ export function WatchAdmin({ products }: { products: { id: string; nombre: strin
         {(
           [
             ["manual", "Manual", "Los estrenos que cargas abajo, en el orden que elijas."],
-            ["auto", "Automático", "Lo más visto de la semana según TMDB, solo títulos que se ven con un producto tuyo. Si no hay ninguno, se usan los manuales."],
+            ["auto", "Automático", state.fuente === "tvmaze" ? "Series con capítulos nuevos esta semana según TVmaze, solo las de plataformas que vendes. Si no hay ninguna, se usan los manuales." : "Lo más visto de la semana según TMDB, solo títulos que se ven con un producto tuyo. Si no hay ninguno, se usan los manuales."],
           ] as const
         ).map(([value, label, hint]) => (
-          <label key={value} className={cn("flex cursor-pointer items-start gap-3 rounded-xl border p-3", state.modo === value && "border-primary bg-primary/5", value === "auto" && !state.configurado && "cursor-not-allowed opacity-60")}>
-            <input type="radio" name="watch-modo" className="mt-1" checked={state.modo === value} disabled={value === "auto" && !state.configurado} onChange={() => save({ modo: value }, value === "auto" ? "Estrenos en automático" : "Estrenos en manual")} />
+          <label key={value} className={cn("flex cursor-pointer items-start gap-3 rounded-xl border p-3", state.modo === value && "border-primary bg-primary/5", false)}>
+            <input type="radio" name="watch-modo" className="mt-1" checked={state.modo === value} onChange={() => save({ modo: value }, value === "auto" ? "Estrenos en automático" : "Estrenos en manual")} />
             <span>
               <span className="block text-sm font-semibold">{label}</span>
               <span className="block text-xs text-muted-foreground">{hint}</span>
@@ -117,17 +122,17 @@ export function WatchAdmin({ products }: { products: { id: string; nombre: strin
         <div>
           <h3 className="text-sm font-semibold">Títulos de la semana</h3>
           <p className="text-xs text-muted-foreground">
-            {shown} de {state.items.length} se ven con un producto tuyo y saldrían en la portada (máximo 12). Oculta los que no quieras mostrar.
+            {shown} se ven con un producto tuyo y saldrían en la portada (máximo 12). Oculta los que no quieras mostrar.
           </p>
           <ul className="mt-2 divide-y rounded-xl border">
             {state.items.map((item) => (
               <li key={item.id} className={cn("flex items-center gap-3 px-3 py-2 text-sm", item.oculto && "opacity-50")}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- miniatura de TMDB */}
+                {/* eslint-disable-next-line @next/next/no-img-element -- miniatura de la fuente */}
                 {item.poster ? <img src={item.poster} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-12 w-8 shrink-0 rounded object-cover" /> : <span className="h-12 w-8 shrink-0 rounded bg-muted" />}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{item.titulo}</span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {item.tipo} · {item.plataformas.length > 0 ? item.plataformas.join(", ") : `sin plataforma en ${state.region}`}
+                    {item.tipo} · {item.plataformas.length > 0 ? item.plataformas.join(", ") : "sin plataforma"}
                   </span>
                 </span>
                 <span className={cn("hidden shrink-0 text-xs sm:block", item.producto ? "font-medium text-emerald-700 dark:text-emerald-400" : "text-muted-foreground")}>{item.producto ?? "No se vende"}</span>

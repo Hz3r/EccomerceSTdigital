@@ -183,6 +183,7 @@ Opcional. Sin `TMDB_API_KEY` todo queda apagado: la portada usa los estrenos man
 | `TMDB_LANGUAGE` | Idioma de títulos y sinopsis (por defecto `es-PE`) |
 | `WATCH_SEARCH_LIMIT` | Búsquedas por minuto y por IP (por defecto 30) |
 
+- **Sin clave, TVmaze:** el modo automático usa `api.tvmaze.com/schedule/web` (gratis, sin clave): series con capítulos nuevos en los últimos 7 días y la plataforma que las emite, no la disponibilidad por país. Licencia CC BY-SA: la tienda muestra el crédito con enlace a TVmaze. El buscador no funciona con esta fuente.
 - **Estrenos:** `/trending/all/week` más las plataformas de cada título en la región; se guarda cada ~24 h (`watchSnapshot`). En modo automático la portada muestra solo los títulos que se ven con un producto activo; si no hay ninguno, o TMDB falla, usa lo último guardado o los manuales.
 - **Plataforma → producto:** por nombre ("Disney Plus" → "Disney+ Premium"), con corrección desde el panel (Novedades).
 - **Buscador:** `GET /api/watch/search?q=` (caché de 24 h en memoria). `GET /api/articles` devuelve `dondeVer`, que es `true` solo si la última llamada a TMDB funcionó.

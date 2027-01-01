@@ -24,7 +24,7 @@ export interface Release {
 }
 
 /** Con backend: si el buscador "¿Dónde verlo?" está disponible y si los estrenos vienen de TMDB. */
-export const WATCH = { active: false, auto: false };
+export const WATCH: { active: boolean; auto: boolean; source: "" | "tmdb" | "tvmaze" } = { active: false, auto: false, source: "" };
 
 const release = (id: string, titulo: string, tipo: Release["tipo"], genero: string, dia: string, nota: string, slug: string, from: string, to: string): Release => ({
   id, titulo, tipo, genero, dia, nota, product: find(slug), from, to,
@@ -85,7 +85,8 @@ const TYPE_COLORS: Record<Release["tipo"], [string, string]> = {
 
 export function applyLiveReleases(list: { id: string; titulo: string; tipo: string; genero: string; dia: string; nota: string; product: Product; poster?: string | null; fuente?: string }[], dondeVer = false) {
   WATCH.active = dondeVer;
-  WATCH.auto = list.some((r) => r.fuente === "tmdb");
+  WATCH.source = list.some((r) => r.fuente === "tmdb") ? "tmdb" : list.some((r) => r.fuente === "tvmaze") ? "tvmaze" : "";
+  WATCH.auto = WATCH.source !== "";
   RELEASES.splice(
     0,
     RELEASES.length,

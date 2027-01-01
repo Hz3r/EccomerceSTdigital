@@ -15,7 +15,7 @@ export function WatchThisWeek() {
     <section aria-label="Qué ver esta semana" className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6 md:pt-20">
       <SectionHeader
         title="Qué ver esta semana"
-        subtitle={WATCH.auto ? "Lo más visto de la semana y con qué plan verlo." : "Los estrenos de la semana y dónde verlos."}
+        subtitle={WATCH.source === "tmdb" ? "Lo más visto de la semana y con qué plan verlo." : WATCH.source === "tvmaze" ? "Series con capítulos nuevos esta semana y con qué plan verlas." : "Los estrenos de la semana y dónde verlos."}
         href={WATCH.active ? "/donde-ver" : undefined}
         linkLabel="Buscar un título"
         className="mb-6"
@@ -45,7 +45,7 @@ export function WatchThisWeek() {
                   </span>
                   <span className="relative">
                     <span className="text-[10px] font-bold tracking-widest uppercase opacity-80">
-                      {release.tipo} · {release.genero}
+                      {[release.tipo, release.genero].filter(Boolean).join(" · ")}
                     </span>
                     <span className="mt-0.5 block text-lg leading-tight font-black tracking-tight text-balance drop-shadow">{release.titulo}</span>
                   </span>
@@ -65,7 +65,16 @@ export function WatchThisWeek() {
           );
         })}
       </ul>
-      {WATCH.auto && <p className="mt-3 text-[11px] text-muted-foreground">Datos de TMDB. Disponibilidad según JustWatch; puede variar.</p>}
+      {WATCH.source === "tmdb" && <p className="mt-3 text-[11px] text-muted-foreground">Datos de TMDB. Disponibilidad según JustWatch; puede variar.</p>}
+      {WATCH.source === "tvmaze" && (
+        <p className="mt-3 text-[11px] text-muted-foreground">
+          Datos de{" "}
+          <a href="https://www.tvmaze.com" target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-2 hover:text-foreground">
+            TVmaze
+          </a>{" "}
+          (CC BY-SA). La disponibilidad puede variar según el país.
+        </p>
+      )}
     </section>
   );
 }

@@ -1,9 +1,11 @@
 import { getPrisma } from "../../config/database.js";
 import { BadRequestError } from "../../errors/appError.js";
 import { REGION, configured, image, status as tmdbStatus, tmdb } from "./tmdb.js";
+import { status as tvmazeStatus, webSchedule } from "./tvmaze.js";
 
-// "¿Dónde verlo?" y estrenos automáticos. Los datos vienen de TMDB; las plataformas, de JustWatch
-// (a través de TMDB). Cada plataforma se enlaza con el producto de la tienda que la vende.
+// "¿Dónde verlo?" y estrenos automáticos. Cada plataforma se enlaza con el producto de la tienda que la vende.
+// - Con clave de TMDB: películas y series más vistas, con su disponibilidad en la región (JustWatch), y el buscador.
+// - Sin clave: TVmaze, gratis. Solo las series con capítulos nuevos esta semana y la plataforma que las emite.
 
 const SETTINGS_KEY = "watch";
 const SNAPSHOT_KEY = "watchSnapshot";
@@ -18,7 +20,10 @@ interface TmdbProvider { provider_id: number; provider_name: string; logo_path?:
 interface TmdbProviders { results?: Record<string, { link?: string; flatrate?: TmdbProvider[]; free?: TmdbProvider[]; ads?: TmdbProvider[]; rent?: TmdbProvider[]; buy?: TmdbProvider[] }> }
 
 export interface Provider { id: number; nombre: string; logo: string | null }
-interface SnapshotItem { id: string; media: Media; titulo: string; genero: string; anio: string; nota: number; poster: string | null; proveedores: Provider[] }
+interface SnapshotItem { id: string; media: Media; titulo: string; genero: string; anio: string; nota: number; poster: string | null; proveedores: Provider[]; etiqueta?: string }
+type Source = "tmdb" | "tvmaze";
+/** De dónde salen los estrenos automáticos: TMDB si hay clave; si no, TVmaze. */
+export const source = (): Source => (configured() ? "tmdb" : "tvmaze");
 interface Settings { modo: "manual" | "auto"; ocultos: string[]; mapa: Record<string, string> }
 
 // ==================== Ajustes ====================
@@ -33,7 +38,7 @@ export async function settings(): Promise<Settings> {
   const s = await read<Settings>(SETTINGS_KEY, { modo: "manual", ocultos: [], mapa: {} });
   return { modo: s.modo === "auto" ? "auto" : "manual", ocultos: Array.isArray(s.ocultos) ? s.ocultos.map(String) : [], mapa: s.mapa && typeof s.mapa === "object" ? s.mapa : {} };
 }
-const snapshot = () => read<{ items: SnapshotItem[]; actualizadoEn: string | null }>(SNAPSHOT_KEY, { items: [], actualizadoEn: null });
+const snapshot = () => read<{ items: SnapshotItem[]; actualizadoEn: string | null; fuente?: Source }>(SNAPSHOT_KEY, { items: [], actualizadoEn: null });
 
 // ==================== Plataforma → producto ====================
 
@@ -90,10 +95,59 @@ const activeProducts = () => getPrisma().product.findMany({ where: { isActivo: t
 
 // ==================== Estrenos automáticos ====================
 
+// TVmaze da los géneros en inglés
+const GENRES: Record<string, string> = { Action: "Acción", Adventure: "Aventura", Anime: "Anime", Children: "Infantil", Comedy: "Comedia", Crime: "Crimen", Drama: "Drama", Family: "Familiar", Fantasy: "Fantasía", History: "Historia", Horror: "Terror", Music: "Música", Mystery: "Misterio", Romance: "Romance", "Science-Fiction": "Ciencia ficción", Sports: "Deportes", Supernatural: "Sobrenatural", Thriller: "Suspenso", War: "Bélico", Western: "Western" };
+// Los ids de plataforma de TVmaze van aparte de los de TMDB en el mapa del panel
+const TVMAZE_OFFSET = 1_000_000;
+const MAX_SNAPSHOT = 60;
+
+/** Series con capítulos nuevos en los últimos 7 días, las más populares primero y los estrenos por delante. */
+async function refreshTvmaze(now = Date.now()) {
+  const shows = new Map<number, { item: SnapshotItem; score: number }>();
+  let failures = 0;
+  for (let back = 0; back < 7; back++) {
+    const date = new Date(now - back * DAY).toISOString().slice(0, 10);
+    const episodes = await webSchedule(date).catch((err) => {
+      // Un día suelto que falle no invalida la semana; si no llega ninguno, sí
+      if (++failures === 7) throw err;
+      return [];
+    });
+    for (const ep of episodes) {
+      const show = ep._embedded?.show;
+      // YouTube es gratis: sus series no se ven "con" YouTube Premium
+      if (!show?.webChannel?.name || !show.name || /^youtube/i.test(show.webChannel.name)) continue;
+      const first = ep.number === 1;
+      const etiqueta = first && ep.season === 1 ? "Estreno" : first ? `Temporada ${ep.season}` : "Nuevos capítulos";
+      // Empujón pequeño: un estreno sube, pero no pasa por delante de una serie mucho más vista
+      const bonus = etiqueta === "Estreno" ? 8 : first ? 5 : 0;
+      const known = shows.get(show.id);
+      if (known && known.score >= (show.weight ?? 0) + bonus) continue;
+      shows.set(show.id, {
+        score: (show.weight ?? 0) + bonus,
+        item: {
+          id: `tvm-${show.id}`,
+          media: "tv",
+          titulo: show.name.slice(0, 80),
+          genero: GENRES[show.genres?.[0] ?? ""] ?? "",
+          anio: (show.premiered ?? "").slice(0, 4),
+          nota: Math.round((show.rating?.average ?? 0) * 10) / 10,
+          poster: show.image?.medium?.startsWith("https://") ? show.image.medium : null,
+          proveedores: [{ id: TVMAZE_OFFSET + show.webChannel.id, nombre: cleanProvider(show.webChannel.name), logo: null }],
+          etiqueta,
+        },
+      });
+    }
+  }
+  const items = [...shows.values()].sort((a, b) => b.score - a.score).slice(0, MAX_SNAPSHOT).map((s) => s.item);
+  await write(SNAPSHOT_KEY, { items, actualizadoEn: new Date().toISOString(), fuente: "tvmaze" });
+  return items.length;
+}
+
 let refreshing: Promise<number> | null = null;
-/** Guarda lo más visto de la semana con sus plataformas. Si TMDB falla, queda lo último guardado. */
+/** Guarda los títulos de la semana con sus plataformas. Si la fuente falla, queda lo último guardado. */
 export function refreshTrending(): Promise<number> {
   refreshing ??= (async () => {
+    if (source() === "tvmaze") return refreshTvmaze();
     const [week, movieGenres, tvGenres] = await Promise.all([
       tmdb<{ results: TmdbTitle[] }>("/trending/all/week", {}, 3_600_000),
       tmdb<{ genres: { id: number; name: string }[] }>("/genre/movie/list", {}, 7 * DAY),
@@ -116,7 +170,7 @@ export function refreshTrending(): Promise<number> {
         proveedores: incluido,
       });
     }
-    await write(SNAPSHOT_KEY, { items, actualizadoEn: new Date().toISOString() });
+    await write(SNAPSHOT_KEY, { items, actualizadoEn: new Date().toISOString(), fuente: "tmdb" });
     return items.length;
   })().finally(() => (refreshing = null));
   return refreshing;
@@ -124,17 +178,18 @@ export function refreshTrending(): Promise<number> {
 
 /** Para el trabajo periódico: actualiza si lo guardado tiene más de 20 horas. */
 export async function refreshIfStale(now = Date.now()) {
-  if (!configured()) return 0;
-  const { actualizadoEn } = await snapshot();
-  if (actualizadoEn && now - new Date(actualizadoEn).getTime() < 20 * 3_600_000) return 0;
+  // TVmaze solo se consulta si la portada lo usa
+  if (source() === "tvmaze" && (await settings()).modo !== "auto") return 0;
+  const { actualizadoEn, fuente } = await snapshot();
+  if (fuente === source() && actualizadoEn && now - new Date(actualizadoEn).getTime() < 20 * 3_600_000) return 0;
   return refreshTrending();
 }
 
 /** Estrenos automáticos para la portada: solo títulos que se ven con algo que la tienda vende. null = usar los manuales. */
 export async function autoReleases() {
   const config = await settings();
-  if (config.modo !== "auto" || !configured()) return null;
-  const { items } = await snapshot();
+  if (config.modo !== "auto") return null;
+  const { items, fuente = "tmdb" } = await snapshot();
   if (items.length === 0) return null;
   const products = await activeProducts();
   const hidden = new Set(config.ocultos);
@@ -142,11 +197,11 @@ export async function autoReleases() {
     if (hidden.has(item.id)) return [];
     const product = item.proveedores.map((p) => matchProduct(p, products, config.mapa)).find(Boolean);
     if (!product) return [];
-    return [{ id: item.id, titulo: item.titulo, tipo: item.media === "movie" ? "Película" : "Serie", genero: item.genero, dia: "", nota: [item.anio, item.nota > 0 ? `★ ${item.nota.toFixed(1)}` : ""].filter(Boolean).join(" · "), poster: item.poster, fuente: "tmdb", product }];
+    return [{ id: item.id, titulo: item.titulo, tipo: item.media === "movie" ? "Película" : "Serie", genero: item.genero, dia: "", nota: [item.anio, item.nota > 0 ? `★ ${item.nota.toFixed(1)}` : ""].filter(Boolean).join(" · "), poster: item.poster, fuente, etiqueta: item.etiqueta, product }];
   });
   // La portada los muestra de seis en seis: con 7 u 11 quedaría una fila a medias
   const count = list.length >= MAX_RELEASES ? MAX_RELEASES : list.length >= 6 ? 6 : list.length;
-  return list.length > 0 ? list.slice(0, count).map((r, i) => ({ ...r, dia: `Top ${i + 1}` })) : null;
+  return list.length > 0 ? list.slice(0, count).map(({ etiqueta, ...r }, i) => ({ ...r, dia: etiqueta ?? `Top ${i + 1}` })) : null;
 }
 
 // ==================== Buscador ====================
@@ -204,18 +259,20 @@ export function storeStatus(now = Date.now()) {
 
 export async function adminState() {
   const [config, snap, products] = await Promise.all([settings(), snapshot(), activeProducts()]);
-  const proveedores = new Map<number, Provider>();
-  for (const item of snap.items) for (const p of item.proveedores) proveedores.set(p.id, p);
+  const rows = snap.items.map((item) => ({ item, product: item.proveedores.map((p) => matchProduct(p, products, config.mapa)).find(Boolean) }));
+  // Primero lo que se vende; de lo demás, una muestra para poder enlazar su plataforma
+  const listed = [...rows.filter((r) => r.product), ...rows.filter((r) => !r.product).slice(0, 12)];
   return {
     ...(await checkedStatus()),
+    fuente: source(),
+    series: tvmazeStatus(),
     region: REGION(),
     modo: config.modo,
-    actualizadoEn: snap.actualizadoEn,
-    items: snap.items.map((item) => {
-      const product = item.proveedores.map((p) => matchProduct(p, products, config.mapa)).find(Boolean);
+    actualizadoEn: snap.fuente === undefined || snap.fuente === source() ? snap.actualizadoEn : null,
+    items: listed.map(({ item, product }) => {
       return { id: item.id, titulo: item.titulo, tipo: item.media === "movie" ? "Película" : "Serie", poster: item.poster, plataformas: item.proveedores.map((p) => p.nombre), producto: product ? product.nombre : null, oculto: config.ocultos.includes(item.id) };
     }),
-    proveedores: [...proveedores.values()]
+    proveedores: [...new Map(listed.flatMap(({ item }) => item.proveedores.map((p) => [p.id, p] as const))).values()]
       .sort((a, b) => a.nombre.localeCompare(b.nombre))
       .map((p) => ({ ...p, elegido: config.mapa[String(p.id)] ?? "", automatico: matchProduct(p, products, {})?.nombre ?? null })),
   };
@@ -227,12 +284,11 @@ export async function adminUpdate(input: unknown) {
   const next: Settings = { ...current };
   if (body.modo !== undefined) {
     if (body.modo !== "manual" && body.modo !== "auto") throw new BadRequestError("Elige el modo manual o automático");
-    if (body.modo === "auto" && !configured()) throw new BadRequestError("Falta la clave de TMDB (TMDB_API_KEY) para el modo automático");
     next.modo = body.modo;
   }
   if (body.ocultos !== undefined) {
     if (!Array.isArray(body.ocultos)) throw new BadRequestError("Lista de ocultos inválida");
-    next.ocultos = [...new Set(body.ocultos.map(String).filter((id) => /^(movie|tv)-\d+$/.test(id)))].slice(0, 200);
+    next.ocultos = [...new Set(body.ocultos.map(String).filter((id) => /^(movie|tv|tvm)-\d+$/.test(id)))].slice(0, 200);
   }
   if (body.mapa !== undefined) {
     if (!body.mapa || typeof body.mapa !== "object") throw new BadRequestError("Mapa de plataformas inválido");
@@ -244,5 +300,10 @@ export async function adminUpdate(input: unknown) {
     );
   }
   await write(SETTINGS_KEY, next);
+  // Al pasar a automático sin nada guardado de la fuente actual, se trae ya
+  if (next.modo === "auto" && current.modo !== "auto") {
+    const snap = await snapshot();
+    if (snap.items.length === 0 || snap.fuente !== source()) await refreshTrending().catch(() => 0);
+  }
   return adminState();
 }

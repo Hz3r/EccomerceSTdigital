@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockPrisma } from "../../../test/mocks/prisma.mock.js";
 import * as watch from "../watch.service.js";
 import { clearCache, resetState } from "../tmdb.js";
+import { resetState as resetTvmaze } from "../tvmaze.js";
 
 const products = [
   { id: "p-netflix", nombre: "Netflix Premium", isActivo: true },
@@ -28,6 +29,9 @@ const routes: Record<string, unknown> = {
   "/tv/4/watch/providers": { results: { PE: { flatrate: [{ provider_id: 350, provider_name: "Apple TV Plus" }] } } },
   "/search/multi": { results: [{ id: 1, media_type: "movie", title: "Dune", release_date: "2026-03-01", overview: "Arena.", poster_path: "/dune.jpg" }, { id: 9, media_type: "person", name: "Dune Actor" }, { id: 4, media_type: "tv", name: "Serie de Apple" }] },
 };
+// TVmaze simulado: capítulos por día
+const show = (id: number, name: string, channel: [number, string] | null, weight: number) => ({ id, name, genres: ["Science-Fiction"], premiered: "2024-05-01", weight, rating: { average: 8.14 }, image: { medium: `https://static.tvmaze.com/${id}.jpg` }, webChannel: channel && { id: channel[0], name: channel[1] } });
+let schedule: Record<string, unknown[]> = {};
 let calls: string[] = [];
 let fail = 0;
 
@@ -38,10 +42,13 @@ beforeEach(() => {
   fail = 0;
   clearCache();
   resetState();
+  resetTvmaze();
+  schedule = {};
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     const u = new URL(url);
     calls.push(u.pathname.replace("/3", "") + (u.searchParams.get("query") ? `?q=${u.searchParams.get("query")}` : ""));
     if (fail) return { ok: false, status: fail, json: async () => ({}) };
+    if (u.pathname === "/schedule/web") return { ok: true, status: 200, json: async () => schedule[u.searchParams.get("date") ?? ""] ?? [] };
     return { ok: true, status: 200, json: async () => routes[u.pathname.replace("/3", "")] ?? { results: [] } };
   }));
   const store: Record<string, unknown> = {};
@@ -73,10 +80,8 @@ describe("plataforma → producto", () => {
 });
 
 describe("estrenos automáticos", () => {
-  it("en modo manual o sin clave no hay automáticos", async () => {
+  it("en modo manual no hay automáticos", async () => {
     expect(await watch.autoReleases()).toBeNull();
-    delete process.env.TMDB_API_KEY;
-    await expect(watch.adminUpdate({ modo: "auto" })).rejects.toThrow(/TMDB_API_KEY/);
   });
   it("guarda la semana y muestra solo lo que se ve con un producto de la tienda", async () => {
     expect(await watch.refreshTrending()).toBe(3);
@@ -144,5 +149,58 @@ describe("buscador", () => {
     fail = 0;
     watch.storeStatus(Date.now() + 6 * 60_000);
     await vi.waitFor(() => expect(watch.status().activo).toBe(true));
+  });
+});
+
+describe("sin clave de TMDB: series de la semana con TVmaze", () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 24 * 3_600_000).toISOString().slice(0, 10);
+  beforeEach(() => {
+    delete process.env.TMDB_API_KEY;
+    schedule = {
+      [today]: [
+        { season: 2, number: 4, _embedded: { show: show(1, "Serie de Netflix", [1, "Netflix"], 99) } },
+        { season: 1, number: 1, _embedded: { show: show(2, "Estreno de Disney", [287, "Disney+"], 80) } },
+        { season: 5, number: 2, _embedded: { show: show(3, "Serie china", [67, "Tencent QQ"], 100) } },
+        { season: 1, number: 3, _embedded: { show: show(4, "Sin plataforma", null, 100) } },
+      ],
+      [yesterday]: [
+        { season: 2, number: 3, _embedded: { show: show(1, "Serie de Netflix", [1, "Netflix"], 99) } },
+        { season: 3, number: 1, _embedded: { show: show(5, "Vuelve en Max", [329, "HBO Max"], 70) } },
+      ],
+    };
+  });
+
+  it("el modo automático funciona sin clave y trae la semana al activarlo", async () => {
+    expect(watch.source()).toBe("tvmaze");
+    const state = await watch.adminUpdate({ modo: "auto" });
+    expect(calls.filter((c) => c === "/schedule/web").length).toBe(7);
+    expect(state).toMatchObject({ fuente: "tvmaze", modo: "auto", configurado: false, series: { activo: true } });
+    const list = (await watch.autoReleases())!;
+    // Solo lo que se vende, lo más visto primero; el estreno lleva un empujón pequeño
+    expect(list.map((r) => [r.titulo, r.dia, r.product.id])).toEqual([
+      ["Serie de Netflix", "Nuevos capítulos", "p-netflix"],
+      ["Estreno de Disney", "Estreno", "p-disney"],
+      ["Vuelve en Max", "Temporada 3", "p-max"],
+    ]);
+    expect(list[1]).toMatchObject({ tipo: "Serie", genero: "Ciencia ficción", nota: "2024 · ★ 8.1", fuente: "tvmaze", poster: "https://static.tvmaze.com/2.jpg" });
+  });
+
+  it("el panel puede ocultar una serie y enlazar una plataforma que no se empareja sola", async () => {
+    const state = await watch.adminUpdate({ modo: "auto" });
+    const tencent = state.proveedores.find((p) => p.nombre === "Tencent QQ")!;
+    expect(tencent.automatico).toBeNull();
+    await watch.adminUpdate({ ocultos: ["tvm-1"], mapa: { [String(tencent.id)]: "p-prime" } });
+    expect((await watch.autoReleases())!.map((r) => r.titulo)).toEqual(["Serie china", "Estreno de Disney", "Vuelve en Max"]);
+  });
+
+  it("en manual no consulta a TVmaze, y si TVmaze cae queda lo último guardado", async () => {
+    expect(await watch.refreshIfStale()).toBe(0);
+    expect(calls).toEqual([]);
+    await watch.adminUpdate({ modo: "auto" });
+    fail = 500;
+    await expect(watch.refreshTrending()).rejects.toThrow(/TVmaze respondió 500/);
+    expect((await watch.autoReleases())!.length).toBe(3);
+    expect((await watch.adminState()).series).toMatchObject({ activo: false, error: "TVmaze respondió 500" });
   });
 });
