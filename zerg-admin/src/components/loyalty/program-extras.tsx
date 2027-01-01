@@ -189,7 +189,7 @@ export function ProgramExtras<T extends ExtraRules>({ draft, set }: { draft: T; 
         </p>
       </Section>
 
-      <Section title="Regalos por antigüedad" description="Se cuentan los meses desde la primera compra recibida. Un cliente antiguo recibe de golpe todos los que ya cumplió, la primera vez que entra.">
+      <Section title="Regalos por antigüedad" description="Se cuentan los meses desde la primera compra recibida. Cada vez se paga solo el hito más alto alcanzado: un cliente antiguo recibe uno, no todos los anteriores.">
         <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {antiguedad.map((hito, i) => (
             <div key={i} className="grid grid-cols-2 gap-2 rounded-xl border p-3">
@@ -199,7 +199,7 @@ export function ProgramExtras<T extends ExtraRules>({ draft, set }: { draft: T; 
           ))}
         </div>
         <p className="text-xs text-muted-foreground">
-          Total para un cliente que pase todos los hitos: {fmt(antiguedad.reduce((sum, h) => sum + h.premio, 0))} {coin} ({soles(antiguedad.reduce((sum, h) => sum + h.premio, 0))}).
+          Total para un cliente que cobre cada hito a su tiempo: {fmt(antiguedad.reduce((sum, h) => sum + h.premio, 0))} {coin} ({soles(antiguedad.reduce((sum, h) => sum + h.premio, 0))}).
         </p>
       </Section>
 

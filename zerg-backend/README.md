@@ -157,7 +157,7 @@ Se calculan con lo ya guardado (pedidos, reseñas y movimientos de puntos); no t
 
 - **Ranking del mes** (`GET /api/loyalty/ranking`, público): suma los Zcoins ganados por compras en la temporada; los pedidos anulados restan. Muestra el top 5 con primer nombre e inicial. Al empezar un mes, el servidor paga `rankingPremios` (2 000, 1 000 y 500) a los tres primeros del mes anterior.
 - **Insignias** (`insignias`): primera compra, 3 servicios de streaming activos, racha de 7 días, 3 reseñas publicadas, 5 amigos premiados, 1 año de cliente, 5 premios en juegos y rango máximo en una temporada.
-- **Antigüedad** (`antiguedad`): meses desde la primera compra recibida → 100, 150, 300, 600 y 1 000 Zcoins a los 1, 3, 6, 12 y 24 meses.
+- **Antigüedad** (`antiguedad`): meses desde la primera compra recibida → 50, 75, 150, 300 y 500 Zcoins a los 1, 3, 6, 12 y 24 meses. Se paga solo el hito más alto alcanzado, así que un cliente antiguo no cobra los anteriores de golpe.
 - `GET /api/loyalty/community` (con sesión) devuelve el ranking con la posición de la cuenta, sus insignias y su antigüedad, y paga en ese momento lo recién conseguido.
 
 ## Premios editables desde el panel

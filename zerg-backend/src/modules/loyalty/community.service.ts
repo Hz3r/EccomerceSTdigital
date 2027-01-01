@@ -129,8 +129,9 @@ export async function progress(userId: string, now = Date.now()) {
       const premio = rules.insignias[id] ?? 0;
       if (await addBonusOnce(userId, `insignia:${userId}:${id}`, premio, `Insignia: ${BADGE_NAMES[id]}`)) ganado += premio;
     }
-    for (const hito of rules.antiguedad) {
-      if (meses < hito.meses) continue;
+    // Solo se paga el hito más alto alcanzado: quien ya lleva años no cobra de golpe todos los anteriores
+    const alcanzado = rules.antiguedad.filter((h) => meses >= h.meses).sort((a, b) => a.meses - b.meses).at(-1);
+    for (const hito of alcanzado ? [alcanzado] : []) {
       const label = hito.meses >= 12 ? `${hito.meses / 12} ${hito.meses === 12 ? "año" : "años"}` : `${hito.meses} ${hito.meses === 1 ? "mes" : "meses"}`;
       if (await addBonusOnce(userId, `antiguedad:${userId}:${hito.meses}`, hito.premio, `Regalo por ${label} con nosotros`)) ganado += hito.premio;
     }

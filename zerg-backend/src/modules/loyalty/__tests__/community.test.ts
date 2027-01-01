@@ -61,7 +61,7 @@ describe("insignias y antigüedad", () => {
     expect(created()).toEqual([]);
   });
 
-  it("paga lo conseguido: primera compra, crítico, fiel y los hitos de 1 a 12 meses", async () => {
+  it("paga lo conseguido: primera compra, crítico, fiel y solo el hito de antigüedad más alto", async () => {
     mockPrisma.order.findFirst.mockResolvedValue({ creadoEn: new Date(NOW - 400 * 86_400_000) });
     mockPrisma.review.count.mockResolvedValue(3);
     const p = await community.progress("u1", NOW);
@@ -71,12 +71,10 @@ describe("insignias y antigüedad", () => {
       ["insignia:u1:primera", 50],
       ["insignia:u1:critico", 100],
       ["insignia:u1:fiel", 500],
-      ["antiguedad:u1:1", 100],
-      ["antiguedad:u1:3", 150],
-      ["antiguedad:u1:6", 300],
-      ["antiguedad:u1:12", 600],
+      // De la antigüedad solo el hito más alto alcanzado, no los anteriores
+      ["antiguedad:u1:12", 300],
     ]);
-    expect(p.ganado).toBe(1800);
+    expect(p.ganado).toBe(950);
   });
 
   it("lo ya pagado no se vuelve a pagar", async () => {

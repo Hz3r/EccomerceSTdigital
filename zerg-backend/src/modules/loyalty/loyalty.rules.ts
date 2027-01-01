@@ -138,11 +138,11 @@ export const DEFAULT_RULES: LoyaltyRules = {
   rankingPremios: [2000, 1000, 500],
   insignias: { primera: 50, cinefilo: 100, racha7: 60, critico: 100, embajador: 300, fiel: 500, coleccionista: 100, cima: 400 },
   antiguedad: [
-    { meses: 1, premio: 100 },
-    { meses: 3, premio: 150 },
-    { meses: 6, premio: 300 },
-    { meses: 12, premio: 600 },
-    { meses: 24, premio: 1000 },
+    { meses: 1, premio: 50 },
+    { meses: 3, premio: 75 },
+    { meses: 6, premio: 150 },
+    { meses: 12, premio: 300 },
+    { meses: 24, premio: 500 },
   ],
   referidosMetas: [
     { amigos: 3, premio: 300 },
