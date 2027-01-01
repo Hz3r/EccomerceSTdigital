@@ -207,7 +207,29 @@ export async function getContent() {
   return {
     novedades: data.novedades.map((a: { producto: Product | null }) => ({ ...a, producto: a.producto ? normalizeProduct(a.producto) : null })),
     estrenos: data.estrenos.map((r: { product: Product }) => ({ ...r, product: normalizeProduct(r.product) })),
+    /** El buscador "¿Dónde verlo?" está disponible (hay conexión con TMDB) */
+    dondeVer: Boolean(data.dondeVer),
   };
+}
+
+export interface WatchResult {
+  id: string;
+  tipo: "Película" | "Serie";
+  titulo: string;
+  anio: string;
+  sinopsis: string;
+  poster: string | null;
+  /** Dónde está incluido; `producto` es el de la tienda que da acceso, si lo vendemos */
+  plataformas: { nombre: string; logo: string | null; producto: Product | null }[];
+  /** Dónde se alquila o compra */
+  alquiler: string[];
+  enlace: string | null;
+}
+
+/** ¿Dónde se ve este título? Datos de TMDB y JustWatch. */
+export async function searchWatch(q: string): Promise<WatchResult[]> {
+  const list = (await api.get("/watch/search", { params: { q } })).data.data as WatchResult[];
+  return list.map((t) => ({ ...t, plataformas: t.plataformas.map((p) => ({ ...p, producto: p.producto ? normalizeProduct(p.producto) : null })) }));
 }
 
 /** Ofertas, packs y código del día que la tienda muestra. */

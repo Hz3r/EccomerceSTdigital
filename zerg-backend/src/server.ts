@@ -1,5 +1,6 @@
 import { drawRaffles } from "./modules/loyalty/games.service.js";
 import { closeRanking } from "./modules/loyalty/community.service.js";
+import { refreshIfStale } from "./modules/watch/watch.service.js";
 import dotenv from "dotenv";
 dotenv.config();
 
@@ -34,6 +35,16 @@ function scheduleRaffleDraws() {
       .catch((err: unknown) => console.error("[loyalty] Falló el cierre del ranking:", (err as Error).message));
   setTimeout(run, 30_000).unref();
   setInterval(run, 5 * 60 * 1000).unref();
+}
+
+// Estrenos automáticos (TMDB): poco después de arrancar y cada 6 horas, si lo guardado ya tiene un día.
+function scheduleWatchRefresh() {
+  const run = () =>
+    refreshIfStale()
+      .then((count) => count > 0 && console.log(`[watch] ${count} títulos de la semana actualizados`))
+      .catch((err: unknown) => console.error("[watch] No se actualizaron los estrenos:", (err as Error).message));
+  setTimeout(run, 20_000).unref();
+  setInterval(run, 6 * 60 * 60 * 1000).unref();
 }
 
 // Avisos de vencimiento de suscripciones (7 y 3 días antes y el último día): poco después de arrancar y cada hora.
@@ -77,6 +88,7 @@ app.listen(PORT,()=>{
     schedulePointsExpiry();
     schedulePendingSignupPurge();
   scheduleExpiryReminders();
+  scheduleWatchRefresh();
     scheduleRaffleDraws();
 })
 

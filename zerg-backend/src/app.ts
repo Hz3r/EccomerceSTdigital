@@ -27,6 +27,7 @@ import loyaltyRoutes from "./modules/loyalty/loyalty.routes.js";
 import couponRoutes from "./modules/coupons/coupon.routes.js";
 import subscriptionRoutes from "./modules/subscriptions/subscription.routes.js";
 import offerRoutes from "./modules/offers/offer.routes.js";
+import watchRoutes from "./modules/watch/watch.routes.js";
 import articleRoutes from "./modules/articles/article.routes.js";
 import whatsappRoutes from "./modules/whatsapp/whatsapp.routes.js";
 import { AppError } from "./errors/appError.js";
@@ -124,6 +125,7 @@ app.use("/api/coupons", couponRoutes);
 app.use("/api/subscriptions", subscriptionRoutes);
 app.use("/api/offers", offerRoutes);
 app.use("/api/articles", articleRoutes);
+app.use("/api/watch", watchRoutes);
 
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof AppError) {

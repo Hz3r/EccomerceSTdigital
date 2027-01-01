@@ -3,13 +3,15 @@ import type { AuthRequest } from "../../types/index.js";
 import { authMiddleware } from "../../middlewares/auth.middleware.js";
 import { roleMiddleware } from "../../middlewares/role.middleware.js";
 import * as articles from "./article.service.js";
+import * as watch from "../watch/watch.service.js";
 
 const router: RouterType = Router();
 
 // Tienda: novedades publicadas y estrenos de la semana
 router.get("/", async (_req: Request, res: Response) => {
-  const [novedades, estrenos] = await Promise.all([articles.published(), articles.releases()]);
-  res.status(200).json({ success: true, data: { novedades, estrenos } });
+  // Estrenos: los automáticos de TMDB si están activos y hay alguno; si no, los cargados a mano
+  const [novedades, manuales, automaticos] = await Promise.all([articles.published(), articles.releases(), watch.autoReleases().catch(() => null)]);
+  res.status(200).json({ success: true, data: { novedades, estrenos: automaticos ?? manuales, dondeVer: watch.storeStatus().activo } });
 });
 
 // ==================== Admin ====================

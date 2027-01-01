@@ -202,7 +202,7 @@ export function DemoRewardsProvider({ children }: { children: React.ReactNode })
       .then((data) => {
         if (cancelled) return;
         applyLiveArticles(data.novedades);
-        applyLiveReleases(data.estrenos);
+        applyLiveReleases(data.estrenos, data.dondeVer);
       })
       // Si falla, la tienda sigue sin esas secciones
       .catch(() => applyLiveArticles([]))

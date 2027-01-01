@@ -4,7 +4,7 @@ import Link from "next/link";
 import { CalendarDays, Play } from "lucide-react";
 import { SectionHeader } from "@/components/home/section-header";
 import { cheapestPlan, formatPrice } from "@/lib/catalog";
-import { RELEASES } from "@/lib/demo/content-data";
+import { RELEASES, WATCH } from "@/lib/demo/content-data";
 import { useDemoRewards } from "@/lib/demo/rewards-store";
 
 /** "Qué ver esta semana": estrenos por plataforma, cada uno con el plan para verlo. */
@@ -13,7 +13,13 @@ export function WatchThisWeek() {
   if (RELEASES.length === 0) return null;
   return (
     <section aria-label="Qué ver esta semana" className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6 md:pt-20">
-      <SectionHeader title="Qué ver esta semana" subtitle="Los estrenos de la semana y dónde verlos." className="mb-6" />
+      <SectionHeader
+        title="Qué ver esta semana"
+        subtitle={WATCH.auto ? "Lo más visto de la semana y con qué plan verlo." : "Los estrenos de la semana y dónde verlos."}
+        href={WATCH.active ? "/donde-ver" : undefined}
+        linkLabel="Buscar un título"
+        className="mb-6"
+      />
       <ul className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 lg:grid-cols-6">
         {RELEASES.map((release) => {
           const plan = cheapestPlan(release.product);
@@ -24,7 +30,15 @@ export function WatchThisWeek() {
                 className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-card card-lift focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <div className="relative flex aspect-[3/4] flex-col justify-between p-3 text-white" style={{ backgroundImage: `linear-gradient(160deg, ${release.from}, ${release.to})` }}>
-                  <span aria-hidden className="absolute inset-0 bg-checker opacity-20" />
+                  {release.poster ? (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element -- póster de TMDB, ya viene al tamaño justo */}
+                      <img src={release.poster} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="absolute inset-0 size-full object-cover" />
+                      <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/30" />
+                    </>
+                  ) : (
+                    <span aria-hidden className="absolute inset-0 bg-checker opacity-20" />
+                  )}
                   <span className="relative inline-flex w-fit items-center gap-1 rounded-full bg-black/45 px-2 py-0.5 text-[11px] font-semibold">
                     <CalendarDays className="size-3" />
                     {release.dia}
@@ -51,6 +65,7 @@ export function WatchThisWeek() {
           );
         })}
       </ul>
+      {WATCH.auto && <p className="mt-3 text-[11px] text-muted-foreground">Datos de TMDB. Disponibilidad según JustWatch; puede variar.</p>}
     </section>
   );
 }

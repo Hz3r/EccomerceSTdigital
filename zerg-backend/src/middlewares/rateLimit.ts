@@ -99,3 +99,10 @@ export const codeCheckLimiter = limiter({
   keyGenerator: userKey,
   message: "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
 });
+
+// Buscador "¿Dónde verlo?": cada búsqueda nueva sale a TMDB, así que se limita por IP.
+export const watchSearchLimiter = limiter({
+  windowMs: MIN,
+  max: Number(process.env.WATCH_SEARCH_LIMIT) || 30,
+  message: "Demasiadas búsquedas seguidas. Espera un momento.",
+});

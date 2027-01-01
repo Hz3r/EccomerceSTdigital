@@ -172,3 +172,19 @@ De lunes a domingo, en hora de Perú (`misiones` en las reglas; con premio 0 una
 
 `PUT /api/auth/profile` cambia solo el nombre (2 a 60 letras, sin enlaces ni `<>`). El correo y el WhatsApp cambian únicamente verificándolos con código.
 
+## Estrenos automáticos y buscador "¿Dónde verlo?" (TMDB)
+
+Opcional. Sin `TMDB_API_KEY` todo queda apagado: la portada usa los estrenos manuales y la tienda no muestra el buscador.
+
+| Variable | Para qué |
+|---|---|
+| `TMDB_API_KEY` | Clave de TMDB: la corta (v3) o el token largo de lectura (v4) |
+| `TMDB_REGION` | País de la disponibilidad (por defecto `PE`) |
+| `TMDB_LANGUAGE` | Idioma de títulos y sinopsis (por defecto `es-PE`) |
+| `WATCH_SEARCH_LIMIT` | Búsquedas por minuto y por IP (por defecto 30) |
+
+- **Estrenos:** `/trending/all/week` más las plataformas de cada título en la región; se guarda cada ~24 h (`watchSnapshot`). En modo automático la portada muestra solo los títulos que se ven con un producto activo; si no hay ninguno, o TMDB falla, usa lo último guardado o los manuales.
+- **Plataforma → producto:** por nombre ("Disney Plus" → "Disney+ Premium"), con corrección desde el panel (Novedades).
+- **Buscador:** `GET /api/watch/search?q=` (caché de 24 h en memoria). `GET /api/articles` devuelve `dondeVer`, que es `true` solo si la última llamada a TMDB funcionó.
+- **Condiciones de TMDB:** el uso comercial requiere un acuerdo con TMDB; hay que acreditar a TMDB y, para las plataformas, a JustWatch (la tienda ya muestra ambos créditos).
+

@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { confirmAction, toast } from "@/components/feedback"
 import api from "@/lib/axios"
+import { WatchAdmin } from "@/components/watch/watch-admin"
 import { cn } from "@/lib/utils"
 
 interface Article {
@@ -220,6 +221,8 @@ export default function NewsPage() {
           </div>
         )}
       </section>
+
+      <WatchAdmin products={products} />
 
       {/* Estrenos */}
       <section className="flex flex-col gap-3">

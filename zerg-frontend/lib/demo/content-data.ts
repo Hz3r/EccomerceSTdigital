@@ -19,7 +19,12 @@ export interface Release {
   /** Colores del póster */
   from: string;
   to: string;
+  /** Póster real (estrenos automáticos de TMDB) */
+  poster?: string | null;
 }
+
+/** Con backend: si el buscador "¿Dónde verlo?" está disponible y si los estrenos vienen de TMDB. */
+export const WATCH = { active: false, auto: false };
 
 const release = (id: string, titulo: string, tipo: Release["tipo"], genero: string, dia: string, nota: string, slug: string, from: string, to: string): Release => ({
   id, titulo, tipo, genero, dia, nota, product: find(slug), from, to,
@@ -78,14 +83,16 @@ const TYPE_COLORS: Record<Release["tipo"], [string, string]> = {
   Deporte: ["#1e3a8a", "#60a5fa"],
 };
 
-export function applyLiveReleases(list: { id: string; titulo: string; tipo: string; genero: string; dia: string; nota: string; product: Product }[]) {
+export function applyLiveReleases(list: { id: string; titulo: string; tipo: string; genero: string; dia: string; nota: string; product: Product; poster?: string | null; fuente?: string }[], dondeVer = false) {
+  WATCH.active = dondeVer;
+  WATCH.auto = list.some((r) => r.fuente === "tmdb");
   RELEASES.splice(
     0,
     RELEASES.length,
     ...list.map((r): Release => {
       const tipo = (r.tipo in TYPE_COLORS ? r.tipo : "Serie") as Release["tipo"];
       const [from, to] = TYPE_COLORS[tipo];
-      return { id: r.id, titulo: r.titulo, tipo, genero: r.genero, dia: r.dia, nota: r.nota, product: r.product, from, to };
+      return { id: r.id, titulo: r.titulo, tipo, genero: r.genero, dia: r.dia, nota: r.nota, product: r.product, from, to, poster: r.poster ?? null };
     }),
   );
 }
