@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Ban, Check, Heart, ShoppingCart, Zap } from "lucide-react";
+import { Ban, Check, Heart, ShoppingCart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ProductCover } from "./product-cover";
@@ -11,6 +11,16 @@ import { useFavorites } from "@/hooks/useFavorites";
 import { activePlans, bestDiscount, cheapestPlan, discountPercent, formatPrice, isSoldOut, planLabel, soldOutLabel, stockLabel } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 import type { Product } from "@/types";
+import { USE_MOCKS } from "@/lib/api";
+import { formatCoins } from "@/components/rewards/coin";
+import { RANKS, rankProgress } from "@/lib/demo/rewards-data";
+import { useDemoRewards } from "@/lib/demo/rewards-store";
+
+/** Meses de un plan según su duración ("3 meses" → 3; "1 año" → 12). */
+const months = (plan: { duracion?: string }) => {
+  const n = parseInt(plan.duracion ?? "", 10) || 1;
+  return /a[nñ]o/i.test(plan.duracion ?? "") ? n * 12 : n;
+};
 
 interface ProductCardProps {
   product: Product;
@@ -32,6 +42,16 @@ export function ProductCard({ product, layout = "grid", eager }: ProductCardProp
   const isList = layout === "list";
   const soldOut = isSoldOut(product);
   const stock = stockLabel(product);
+  const { profile } = useDemoRewards();
+  // Zcoins que da este plan con el rango del cliente (o el primero, sin sesión)
+  const rate = (rankProgress(profile.gastoMes).actual ?? RANKS[0])?.porSol ?? (USE_MOCKS ? 3 : 0);
+  const coins = plan ? Math.floor(plan.precio * rate) : 0;
+  // Ahorro por mes de cada plan frente al de menor duración
+  const shortest = plans.reduce<(typeof plans)[number] | undefined>((min, p) => (!min || months(p) < months(min) ? p : min), undefined);
+  const perMonth = shortest ? shortest.precio / months(shortest) : 0;
+  const savings = Object.fromEntries(plans.map((p) => [p.id, perMonth > 0 && months(p) > months(shortest!) ? Math.round((1 - p.precio / months(p) / perMonth) * 100) : 0]));
+  // Si dos planes duran lo mismo (cambia el perfil), la etiqueta lleva ambos datos
+  const chipLabel = (p: (typeof plans)[number]) => (plans.filter((o) => o.duracion === p.duracion).length > 1 ? planLabel(p) || p.nombre : p.duracion || p.nombre);
 
   return (
     <article
@@ -40,7 +60,17 @@ export function ProductCard({ product, layout = "grid", eager }: ProductCardProp
         isList ? "flex-col gap-4 sm:flex-row" : "flex-col"
       )}
     >
-      <Link href={href} className={cn("relative block shrink-0 overflow-hidden rounded-xl", isList && "sm:w-56")}>
+      <div className={cn("relative shrink-0", isList && "sm:w-56")}>
+        <button
+          type="button"
+          aria-label={favorite ? "Quitar de favoritos" : "Agregar a favoritos"}
+          aria-pressed={favorite}
+          onClick={() => toggleFavorite(product.id, product.nombre)}
+          className="absolute top-2 left-2 z-10 flex size-8 items-center justify-center rounded-full bg-surface-ink/60 text-white backdrop-blur-sm transition-colors hover:bg-surface-ink/80 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+        >
+          <Heart className={cn("size-4", favorite && "fill-destructive text-destructive")} />
+        </button>
+      <Link href={href} className="relative block overflow-hidden rounded-xl">
         <ProductCover
           product={product}
           eager={eager}
@@ -52,7 +82,7 @@ export function ProductCard({ product, layout = "grid", eager }: ProductCardProp
         />
         {soldOut && (
           // Aviso de agotado sobre la portada: el producto se sigue viendo, pero se nota que no hay
-          <span className="absolute top-2.5 right-2.5 left-2.5 flex justify-end">
+          <span className="absolute top-2.5 right-2.5 left-12 flex justify-end">
             <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full bg-surface-ink/90 px-2.5 py-0.5 text-xs font-bold text-white shadow-lg ring-1 ring-white/10 backdrop-blur-sm">
               <Ban className="size-3.5 shrink-0 text-destructive" />
               <span className="truncate">{soldOutLabel(product)}</span>
@@ -65,49 +95,47 @@ export function ProductCard({ product, layout = "grid", eager }: ProductCardProp
           </span>
         )}
       </Link>
+      </div>
 
       <div className={cn("flex flex-1 flex-col", isList ? "sm:py-1" : "px-1 pt-3")}>
-        <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-          <span className="truncate font-medium tracking-wide uppercase">{product.category?.nombre ?? "Digital"}</span>
-          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-brand-strong">
-            <Zap className="size-3 fill-current" />
-            Inmediata
-          </span>
-        </div>
-
-        <Link href={href} className="mt-1.5">
+        <Link href={href}>
           {/* Hasta 2 líneas; en la grilla reserva el alto de 2 para que las tarjetas queden alineadas */}
           <h3 className={cn("line-clamp-2 leading-snug font-semibold text-foreground transition-colors group-hover:text-brand-strong", !isList && "min-h-[2.75em]")}>
             {product.nombre}
           </h3>
         </Link>
-        {product.descripcion && (
-          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{product.descripcion}</p>
-        )}
+        {isList && product.descripcion && <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{product.descripcion}</p>}
 
-        <div className="mt-auto pt-4">
-          {plan && (
-            <div className="flex items-end justify-between gap-2">
-              <div>
-                <p className="text-xl font-extrabold tracking-tight text-foreground">{formatPrice(plan.precio)}</p>
-                {plan.precioOriginal && plan.precioOriginal > plan.precio ? (
-                  <p className="text-xs text-muted-foreground line-through">{formatPrice(plan.precioOriginal)}</p>
-                ) : (
-                  <p className="text-xs text-muted-foreground">por {planLabel(plan)}</p>
-                )}
+        <div className="mt-auto pt-3">
+          {/* Duraciones a la vista: se ve cuál ahorra sin abrir un desplegable. La fila se reserva aunque haya un solo plan */}
+          <div className="flex min-h-[34px] items-center">
+            {plans.length > 1 && plans.length <= 4 ? (
+              <div role="group" aria-label="Plan" className="flex w-full gap-1.5">
+                {plans.map((p) => {
+                  const saving = savings[p.id] ?? 0;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      aria-pressed={p.id === plan?.id}
+                      title={p.nombre}
+                      onClick={() => setPlanId(p.id)}
+                      className={cn(
+                        "relative min-w-0 flex-1 rounded-lg border px-1 py-1.5 text-[11px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                        p.id === plan?.id ? "border-brand bg-brand/10 text-foreground" : "text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+                      )}
+                    >
+                      <span className="block truncate">{chipLabel(p)}</span>
+                      {saving >= 5 && (
+                        <span className="absolute -top-2 -right-1 rounded-full bg-brand-yellow px-1.5 text-[9px] leading-4 font-extrabold text-brand-ink">-{saving}%</span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
-            </div>
-          )}
-
-          {/* Selector de plan a todo el ancho (los nombres largos ya no se cortan) y el botón debajo */}
-          <div className="mt-3 flex flex-col gap-2">
-            {plans.length > 1 && (
-              <Select
-                value={plan?.id ?? null}
-                onValueChange={(v) => v && setPlanId(v as string)}
-                items={plans.map((p) => ({ value: p.id, label: p.nombre }))}
-              >
-                <SelectTrigger aria-label="Plan" className="h-9 w-full min-w-0 bg-background px-2.5 text-xs font-medium [&_[data-slot=select-value]]:truncate">
+            ) : plans.length > 4 ? (
+              <Select value={plan?.id ?? null} onValueChange={(v) => v && setPlanId(v as string)} items={plans.map((p) => ({ value: p.id, label: p.nombre }))}>
+                <SelectTrigger aria-label="Plan" className="h-[34px] w-full min-w-0 bg-background px-2.5 text-xs font-medium [&_[data-slot=select-value]]:truncate">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent align="start" className="min-w-56">
@@ -119,46 +147,43 @@ export function ProductCard({ product, layout = "grid", eager }: ProductCardProp
                   ))}
                 </SelectContent>
               </Select>
+            ) : (
+              plan && <p className="text-xs text-muted-foreground">Plan de {planLabel(plan)}</p>
             )}
-            <Button
-              className={cn(
-                "h-9 w-full rounded-lg text-xs font-semibold",
-                inCart && !soldOut && "bg-brand text-brand-ink hover:bg-brand/90",
-                soldOut && "bg-muted text-muted-foreground disabled:opacity-100"
-              )}
-              disabled={!plan || soldOut}
-              onClick={() => plan && !soldOut && addItem(plan, product)}
-            >
-              {soldOut ? <Ban className="size-3.5" /> : inCart ? <Check className="size-3.5" /> : <ShoppingCart className="size-3.5" />}
-              {soldOut ? "Sin stock" : inCart ? "Agregado" : "Añadir al carrito"}
-            </Button>
           </div>
 
-          <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
-            {soldOut ? (
-              <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-destructive">
-                <span className="inline-flex size-2 shrink-0 rounded-full bg-destructive" />
-                <span className="truncate">{soldOutLabel(product)}</span>
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="relative flex size-2">
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-brand opacity-60" />
-                  <span className="relative inline-flex size-2 rounded-full bg-brand" />
-                </span>
-                {stock ? <span className="font-medium text-foreground">{stock}</span> : "Disponible"}
-              </span>
+          {plan && (
+            <div className="mt-3">
+              <div className="flex items-baseline gap-2 whitespace-nowrap">
+                <p className="text-xl font-extrabold tracking-tight text-foreground tabular-nums">{formatPrice(plan.precio)}</p>
+                {plan.precioOriginal && plan.precioOriginal > plan.precio ? <p className="text-xs text-muted-foreground line-through tabular-nums">{formatPrice(plan.precioOriginal)}</p> : null}
+              </div>
+              {/* Una sola línea de apoyo, siempre reservada: agotado, unidades o los Zcoins que da */}
+              <p className="mt-0.5 h-4 truncate text-xs">
+                {soldOut ? (
+                  <span className="font-medium text-destructive">{soldOutLabel(product)}</span>
+                ) : stock ? (
+                  <span className="font-semibold text-foreground">{stock}</span>
+                ) : coins > 0 ? (
+                  <span className="font-semibold text-brand-strong tabular-nums">+{formatCoins(coins)} Zcoins</span>
+                ) : (
+                  <span className="text-muted-foreground">por {planLabel(plan)}</span>
+                )}
+              </p>
+            </div>
+          )}
+
+          <Button
+            className={cn(
+              "mt-3 h-10 w-full rounded-xl bg-brand text-sm font-semibold text-brand-ink hover:bg-brand/90",
+              soldOut && "bg-muted text-muted-foreground disabled:opacity-100"
             )}
-            <button
-              type="button"
-              aria-label={favorite ? "Quitar de favoritos" : "Agregar a favoritos"}
-              aria-pressed={favorite}
-              onClick={() => toggleFavorite(product.id, product.nombre)}
-              className="rounded-md p-1 transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <Heart className={cn("size-4", favorite && "fill-destructive text-destructive")} />
-            </button>
-          </div>
+            disabled={!plan || soldOut}
+            onClick={() => plan && !soldOut && addItem(plan, product)}
+          >
+            {soldOut ? <Ban className="size-4" /> : inCart ? <Check className="size-4" /> : <ShoppingCart className="size-4" />}
+            {soldOut ? "Sin stock" : inCart ? "Agregado" : "Añadir al carrito"}
+          </Button>
         </div>
       </div>
     </article>

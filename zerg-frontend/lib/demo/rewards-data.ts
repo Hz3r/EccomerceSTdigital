@@ -19,6 +19,8 @@ export interface Rank {
   beneficio: string;
   /** Todo lo que desbloquea el rango (se muestra en su panel de beneficios) */
   ventajas: string[];
+  /** Zcoins por cada sol comprado (con backend, el del panel) */
+  porSol?: number;
 }
 
 export const RANKS: Rank[] = [
@@ -163,6 +165,7 @@ export function applyLiveRules(rules: LiveRules) {
         nombre: level.nombre,
         desde: level.gastoMinimo,
         bono,
+        porSol: level.puntosPorSol,
         color: RANK_COLORS[Math.min(i, RANK_COLORS.length - 1)],
         beneficio: level.beneficios[0] ?? earn,
         ventajas: [earn, ...(bono > 0 ? [`${bono} ${COIN} de bono al alcanzarlo`] : []), ...level.beneficios],
