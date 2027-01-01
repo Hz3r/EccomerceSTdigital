@@ -18,6 +18,14 @@ const SLOTS = [
 ];
 const STACKED = "translate3d(96px,150px,0) rotate(0deg) scale(0.85)";
 const AUTO_MS = 5000;
+// Llegada con un rebote leve: la tarjeta se pasa un poco de su sitio y vuelve
+const SPRING = "cubic-bezier(0.34,1.45,0.64,1)";
+// Flotado en reposo: cada lugar va a su ritmo para que no suban y bajen a la vez
+const FLOAT = [
+  { duration: "6s", delay: "0s" },
+  { duration: "7.5s", delay: "-2.5s" },
+  { duration: "6.8s", delay: "-4s" },
+];
 
 /**
  * Abanico de productos del hero. En escritorio las tarjetas de atrás pasan al frente
@@ -54,7 +62,14 @@ export function HeroDeck({ products, label }: { products: Product[]; label?: str
     if (!animated || cards.length < 2) return;
     const root = rootRef.current;
     if (!root) return;
-    const observer = new IntersectionObserver(([entry]) => (visible.current = entry.isIntersecting), { threshold: 0.4 });
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        visible.current = entry.isIntersecting;
+        // Fuera de pantalla el flotado se pausa: no gasta nada mientras no se ve
+        root.dataset.idle = entry.isIntersecting ? "on" : "off";
+      },
+      { threshold: 0.4 }
+    );
     observer.observe(root);
     return () => observer.disconnect();
   }, [animated, cards.length]);
@@ -69,6 +84,17 @@ export function HeroDeck({ products, label }: { products: Product[]; label?: str
     return () => clearInterval(timer);
   }, [animated, cards.length, order]);
 
+  // Inclinación 3D hacia el mouse: solo se escriben dos variables CSS, una vez por cuadro
+  const frame = useRef(0);
+  const tilt = useCallback((x: number, y: number) => {
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      rootRef.current?.style.setProperty("--tilt-x", x.toFixed(3));
+      rootRef.current?.style.setProperty("--tilt-y", y.toFixed(3));
+    });
+  }, []);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+
   if (cards.length === 0) return null;
 
   return (
@@ -81,7 +107,15 @@ export function HeroDeck({ products, label }: { products: Product[]; label?: str
         ref={rootRef}
         className="relative hidden h-full lg:block"
         onPointerEnter={() => (paused.current = true)}
-        onPointerLeave={() => (paused.current = false)}
+        onPointerMove={(e) => {
+          if (!animated || e.pointerType !== "mouse") return;
+          const box = e.currentTarget.getBoundingClientRect();
+          tilt(((e.clientX - box.left) / box.width) * 2 - 1, ((e.clientY - box.top) / box.height) * 2 - 1);
+        }}
+        onPointerLeave={() => {
+          paused.current = false;
+          tilt(0, 0);
+        }}
         onFocus={() => (paused.current = true)}
         onBlur={() => (paused.current = false)}
       >
@@ -95,11 +129,14 @@ export function HeroDeck({ products, label }: { products: Product[]; label?: str
               style={{
                 transform: ready ? SLOTS[slot].transform : front ? SLOTS[0].transform : STACKED,
                 zIndex: SLOTS[slot].z,
-                transition: animated ? `transform 650ms cubic-bezier(0.22,1,0.36,1) ${ready ? 0 : slot * 90}ms` : "none",
+                transition: animated ? `transform 750ms ${SPRING} ${ready ? 0 : slot * 90}ms` : "none",
               }}
             >
-              <div className={cn(animated && !front && "transition-transform duration-300 group-hover:-translate-y-2")}>
-                <DeckCard product={product} label={i === 0 ? label : undefined} front={front} priority={i === 0} />
+              {/* Tres capas: el lugar en el abanico (arriba), el flotado en reposo y la inclinación hacia el mouse */}
+              <div className={cn(animated && "deck-float")} style={animated ? ({ "--deck-duration": FLOAT[slot].duration, "--deck-delay": FLOAT[slot].delay } as React.CSSProperties) : undefined}>
+                <div className={cn(animated && "deck-tilt", animated && !front && "group-hover:-translate-y-2")} style={animated ? ({ "--tilt-amount": front ? 1 : 0.5 } as React.CSSProperties) : undefined}>
+                  <DeckCard product={product} label={i === 0 ? label : undefined} front={front} priority={i === 0} />
+                </div>
               </div>
               {!front && (
                 <button

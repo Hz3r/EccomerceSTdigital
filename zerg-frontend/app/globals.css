@@ -391,3 +391,24 @@
 @media (prefers-reduced-motion: reduce) {
   .bar-fill { animation: none; }
 }
+
+/* Abanico del hero: flotado leve en reposo e inclinación 3D hacia el mouse.
+   Solo transform, así que lo mueve la tarjeta gráfica sin recalcular la página. */
+@keyframes deck-float {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(0, -7px, 0) rotate(0.6deg); }
+}
+.deck-float {
+  animation: deck-float var(--deck-duration, 6s) ease-in-out var(--deck-delay, 0s) infinite;
+}
+[data-idle="off"] .deck-float {
+  animation-play-state: paused;
+}
+.deck-tilt {
+  transform: perspective(900px) rotateX(calc(var(--tilt-y, 0) * var(--tilt-amount, 1) * -6deg)) rotateY(calc(var(--tilt-x, 0) * var(--tilt-amount, 1) * 8deg));
+  transition: transform 220ms ease-out, translate 300ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .deck-float { animation: none; }
+  .deck-tilt { transform: none; }
+}
