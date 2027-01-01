@@ -234,3 +234,26 @@ export const mockTestimonials: Review[] = [
   testimonial(10, "Sofía Ramírez", "capcut-pro", 5, "CapCut Pro sin marca de agua para mis videos de TikTok. 100% recomendado.", "2026-10-05"),
   testimonial(11, "Bruno Chávez", "youtube-premium", 5, "Por fin YouTube sin anuncios a buen precio. Rápido y confiable.", "2026-10-04"),
 ];
+
+// Pagos de clientes (modo diseño): dibujos genéricos, no comprobantes reales.
+function proofImage(monto: string, hue: number) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 260"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue} 45% 28%)"/><stop offset="1" stop-color="hsl(${hue} 55% 13%)"/></linearGradient></defs><rect width="180" height="260" fill="url(#g)"/><circle cx="90" cy="44" r="18" fill="#fff" opacity=".18"/><rect x="40" y="74" width="100" height="8" rx="4" fill="#fff" opacity=".18"/><text x="90" y="118" text-anchor="middle" font-family="system-ui,sans-serif" font-size="24" font-weight="800" fill="#fff">S/ ${monto}</text><rect x="28" y="138" width="124" height="7" rx="3.500" fill="#fff" opacity=".16"/><rect x="42" y="154" width="96" height="7" rx="3.500" fill="#fff" opacity=".16"/><rect x="58" y="178" width="64" height="12" rx="6" fill="#fff" opacity=".28"/><rect x="34" y="232" width="112" height="7" rx="3.500" fill="#fff" opacity=".16"/></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+export const mockProofs = (
+  [
+    ["netflix-premium", "24.90", 158, "2027-01-03"],
+    ["spotify-premium", "12.90", 205, "2027-01-02"],
+    ["chatgpt-plus", "39.90", 262, "2027-01-02"],
+    ["disney-plus", "16.90", 32, "2027-01-01"],
+    ["hbo-max", "18.90", 330, "2026-12-31"],
+    ["prime-video", "14.90", 95, "2026-12-30"],
+    ["canva-pro", "19.90", 185, "2026-12-29"],
+    ["youtube-premium", "15.90", 0, "2026-12-28"],
+    ["crunchyroll", "11.90", 24, "2026-12-27"],
+    ["duolingo-super", "13.90", 110, "2026-12-26"],
+  ] as const
+).flatMap(([slug, monto, hue, fecha], i) => {
+  const product = mockProducts.find((p) => p.slug === slug) ?? mockProducts[i];
+  return product ? [{ id: `proof-${i}`, imagen: proofImage(monto, hue), titulo: product.nombre, slug: product.slug, fecha }] : [];
+});

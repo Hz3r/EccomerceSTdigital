@@ -1,5 +1,5 @@
 import api from "./axios";
-import { mockCategories, mockProducts, mockTestimonials } from "./mock-data";
+import { mockCategories, mockProducts, mockTestimonials, mockProofs } from "./mock-data";
 import type { Product, Category, Review, Order, User, ApiResponse, MetodoPago, PaymentMethodOption } from "@/types";
 
 // Modo diseño: sin NEXT_PUBLIC_API_URL (o con NEXT_PUBLIC_USE_MOCKS=true) el catálogo
@@ -54,6 +54,19 @@ export async function getLatestReviews(limit = 12): Promise<Review[]> {
     return res.data.data.length > 0 ? res.data.data : samples;
   } catch {
     return samples;
+  }
+}
+
+// Pagos de clientes: capturas de comprobantes que el equipo sube desde el panel (portada).
+export interface PaymentProof { id: string; imagen: string; titulo: string; slug: string | null; fecha: string }
+
+export async function getPaymentProofs(): Promise<PaymentProof[]> {
+  if (USE_MOCKS) return mockProofs;
+  try {
+    const res = await api.get<ApiResponse<PaymentProof[]>>("/proofs");
+    return res.data.data;
+  } catch {
+    return [];
   }
 }
 

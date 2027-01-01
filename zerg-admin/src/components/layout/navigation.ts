@@ -17,7 +17,7 @@ import {
   ShoppingCart,
   Tag,
   Users,
-  type LucideIcon, Zap, Newspaper } from "lucide-react";
+  type LucideIcon, Zap, Newspaper, ReceiptText } from "lucide-react";
 
 export interface NavItem {
   href: string;
@@ -54,6 +54,7 @@ export const navigation: NavGroup[] = [
       { href: "/chat", label: "Mensajes", icon: MessagesSquare, description: "Chat de soporte con clientes", badge: "chat" },
       { href: "/users", label: "Clientes", icon: Users, description: "Usuarios registrados" },
       { href: "/reviews", label: "Reseñas", icon: MessageSquareQuote, description: "Moderación de opiniones" },
+      { href: "/proofs", label: "Pagos de clientes", icon: ReceiptText, description: "Capturas de pago que se muestran en la portada" },
       { href: "/loyalty", label: "Puntos y niveles", icon: Coins, description: "Reglas del programa y saldo de los clientes" },
       { href: "/coupons", label: "Cupones", icon: TicketPercent, description: "Códigos de descuento y cuánto se usan" },
       { href: "/offers", label: "Ofertas y packs", icon: Zap, description: "Ofertas con tiempo, packs y el código del día" },

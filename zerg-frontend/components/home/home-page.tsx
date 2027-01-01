@@ -17,6 +17,7 @@ import { GrowWithZerg, ZergShield } from "@/components/home/grow-with-zerg";
 import { hasNewArrivals, NewArrivals } from "@/components/home/new-arrivals";
 import { Rail } from "@/components/home/rail";
 import { SectionHeader } from "@/components/home/section-header";
+import { PaymentProofs } from "@/components/home/payment-proofs";
 import { Testimonials } from "@/components/home/testimonials";
 import { ProgressStrip } from "@/components/home/progress-strip";
 import { HomeOffers } from "@/components/home/home-offers";
@@ -30,7 +31,7 @@ import { SearchBox } from "@/components/layout/search-box";
 import { HERO_SEARCH_ID } from "@/components/layout/navbar";
 import { useSite } from "@/hooks/useSiteSettings";
 import { useLiveVersion } from "@/lib/live";
-import { getCategories, getLatestReviews, getProducts } from "@/lib/api";
+import { getCategories, getLatestReviews, getPaymentProofs, getProducts, type PaymentProof } from "@/lib/api";
 import { cachedCatalog } from "@/hooks/useCatalog";
 import { bestDiscount } from "@/lib/catalog";
 import { assetUrl } from "@/lib/site-settings";
@@ -59,6 +60,7 @@ export function HomePage() {
   const [categories, setCategories] = useState<Category[]>(() => cachedCatalog()?.categories ?? []);
   const [isLoading, setIsLoading] = useState(() => !cachedCatalog());
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [proofs, setProofs] = useState<PaymentProof[]>([]);
 
   // Se actualiza en vivo cuando el admin cambia el catálogo
   const liveVersion = useLiveVersion("products", "plans", "categories", "reviews");
@@ -68,8 +70,10 @@ export function HomePage() {
       getProducts().catch(() => []),
       getCategories().catch(() => []),
       getLatestReviews().catch(() => []),
+      getPaymentProofs().catch(() => []),
     ])
-      .then(([prods, cats, revs]) => {
+      .then(([prods, cats, revs, pays]) => {
+        setProofs(pays);
         setProducts(prods.filter((p) => p.isActivo));
         setCategories(cats.filter((c) => c.isActive));
         setReviews(revs);
@@ -308,6 +312,19 @@ export function HomePage() {
                 className="mb-6"
               />
               <Testimonials reviews={reviews} />
+            </section>
+          )}
+
+          {/* Pagos de clientes: capturas que el equipo sube desde el panel */}
+          {proofs.length > 0 && (
+            <section className="mx-auto w-full max-w-7xl px-4 pt-10 md:px-6 md:pt-12">
+              <RevealMark />
+              <SectionHeader
+                title="Pagos de clientes"
+                subtitle="Comprobantes reales de compras recientes. Los datos personales están ocultos."
+                className="mb-6"
+              />
+              <PaymentProofs proofs={proofs} />
             </section>
           )}
 

@@ -412,3 +412,16 @@
   .deck-float { animation: none; }
   .deck-tilt { transform: none; }
 }
+
+/* Pagos de clientes: fila en bucle. Se detiene con el mouse encima o con el foco dentro. */
+.proofs-loop {
+  animation: marquee 40s linear infinite;
+  will-change: transform;
+}
+.group\/track:hover .proofs-loop,
+.group\/track:focus-within .proofs-loop {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .proofs-loop { animation: none; }
+}
