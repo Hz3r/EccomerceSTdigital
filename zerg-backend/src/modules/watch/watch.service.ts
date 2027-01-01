@@ -213,7 +213,7 @@ export async function autoReleases() {
 export async function weekPicks(now = Date.now()) {
   const { actualizadoEn, fuente } = await snapshot();
   if (fuente !== source() || !actualizadoEn || now - new Date(actualizadoEn).getTime() > 20 * 3_600_000) await refreshTrending().catch(() => 0);
-  return (await picks(await settings())).slice(0, MAX_RELEASES).map((r) => ({ titulo: r.titulo, tipo: r.tipo, genero: r.genero, anio: r.anio, etiqueta: r.etiqueta ?? "", fuente: r.fuente, product: { id: r.product.id, nombre: r.product.nombre } }));
+  return (await picks(await settings())).slice(0, MAX_RELEASES).map((r) => ({ titulo: r.titulo, tipo: r.tipo, genero: r.genero, anio: r.anio, etiqueta: r.etiqueta ?? "", fuente: r.fuente, product: { id: r.product.id, nombre: r.product.nombre, desde: r.product.plans?.[0] ? Number(r.product.plans[0].precio) : null } }));
 }
 
 // ==================== Buscador ====================
