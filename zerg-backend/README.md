@@ -190,6 +190,15 @@ Opcional. Sin `TMDB_API_KEY` todo queda apagado: la portada usa los estrenos man
 - **Condiciones de TMDB:** el uso comercial requiere un acuerdo con TMDB; hay que acreditar a TMDB y, para las plataformas, a JustWatch (la tienda ya muestra ambos créditos).
 
 
+## Pagos de clientes (capturas en la portada)
+
+El panel tiene la página **Pagos de clientes** (`/proofs`): se suben capturas de comprobantes, se elige el producto (o una etiqueta libre) y la fecha, y se ordenan. La portada las muestra debajo de las opiniones en una fila que gira en bucle; sin capturas, la sección no aparece.
+
+- Nada se publica solo desde los pedidos: cada imagen la sube una persona, **con los datos del cliente ya tapados**. El panel no recorta ni difumina.
+- `GET /api/proofs` (tienda) y `GET|PUT /api/proofs/admin` (solo ADMIN). Se guardan en `SiteSetting` (`paymentProofs`), hasta 40.
+- Solo se aceptan imágenes subidas por el panel (`/api/uploads/general/…`); al quitar un comprobante se borra también su archivo.
+- El bucle solo corre en computadoras y celulares potentes, cuando la fila no cabe entera; se pausa con el mouse encima, fuera de pantalla y con "reducir movimiento". En el resto, la fila se desliza con el dedo.
+
 ## Novedades automáticas (borradores)
 
 `src/modules/articles/auto.service.ts`. La tienda redacta artículos con datos propios y los deja **ocultos** (`isPublicado: false`) para que alguien los revise y publique. Todo apagado por defecto; se enciende por tipo en el panel (Novedades → Borradores automáticos).
