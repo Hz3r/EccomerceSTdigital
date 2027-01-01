@@ -50,8 +50,10 @@ export function ProductCard({ product, layout = "grid", eager }: ProductCardProp
   const shortest = plans.reduce<(typeof plans)[number] | undefined>((min, p) => (!min || months(p) < months(min) ? p : min), undefined);
   const perMonth = shortest ? shortest.precio / months(shortest) : 0;
   const savings = Object.fromEntries(plans.map((p) => [p.id, perMonth > 0 && months(p) > months(shortest!) ? Math.round((1 - p.precio / months(p) / perMonth) * 100) : 0]));
-  // Si dos planes duran lo mismo (cambia el perfil), la etiqueta lleva ambos datos
-  const chipLabel = (p: (typeof plans)[number]) => (plans.filter((o) => o.duracion === p.duracion).length > 1 ? planLabel(p) || p.nombre : p.duracion || p.nombre);
+  // Si dos planes duran lo mismo, lo que los distingue es el perfil ("Basic", "Pro"), no la duración
+  const chipLabel = (p: (typeof plans)[number]) => (plans.filter((o) => o.duracion === p.duracion).length > 1 ? p.perfiles || p.nombre : p.duracion || p.nombre);
+  // Botones solo si caben enteros; con nombres largos o muchos planes, el desplegable
+  const asChips = plans.length >= 1 && plans.length <= 4 && plans.every((p) => chipLabel(p).length <= (plans.length >= 3 ? 9 : 13));
 
   return (
     <article
@@ -99,17 +101,17 @@ export function ProductCard({ product, layout = "grid", eager }: ProductCardProp
 
       <div className={cn("flex flex-1 flex-col", isList ? "sm:py-1" : "px-1 pt-3")}>
         <Link href={href}>
-          {/* Hasta 2 líneas; en la grilla reserva el alto de 2 para que las tarjetas queden alineadas */}
-          <h3 className={cn("line-clamp-2 leading-snug font-semibold text-foreground transition-colors group-hover:text-brand-strong", !isList && "min-h-[2.75em]")}>
+          <h3 title={product.nombre} className="truncate leading-snug font-semibold text-foreground transition-colors group-hover:text-brand-strong">
             {product.nombre}
           </h3>
         </Link>
-        {isList && product.descripcion && <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{product.descripcion}</p>}
+        {/* Dos líneas siempre reservadas: con o sin descripción, las tarjetas miden lo mismo */}
+        <p className={cn("mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground", !isList && "min-h-[3.25em]")}>{product.descripcion}</p>
 
         <div className="mt-auto pt-3">
           {/* Duraciones a la vista: se ve cuál ahorra sin abrir un desplegable. La fila se reserva aunque haya un solo plan */}
           <div className="flex min-h-[34px] items-center">
-            {plans.length > 1 && plans.length <= 4 ? (
+            {asChips ? (
               <div role="group" aria-label="Plan" className="flex w-full gap-1.5">
                 {plans.map((p) => {
                   const saving = savings[p.id] ?? 0;
@@ -133,7 +135,7 @@ export function ProductCard({ product, layout = "grid", eager }: ProductCardProp
                   );
                 })}
               </div>
-            ) : plans.length > 4 ? (
+            ) : plans.length > 0 ? (
               <Select value={plan?.id ?? null} onValueChange={(v) => v && setPlanId(v as string)} items={plans.map((p) => ({ value: p.id, label: p.nombre }))}>
                 <SelectTrigger aria-label="Plan" className="h-[34px] w-full min-w-0 bg-background px-2.5 text-xs font-medium [&_[data-slot=select-value]]:truncate">
                   <SelectValue />
@@ -147,9 +149,7 @@ export function ProductCard({ product, layout = "grid", eager }: ProductCardProp
                   ))}
                 </SelectContent>
               </Select>
-            ) : (
-              plan && <p className="text-xs text-muted-foreground">Plan de {planLabel(plan)}</p>
-            )}
+            ) : null}
           </div>
 
           {plan && (
