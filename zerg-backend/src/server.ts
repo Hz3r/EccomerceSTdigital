@@ -1,6 +1,7 @@
 import { drawRaffles } from "./modules/loyalty/games.service.js";
 import { closeRanking } from "./modules/loyalty/community.service.js";
 import { refreshIfStale } from "./modules/watch/watch.service.js";
+import { generate as generateNews } from "./modules/articles/auto.service.js";
 import dotenv from "dotenv";
 dotenv.config();
 
@@ -47,6 +48,16 @@ function scheduleWatchRefresh() {
   setInterval(run, 6 * 60 * 60 * 1000).unref();
 }
 
+// Novedades automáticas: borradores con las series de la semana, productos nuevos, ofertas y ranking.
+function scheduleAutoNews() {
+  const run = () =>
+    generateNews()
+      .then((count) => count > 0 && console.log(`[novedades] ${count} borrador(es) automático(s) creados`))
+      .catch((err: unknown) => console.error("[novedades] No se generaron los borradores:", (err as Error).message));
+  setTimeout(run, 60_000).unref();
+  setInterval(run, 6 * 60 * 60 * 1000).unref();
+}
+
 // Avisos de vencimiento de suscripciones (7 y 3 días antes y el último día): poco después de arrancar y cada hora.
 function scheduleExpiryReminders() {
   const run = () =>
@@ -89,6 +100,7 @@ app.listen(PORT,()=>{
     schedulePendingSignupPurge();
   scheduleExpiryReminders();
   scheduleWatchRefresh();
+  scheduleAutoNews();
     scheduleRaffleDraws();
 })
 

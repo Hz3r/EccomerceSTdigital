@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { confirmAction, toast } from "@/components/feedback"
 import api from "@/lib/axios"
 import { WatchAdmin } from "@/components/watch/watch-admin"
+import { AutoNews, type AutoNewsState } from "@/components/news/auto-news"
 import { cn } from "@/lib/utils"
 
 interface Article {
@@ -63,11 +64,13 @@ export default function NewsPage() {
   const [saving, setSaving] = React.useState(false)
   const [savingReleases, setSavingReleases] = React.useState(false)
   const [now] = React.useState(() => Date.now())
+  const [auto, setAuto] = React.useState<AutoNewsState | null>(null)
 
   const load = React.useCallback(
     () =>
-      Promise.all([api.get("/articles/admin"), api.get("/products")])
-        .then(([res, productRes]) => {
+      Promise.all([api.get("/articles/admin"), api.get("/products"), api.get("/articles/admin/auto").catch(() => null)])
+        .then(([res, productRes, autoRes]) => {
+          if (autoRes) setAuto(autoRes.data.data)
           setArticles(res.data.data.novedades)
           setReleases(res.data.data.estrenos)
           setSavedReleases(JSON.stringify(res.data.data.estrenos))
@@ -118,7 +121,7 @@ export default function NewsPage() {
       toast.error("No se pudo borrar el artículo")
     }
   }
-  const statusOf = (a: Article) => (!a.isPublicado ? "Oculto" : new Date(a.publicadoEn).getTime() > now ? "Programado" : "Publicado")
+  const statusOf = (a: Article) => (!a.isPublicado ? (auto?.creados.includes(a.id) ? "Borrador" : "Oculto") : new Date(a.publicadoEn).getTime() > now ? "Programado" : "Publicado")
 
   // ---------- Estrenos ----------
   const setRelease = (index: number, patch: Partial<Release>) => setReleases((list) => list.map((r, i) => (i === index ? { ...r, ...patch } : r)))
@@ -192,7 +195,10 @@ export default function NewsPage() {
                 {articles.map((a) => (
                   <tr key={a.id}>
                     <td className="max-w-md px-4 py-3">
-                      <p className="font-semibold">{a.titulo}</p>
+                      <p className="font-semibold">
+                        {a.titulo}
+                        {auto?.creados.includes(a.id) && <span className="ml-2 rounded-full bg-violet-500/15 px-2 py-0.5 align-middle text-[11px] font-semibold text-violet-700 dark:text-violet-300">Automático</span>}
+                      </p>
                       <p className="truncate text-xs text-muted-foreground">
                         /novedades/{a.slug} · {a.minutos} min{a.producto ? ` · ${a.producto}` : ""}
                       </p>
@@ -221,6 +227,8 @@ export default function NewsPage() {
           </div>
         )}
       </section>
+
+      <AutoNews state={auto} onChange={setAuto} onCreated={load} />
 
       <WatchAdmin products={products} />
 

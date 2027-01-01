@@ -4,6 +4,7 @@ import { authMiddleware } from "../../middlewares/auth.middleware.js";
 import { roleMiddleware } from "../../middlewares/role.middleware.js";
 import * as articles from "./article.service.js";
 import * as watch from "../watch/watch.service.js";
+import * as auto from "./auto.service.js";
 
 const router: RouterType = Router();
 
@@ -20,6 +21,20 @@ router.use(authMiddleware, roleMiddleware("ADMIN"));
 router.get("/admin", async (_req: AuthRequest, res: Response) => {
   const [novedades, estrenos] = await Promise.all([articles.adminList(), articles.adminReleases()]);
   res.status(200).json({ success: true, data: { novedades, estrenos } });
+});
+
+// Borradores automáticos: qué tipos están encendidos y cuáles artículos nacieron así
+router.get("/admin/auto", async (_req: AuthRequest, res: Response) => {
+  res.status(200).json({ success: true, data: await auto.adminState() });
+});
+
+router.put("/admin/auto", async (req: AuthRequest, res: Response) => {
+  res.status(200).json({ success: true, message: "Guardado", data: await auto.adminUpdate(req.body) });
+});
+
+router.post("/admin/auto/run", async (_req: AuthRequest, res: Response) => {
+  const created = await auto.generate();
+  res.status(200).json({ success: true, message: created > 0 ? `${created} borrador(es) creado(s)` : "No hay nada nuevo que redactar por ahora", data: { nuevos: created, ...(await auto.adminState()) } });
 });
 
 router.put("/admin/releases", async (req: AuthRequest, res: Response) => {

@@ -185,23 +185,35 @@ export async function refreshIfStale(now = Date.now()) {
   return refreshTrending();
 }
 
+/** Títulos de lo guardado que se ven con algo que la tienda vende, sin los ocultos. */
+async function picks(config: Settings) {
+  const { items, fuente = "tmdb" } = await snapshot();
+  if (items.length === 0) return [];
+  const products = await activeProducts();
+  const hidden = new Set(config.ocultos);
+  return items.flatMap((item) => {
+    if (hidden.has(item.id)) return [];
+    const product = item.proveedores.map((p) => matchProduct(p, products, config.mapa)).find(Boolean);
+    if (!product) return [];
+    return [{ id: item.id, titulo: item.titulo, tipo: item.media === "movie" ? "Película" : "Serie", genero: item.genero, dia: "", anio: item.anio, nota: [item.anio, item.nota > 0 ? `★ ${item.nota.toFixed(1)}` : ""].filter(Boolean).join(" · "), poster: item.poster, fuente, etiqueta: item.etiqueta, product }];
+  });
+}
+
 /** Estrenos automáticos para la portada: solo títulos que se ven con algo que la tienda vende. null = usar los manuales. */
 export async function autoReleases() {
   const config = await settings();
   if (config.modo !== "auto") return null;
-  const { items, fuente = "tmdb" } = await snapshot();
-  if (items.length === 0) return null;
-  const products = await activeProducts();
-  const hidden = new Set(config.ocultos);
-  const list = items.flatMap((item) => {
-    if (hidden.has(item.id)) return [];
-    const product = item.proveedores.map((p) => matchProduct(p, products, config.mapa)).find(Boolean);
-    if (!product) return [];
-    return [{ id: item.id, titulo: item.titulo, tipo: item.media === "movie" ? "Película" : "Serie", genero: item.genero, dia: "", nota: [item.anio, item.nota > 0 ? `★ ${item.nota.toFixed(1)}` : ""].filter(Boolean).join(" · "), poster: item.poster, fuente, etiqueta: item.etiqueta, product }];
-  });
+  const list = await picks(config);
   // La portada los muestra de seis en seis: con 7 u 11 quedaría una fila a medias
   const count = list.length >= MAX_RELEASES ? MAX_RELEASES : list.length >= 6 ? 6 : list.length;
-  return list.length > 0 ? list.slice(0, count).map(({ etiqueta, ...r }, i) => ({ ...r, dia: etiqueta ?? `Top ${i + 1}` })) : null;
+  return list.length > 0 ? list.slice(0, count).map(({ etiqueta, anio: _anio, ...r }, i) => ({ ...r, dia: etiqueta ?? `Top ${i + 1}` })) : null;
+}
+
+/** Para el artículo semanal: los títulos de la semana, trayéndolos si lo guardado es viejo (aunque la portada esté en manual). */
+export async function weekPicks(now = Date.now()) {
+  const { actualizadoEn, fuente } = await snapshot();
+  if (fuente !== source() || !actualizadoEn || now - new Date(actualizadoEn).getTime() > 20 * 3_600_000) await refreshTrending().catch(() => 0);
+  return (await picks(await settings())).slice(0, MAX_RELEASES).map((r) => ({ titulo: r.titulo, tipo: r.tipo, genero: r.genero, anio: r.anio, etiqueta: r.etiqueta ?? "", fuente: r.fuente, product: { id: r.product.id, nombre: r.product.nombre } }));
 }
 
 // ==================== Buscador ====================

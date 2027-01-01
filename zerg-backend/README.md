@@ -189,3 +189,18 @@ Opcional. Sin `TMDB_API_KEY` todo queda apagado: la portada usa los estrenos man
 - **Buscador:** `GET /api/watch/search?q=` (caché de 24 h en memoria). `GET /api/articles` devuelve `dondeVer`, que es `true` solo si la última llamada a TMDB funcionó.
 - **Condiciones de TMDB:** el uso comercial requiere un acuerdo con TMDB; hay que acreditar a TMDB y, para las plataformas, a JustWatch (la tienda ya muestra ambos créditos).
 
+
+## Novedades automáticas (borradores)
+
+`src/modules/articles/auto.service.ts`. La tienda redacta artículos con datos propios y los deja **ocultos** (`isPublicado: false`) para que alguien los revise y publique. Todo apagado por defecto; se enciende por tipo en el panel (Novedades → Borradores automáticos).
+
+| Tipo | Cuándo | Datos |
+|---|---|---|
+| `semana` | Una vez por semana (lunes a domingo, hora de Perú) | Títulos de la semana (TVmaze o TMDB) que se ven con un producto activo; mínimo 3 |
+| `producto` | Al aparecer un producto activo con planes, creado después de encender la opción | Descripción, categoría y planes |
+| `ofertas` | Una vez por semana, si hay ofertas vigentes | Precio, precio normal, descuento y fin |
+| `ranking` | Una vez por mes | Primeros puestos del mes cerrado y sus premios |
+
+- Se revisa al arrancar y cada 6 horas; `POST /api/articles/admin/auto/run` lo fuerza.
+- Cada borrador nace una sola vez (clave guardada en `site_settings.autoNews`): si se borra, no vuelve.
+- Sin datos suficientes no se crea nada y se reintenta en la siguiente revisión.
